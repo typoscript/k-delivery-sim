@@ -43,6 +43,29 @@ export interface ChunkData {
   pedestrianPlazas: OsmPlazaData[];
   /** Storefront signs with real names (OSM shops / services): name, centre on the wall, facing heading, width */
   signs?: StoreSignData[];
+  /** Surface parking lots: outline and stalls [x, z, heading of the car, car colour index or -1 = empty] */
+  lots?: ParkingLotData[];
+  /** Sports pitches / school fields: outline, surface kind and (rectangular ones) [cx, cz, heading, length, width] */
+  pitches?: PitchData[];
+  /** Walls / fences (w = wall, f = fence, r = retaining wall), height in metres, polyline */
+  walls?: WallData[];
+}
+
+export interface ParkingLotData {
+  pts: Array<[number, number]>;
+  stalls: Array<[number, number, number, number]>;
+}
+
+export interface PitchData {
+  pts: Array<[number, number]>;
+  k: 'field' | 'tennis' | 'court';
+  r?: [number, number, number, number, number];
+}
+
+export interface WallData {
+  k: 'w' | 'f' | 'r';
+  h: number;
+  pts: Array<[number, number]>;
 }
 
 export interface StoreSignData {

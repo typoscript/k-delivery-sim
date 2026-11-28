@@ -17,7 +17,12 @@ import { SUWON_BBOX } from './suwon-config.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CROSSINGS_ONLY = process.argv.includes('--crossings');
 const SHOPS_ONLY = process.argv.includes('--shops');
-const OUT = join(HERE, 'cache', CROSSINGS_ONLY ? 'suwon-crossings.json' : SHOPS_ONLY ? 'suwon-shops.json' : 'suwon-raw.json');
+const GROUNDS_ONLY = process.argv.includes('--grounds');
+const OUT = join(
+  HERE,
+  'cache',
+  CROSSINGS_ONLY ? 'suwon-crossings.json' : SHOPS_ONLY ? 'suwon-shops.json' : GROUNDS_ONLY ? 'suwon-grounds.json' : 'suwon-raw.json',
+);
 /** OVERPASS_URL=<interpreter url> forces one mirror (useful when the others are down or timing out) */
 const ENDPOINTS = process.env.OVERPASS_URL ? [process.env.OVERPASS_URL] : [
   'https://overpass-api.de/api/interpreter',
@@ -80,6 +85,17 @@ const buildShopsQuery = (bb) => `
 out body qt;
 `;
 
+/** Surface parking lots, sports pitches / school tracks and walls / fences */
+const buildGroundsQuery = (bb) => `
+[out:json][timeout:180];
+(
+  way["amenity"="parking"](${bb});
+  way["leisure"~"^(pitch|track)$"](${bb});
+  way["barrier"~"^(wall|fence|retaining_wall)$"](${bb});
+);
+out body geom qt;
+`;
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function fetchTile(bb, label) {
@@ -94,7 +110,7 @@ async function fetchTile(bb, label) {
           'Content-Type': 'application/x-www-form-urlencoded',
           'User-Agent': 'k-delivery-sim-map-builder/1.0 (https://github.com/typoscript/k-delivery-sim)',
         },
-        body: 'data=' + encodeURIComponent((CROSSINGS_ONLY ? buildCrossingsQuery : SHOPS_ONLY ? buildShopsQuery : buildQuery)(bb)),
+        body: 'data=' + encodeURIComponent((CROSSINGS_ONLY ? buildCrossingsQuery : SHOPS_ONLY ? buildShopsQuery : GROUNDS_ONLY ? buildGroundsQuery : buildQuery)(bb)),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();

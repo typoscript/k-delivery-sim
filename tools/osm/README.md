@@ -7,6 +7,7 @@
 npm run map:fetch   # Overpass API에서 원본 다운로드 → tools/osm/cache/suwon-raw.json (git 제외, --force로 재다운로드)
 node tools/osm/fetch-suwon.mjs --crossings   # 횡단보도만 따로 → cache/suwon-crossings.json (나머지 원본은 그대로)
 node tools/osm/fetch-suwon.mjs --shops       # 상호(가게·병원·은행·사무실 이름)만 따로 → cache/suwon-shops.json
+node tools/osm/fetch-suwon.mjs --grounds     # 노상 주차장·운동장/코트·담장/울타리만 따로 → cache/suwon-grounds.json
 npm run map:build   # 원본 → src/data/openworld/suwonWorld.json + public/map/suwon/chunks/c_<ix>_<iz>.json
 ```
 
@@ -57,4 +58,14 @@ npm run map:build   # 원본 → src/data/openworld/suwonWorld.json + public/map
 차로 수가 없는 간선도로 일방통행(왕복 분리 도로의 한쪽 차도)은 등급 폭의 70%. 같은 구간이 양방향으로 따로 그려져
 겹치면 양방향으로 합칩니다. 마지막으로 `relaxOneWays`가 강연결 요소(Tarjan)를 계산해, 일방통행 때문에 들어가면
 나올 수 없는 교차로가 생기면 그 간선을 양방향으로 풀어 모든 교차로가 서로 오갈 수 있게 합니다.
+
+## 주차장 · 운동장 · 담장 (grounds.mjs)
+
+`--grounds` 캐시의 `amenity=parking`(지하·주차 빌딩·옥상 제외, 120~40,000m²), `leisure=pitch|track`,
+`barrier=wall|fence|retaining_wall`을 청크 JSON의 `lots`·`pitches`·`walls`로 내보냅니다. 주차장은 가장 긴 변 방향으로
+2.5x5m 칸을 6m 통로 양쪽에 두 줄씩 깔고(`lotStalls`: 칸 네 귀퉁이가 주차장 안, 건물 밖, 도로 가장자리에서 1m 이상),
+칸마다 위치 해시로 차(60%, 색 8가지)를 정합니다. 운동장은 바닥 종류(`pitchKind`: 흙 운동장 · 테니스 · 코트)와,
+거의 직사각형이면 선을 그릴 사각형(중심·방향·길이·폭)을 붙입니다. 담장은 도로 가장자리 2.5m 안과 배달지·주유소
+10m 안에서 잘라 내고(`wallPieces`) 2m보다 짧은 조각은 버립니다. 게임은 `src/world/openworld/chunkGrounds.ts`가
+주차장 바닥은 도로 메시에, 나머지는 노면 표시(정점 색) 메시에 넣어 그리고, 주차된 차·담장을 충돌체로 더합니다.
 

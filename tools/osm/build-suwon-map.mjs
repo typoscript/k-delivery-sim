@@ -30,6 +30,7 @@ import { generateDeliverySpots, riversideSpots } from './delivery-spots.mjs';
 import { crossingPoints, snapCrossings } from './crossings.mjs';
 import { placeSigns } from './storeSigns.mjs';
 import { relaxOneWays, roadWidthOf } from './roadLanes.mjs';
+import { buildGrounds } from './grounds.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -450,7 +451,19 @@ async function main() {
     const iz = Math.max(0, Math.min(rows - 1, Math.floor((z - minZ) / CHUNK_SIZE_M)));
     const key = `${ix}_${iz}`;
     if (!chunks.has(key))
-      chunks.set(key, { ix, iz, buildings: [], parks: [], waters: [], waterLines: [], pedestrianPlazas: [], signs: [] });
+      chunks.set(key, {
+        ix,
+        iz,
+        buildings: [],
+        parks: [],
+        waters: [],
+        waterLines: [],
+        pedestrianPlazas: [],
+        signs: [],
+        lots: [],
+        pitches: [],
+        walls: [],
+      });
     return chunks.get(key);
   };
   const toPts = (ring) => ring.map((p) => [r1(p.x), r1(p.z)]);
@@ -717,6 +730,21 @@ async function main() {
   });
   stats.generatedSpots = generated.stats;
 
+  // ---------- 5b. parking lots, pitches / school fields, walls (cache/suwon-grounds.json from --grounds, optional)
+  try {
+    const gr = JSON.parse(await readFile(join(HERE, 'cache', 'suwon-grounds.json'), 'utf8'));
+    const spots = [...generated.shops, ...generated.residences, ...(generated.fuelStations ?? [])];
+    const g = buildGrounds({ elements: gr.elements, project, buildings: allBuildings, nodes, edges: outEdges, spots });
+    const centroid = (pts) => pts.reduce((s, p) => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length], [0, 0]);
+    for (const l of g.lots) chunkOf(...centroid(l.pts)).lots.push(l);
+    for (const p of g.pitches) chunkOf(...centroid(p.pts)).pitches.push(p);
+    for (const w of g.walls) chunkOf(...centroid(w.pts)).walls.push(w);
+    stats.grounds = g.stats;
+  } catch (err) {
+    if (err?.code !== 'ENOENT') throw err;
+    console.warn('no grounds cache (node tools/osm/fetch-suwon.mjs --grounds): no parking lots / pitches / walls');
+  }
+
   // ---------- 6. write
   await rm(OUT_DIR, { recursive: true, force: true });
   await mkdir(join(OUT_DIR, 'chunks'), { recursive: true });
@@ -733,6 +761,9 @@ async function main() {
       waterLines: c.waterLines,
       pedestrianPlazas: c.pedestrianPlazas,
       ...(c.signs.length > 0 ? { signs: c.signs } : {}),
+      ...(c.lots.length > 0 ? { lots: c.lots } : {}),
+      ...(c.pitches.length > 0 ? { pitches: c.pitches } : {}),
+      ...(c.walls.length > 0 ? { walls: c.walls } : {}),
     });
     await writeFile(join(OUT_DIR, 'chunks', `c_${key}.json`), body);
     chunkBytes += body.length;

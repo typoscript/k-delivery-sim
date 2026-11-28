@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addChunkGrounds } from './chunkGrounds';
 import { ObstacleBox } from '../../types';
 import { OsmBuildingData, OsmGraphEdge, OsmGraphNode } from '../../data/suwonTypes';
 import { BuildingWallCategory, buildingWallCategory } from '../cityTextures';
@@ -125,7 +126,7 @@ function signedArea(pts: ReadonlyArray<[number, number]>): number {
 }
 
 /** Flat horizontal polygon at height y, triangulated, facing up (+Y) */
-function addFlatPolygon(buf: GeoBuffer, pts: ReadonlyArray<[number, number]>, y: number, uvScale = 0): void {
+export function addFlatPolygon(buf: GeoBuffer, pts: ReadonlyArray<[number, number]>, y: number, uvScale = 0): void {
   if (pts.length < 3) return;
   const contour = pts.map(([x, z]) => new THREE.Vector2(x, z));
   const tris = THREE.ShapeUtils.triangulateShape(contour, []);
@@ -688,7 +689,7 @@ export function addRoadWords(
 }
 
 /** Flat ribbon along a polyline (roads, rivers, pedestrian streets) */
-function addRibbon(
+export function addRibbon(
   buf: GeoBuffer,
   pts: ReadonlyArray<[number, number]>,
   width: number,
@@ -750,7 +751,7 @@ const STONE_COLOR = new THREE.Color(0x9ca3af);
 const STONE_TOP_Y = 0.16;
 
 /** One flat-shaded quad facing `n` (the winding is fixed up so the face points that way) */
-function addQuad(buf: GeoBuffer, q: ReadonlyArray<readonly [number, number, number]>, n: readonly [number, number, number]): void {
+export function addQuad(buf: GeoBuffer, q: ReadonlyArray<readonly [number, number, number]>, n: readonly [number, number, number]): void {
   const [a, b, c, d] = q;
   const ux = b[0] - a[0];
   const uy = b[1] - a[1];
@@ -1001,6 +1002,8 @@ export function buildChunkMeshes(
       }
     }
   }
+  // parking lots, pitches / school fields and walls ride along in the road and paint meshes
+  addChunkGrounds(chunk, road, edges, obstacles);
   addMesh(road, mats.road, {});
   addMesh(lines, mats.roadMarkings ?? mats.roadLine, { receive: !!mats.roadMarkings });
   if (text) addMesh(text, mats.roadText!, { receive: false, order: 1 });
