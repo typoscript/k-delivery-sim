@@ -19,7 +19,7 @@ const CHUNK_DRAW_BUDGET = 12;
 const SPAWN_MESH_BUDGET = 1000;
 const SPAWN_VERTEX_BUDGET = 110_000;
 
-const world = JSON.parse(readFileSync('src/data/openworld/suwonWorld.json', 'utf8')) as OpenWorldData;
+const world = JSON.parse(readFileSync('public/map/suwon/world.json', 'utf8')) as OpenWorldData;
 const spec = gridSpecOf(world);
 const mat = () => new THREE.MeshBasicMaterial();
 /** Every optional material too: the most draw calls a chunk can make */

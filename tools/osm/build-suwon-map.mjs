@@ -2,7 +2,7 @@
 // Converts the cached raw Overpass dump (tools/osm/cache/suwon-raw.json) into the unified Suwon
 // open-world map used for chunk streaming:
 //
-//   src/data/openworld/suwonWorld.json   always-loaded data bundled into the game: meta, road graph
+//   public/map/suwon/world.json          always-loaded data the game downloads at start (main.ts): meta, road graph
 //                                        (nodes/edges/signals), bus stops, legacy district content
 //                                        (shops, residences, spawns...), chunk index
 //   public/map/suwon/chunks/c_<ix>_<iz>.json   heavy per-200m-chunk geometry: buildings, parks,
@@ -39,7 +39,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
 const RAW = join(HERE, 'cache', 'suwon-raw.json');
 const OUT_DIR = join(ROOT, 'public', 'map', 'suwon');
-const WORLD_JSON = join(ROOT, 'src', 'data', 'openworld', 'suwonWorld.json');
+const WORLD_JSON = join(OUT_DIR, 'world.json');
 const LEGACY_DIR = join(ROOT, 'src', 'data');
 
 // ---------------------------------------------------------------- road classes (legacy-compatible)

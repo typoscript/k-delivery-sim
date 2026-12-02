@@ -16,7 +16,7 @@ node tools/osm/fetch-suwon.mjs --grounds     # 노상 주차장·운동장/코�
 node tools/osm/fetch-suwon.mjs --places      # 동·구 이름(place=quarter/neighbourhood/suburb) → cache/suwon-places.json
 #    수원시 경계: cache/suwon-boundary.json (relation["boundary"="administrative"]["admin_level"="6"]["name"="수원시"], out geom)
 # 2) 변환
-npm run map:build     # 캐시 → src/data/openworld/suwonWorld.json + public/map/suwon/chunks/c_<ix>_<iz>.json
+npm run map:build     # 캐시 → public/map/suwon/world.json + public/map/suwon/chunks/c_<ix>_<iz>.json
 ```
 
 ## PBF에서 자르기 ([extract-pbf.mjs](./extract-pbf.mjs), [pbf.mjs](./pbf.mjs))
@@ -36,7 +36,7 @@ Overpass `out body geom` 모양 그대로 씁니다(길은 `nodes` + `geometry`,
 ## 출력
 | 파일 | 내용 | 로딩 |
 |---|---|---|
-| `src/data/openworld/suwonWorld.json` | 메타(원점·범위·청크 격자), 도로 그래프(nodes/edges/신호), 버스정류장, 기존 4개 구역의 가게·배달지·주유소·정비소·스폰 위치(월드 좌표로 이동)와 오픈월드가 쓰는 구역 지도 일부(구역 좌표의 역·이름 있는 건물·건물 외곽 박스 — 게임이 구역별 지도 전체를 내려받지 않도록), 맵 전체에서 생성한 가게·배달지(`generatedShops`/`generatedResidences`), 청크 목록 — 게임 번들에 포함 | 항상 |
+| `public/map/suwon/world.json` | 메타(원점·범위·청크 격자), 도로 그래프(nodes/edges/신호), 버스정류장, 기존 4개 구역의 가게·배달지·주유소·정비소·스폰 위치(월드 좌표로 이동)와 오픈월드가 쓰는 구역 지도 일부(구역 좌표의 역·이름 있는 건물·건물 외곽 박스 — 게임이 구역별 지도 전체를 내려받지 않도록), 맵 전체에서 생성한 가게·배달지(`generatedShops`/`generatedResidences`), 청크 목록 — 게임 번들 밖의 파일로, `main.ts`가 시작할 때 받아 `provideOpenWorld`로 넘김(요청에 빌드 때 내용 해시 `?v=`) | 항상 |
 | `public/map/suwon/chunks/c_<ix>_<iz>.json` | 200m 청크별 건물·공원·수면·하천선·보행광장 | 플레이어 주변만 |
 
 ## 규칙 (기존 구역 데이터와 호환)
@@ -57,11 +57,11 @@ Overpass `out body geom` 모양 그대로 씁니다(길은 `nodes` + `geometry`,
 - **주유소:** OSM `amenity=fuel`(250m 안 중복 제외)을 같은 방식으로 도로 가장자리 2.5m 바깥에 두고(캐노피 폭만큼 다른 도로·건물과 겹치지 않게), 1.1km 안에 주유소가 없는 간선도로변에는 동네 셀프주유소를 채웁니다(`generatedFuelStations`).
 - 게임은 이 지점의 카운터·로비 소품을 플레이어 주변 청크에서만 만들고 멀어지면 해제합니다(`ProximityCuller.registerLazy`).
 
-생성 파일(`src/data/openworld/`, `public/map/`)은 직접 수정하지 말고 스크립트를 고친 뒤 `npm run map:build`로 다시 만듭니다.
+생성 파일(`public/map/` — `world.json`·청크)은 직접 수정하지 말고 스크립트를 고친 뒤 `npm run map:build`로 다시 만듭니다.
 
 ## 횡단보도 (crossings.mjs)
 
-`highway=crossing` 노드와 `footway=crossing` 길을 도로 그래프에 붙여(`snapCrossings`) `suwonWorld.json`의 `crossings`
+`highway=crossing` 노드와 `footway=crossing` 길을 도로 그래프에 붙여(`snapCrossings`) `world.json`의 `crossings`
 (중심 · 도로 방향 · 도로 폭 · 자체 신호 여부)로 내보냅니다. 페인트가 없는(`unmarked`) 곳, 붙인 자리가 신호 교차로
 14m 안(교차로 횡단보도는 따로 그림)인 곳, 6m 안에 겹치는 중복(노드 + 같은 길)은 뺍니다. 캐시 파일이 없으면 신호 교차로
 횡단보도만 그립니다.
@@ -96,6 +96,6 @@ Overpass `out body geom` 모양 그대로 씁니다(길은 `nodes` + `geometry`,
 `suwon-config.mjs`의 `WORK_DISTRICTS`(영통·성균관대·장안·호매실·세류 — 실제 역/구청 OSM 좌표)마다
 `generateDeliverySpots`가 출발 위치(역에서 가장 가까운 40m 이상·신호 없는 도로의 우측 차로, 도보 위치는 1.9m 옆),
 가장 가까운 주유소, 번개 오토바이 센터와 K-24 편의점 자리(주유소와 같은 `FUEL_FOOTPRINT`로 도로 가장자리에, 다른
-지점·건물과 겹치지 않게), 랜드마크 자리(`LANDMARK_FOOTPRINT`, 역 근처 인도)를 골라 `suwonWorld.json`의 `workDistricts`로 내보냅니다. 구역 이름·설명은
+지점·건물과 겹치지 않게), 랜드마크 자리(`LANDMARK_FOOTPRINT`, 역 근처 인도)를 골라 `world.json`의 `workDistricts`로 내보냅니다. 구역 이름·설명은
 `src/data/suwonDistricts.ts`에 있습니다.
 
