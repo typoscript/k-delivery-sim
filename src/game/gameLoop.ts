@@ -1,4 +1,5 @@
 import { InputActivity, targetFps } from './PowerSaver';
+import { ParkingWatch, type ParkSpot } from './parkingEnforcement';
 import { GraphicsRuntime } from './GraphicsRuntime';
 import { makeStaticContainer, skipHiddenChildrenInMatrixUpdates } from '../world/renderLayers';
 import { PerfMonitor } from './PerfMonitor';
@@ -41,6 +42,11 @@ export interface LoopState {
   sidewalkMonitor: SidewalkRidingMonitor;
   /** Riding against a one-way street */
   wrongWayMonitor: WrongWayMonitor;
+  /** The scooter left standing (주정차 단속) and the kind of spot of this stop */
+  parkingWatch: ParkingWatch;
+  parkSpotAt: { x: number; z: number; spot: ParkSpot } | null;
+  /** The rider has ridden this session (parking enforcement starts then) */
+  hasRidden: boolean;
   riderAlerts: RiderAlertMonitor;
   /** Follows each warning: stopping / slowing in time counts as a safe stop */
   safeStops: SafeStopTracker;
@@ -127,7 +133,7 @@ export function startGameLoop(ctx: GameContext, hooks: GameLoopHooks): void {
       : { ...gfx, 위치: `${Math.round(p.x)},${Math.round(p.z)}` };
   });
   (window as unknown as { __perf: PerfMonitor }).__perf = perf;
-  const loop: LoopState = { roadProximity, sidewalkMonitor, wrongWayMonitor, riderAlerts, safeStops, nearSignalIds, issuePatrolTicket, NEUTRAL_SCOOTER_INPUT, perf, wadingHintShown: false, windHintShown: false, iceTipShown: false };
+  const loop: LoopState = { roadProximity, sidewalkMonitor, wrongWayMonitor, parkingWatch: new ParkingWatch(), parkSpotAt: null, hasRidden: false, riderAlerts, safeStops, nearSignalIds, issuePatrolTicket, NEUTRAL_SCOOTER_INPUT, perf, wadingHintShown: false, windHintShown: false, iceTipShown: false };
   // 60fps cap: on 120Hz (ProMotion) / 144Hz displays rAF fires 2x+ as often; skipping the extra
   // callbacks roughly halves GPU/CPU load (and laptop heat) with no visible difference.
   // 1.5ms of slack so a 60Hz display's slightly early callbacks are never dropped.
@@ -136,6 +142,8 @@ export function startGameLoop(ctx: GameContext, hooks: GameLoopHooks): void {
   const activity = new InputActivity();
   let currentTargetFps = MAX_FPS;
   (window as unknown as { __power: () => number }).__power = () => currentTargetFps;
+  // debug handle (automated checks): the loop's monitors, e.g. parking enforcement
+  (window as unknown as { __kdsLoop: LoopState }).__kdsLoop = loop;
 
   function animate(now: number): void {
     requestAnimationFrame(animate);

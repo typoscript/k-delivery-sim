@@ -563,6 +563,20 @@ export class CityWorld {
   }
 
   /** Building / prop colliders relevant to the player (streamed 3x3 chunks in the unified city) */
+  /** Inside a surface parking lot of the streamed chunks (parking enforcement) */
+  public isInParkingLot(x: number, z: number): boolean {
+    if (!this.streamer) return false;
+    for (const c of this.streamer.getBuiltChunkData()) {
+      for (const l of c.lots ?? []) if (pointInPolygon(x, z, l.pts)) return true;
+    }
+    return false;
+  }
+
+  /** On a gas station / repair / store pad */
+  public isOnServicePad(x: number, z: number): boolean {
+    return this.serviceStations.some((s) => x >= s.padMinX && x <= s.padMaxX && z >= s.padMinZ && z <= s.padMaxZ);
+  }
+
   public getCollisionObstacles(): ObstacleBox[] {
     return getCollisionObstaclesFn(this);
   }

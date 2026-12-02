@@ -84,7 +84,8 @@ describe('riverside delivery, end to end (real map)', () => {
     expect(r).not.toBeNull();
     expect(r.walkInBonus).toBe(RIVERSIDE_WALK_BONUS);
     expect(settlementLines(r).some((l) => l.key === 'walkIn' && l.label.includes('하천 산책로'))).toBe(true);
-    expect(dm.totalEarnings).toBe(walletBefore + r.earned);
+    // the pay plus any daily goal it completed (a random urgent call on time pays one)
+    expect(dm.totalEarnings).toBe(walletBefore + r.earned + r.goalsCompleted.reduce((a, g) => a + g.bonus, 0));
     expect(dm.messenger.get(`c:${order.id}`)!.messages.at(-1)!.text).toContain(r.review.comment);
     finishBenchHandoff(dm);
     expect(dm.activeMissions).toHaveLength(0);

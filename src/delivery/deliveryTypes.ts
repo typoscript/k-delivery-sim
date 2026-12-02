@@ -272,8 +272,8 @@ export function generateKoreanLobbyPin(): { code: string; label: string } {
 }
 
 /** What a fine was for (the daily ledger breaks fines down by kind) */
-export type FineKind = 'speeding' | 'signal' | 'sidewalk' | 'pedestrian';
-export const FINE_KINDS: readonly FineKind[] = ['speeding', 'signal', 'sidewalk', 'pedestrian'];
+export type FineKind = 'speeding' | 'signal' | 'sidewalk' | 'pedestrian' | 'parking' | 'buslane';
+export const FINE_KINDS: readonly FineKind[] = ['speeding', 'signal', 'sidewalk', 'pedestrian', 'parking', 'buslane'];
 /** Shift counter key that keeps today's fines of a kind (`_` keys are bookkeeping, not goal counters) */
 export const fineCounterKey = (kind: FineKind) => `_fine:${kind}`;
 

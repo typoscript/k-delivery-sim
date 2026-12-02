@@ -52,6 +52,8 @@ const FINE_LABELS: Record<FineKind, string> = {
   signal: '🚦 신호위반 과태료',
   sidewalk: '🚸 인도 주행 과태료',
   pedestrian: '🚑 보행자 사고 합의금',
+  parking: '🅿️ 주정차 위반 과태료',
+  buslane: '🚌 버스전용차로 위반 과태료',
 };
 
 /** Fines by kind (only the kinds paid today); a single ₩0 line on a clean day */

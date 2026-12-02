@@ -181,6 +181,11 @@ export class RoadHazardManager {
     };
   }
 
+  /** A patrol car close enough to see something at (x, z) (no ticket written) */
+  public patrolNear(x: number, z: number): boolean {
+    return findWitness(this.patrolCars, x, z) !== null;
+  }
+
   public getAllObstacleBoxes(): ObstacleBox[] {
     const list: ObstacleBox[] = [...this.obstacles];
     for (const p of this.patrolCars) {

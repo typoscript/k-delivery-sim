@@ -2,6 +2,7 @@
 import type { GameContext } from '../GameContext';
 import type { FrameState, GameLoopHooks, LoopState } from '../gameLoop';
 import type { NavigationPlan } from '../../delivery/DeliveryManager';
+import { stepParking } from './parkingFrame';
 
 /** Urgent deliveries start ticking with this many seconds left */
 const URGENT_WARN_SEC = 30;
@@ -10,9 +11,11 @@ const URGENT_WARN_SEC = 30;
 export function stepDeliveryFrame(
   ctx: GameContext,
   _hooks: GameLoopHooks,
-  _loop: LoopState,
+  loop: LoopState,
   f: FrameState,
 ): NavigationPlan {
+  // the scooter left standing while the rider is off it (also while indoors delivering)
+  stepParking(ctx, loop, f);
   const { roadNavigator, roadHazards, voiceNav, delivery, dispatch, scooterPhysics, playerCtrl, audio, hud } = ctx;
   const { dt, elapsed, inCorridor, isRiding, movementBlocked } = f;
   // Urgent deliveries: warn at 30s left, then tick every second until the time is up
