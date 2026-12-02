@@ -103,6 +103,8 @@ export interface CityMapInfo {
   streamsFlooded?: boolean;
   /** 산책로 쉼터 benches (🌿 on the phone map) */
   streamBenches?: Array<{ x: number; z: number }>;
+  /** Surface parking lots of the streamed chunks (🅿️ on the phone map, at their centre) */
+  areaLots?: Array<{ x: number; z: number }>;
 }
 
 

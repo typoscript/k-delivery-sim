@@ -136,7 +136,8 @@ export function drawRoads(f: MapFrame): void {
   ctx.setLineDash([4 * effectiveZoom, 5 * effectiveZoom]);
   ctx.beginPath();
   for (const e of osmEdges) {
-    if (!e.isMajor) continue;
+    // one-way carriageways have no centre line (arrows instead, mapDetailLayers)
+    if (!e.isMajor || e.oneway) continue;
     const na = osmNodes[e.a];
     const nb = osmNodes[e.b];
     ctx.moveTo(toX(na.x), toY(na.z));

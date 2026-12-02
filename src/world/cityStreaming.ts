@@ -144,6 +144,12 @@ export function updateStreaming(host: CityWorld, px: number, pz: number): void {
     );
     host.mapInfo.streamBenches ??= host.locations.filter((l) => l.residenceKind === 'riverside').map((l) => ({ x: l.x, z: l.z }));
     host.mapInfo.areaParks = parks;
+    host.mapInfo.areaLots = chunks.flatMap((c) =>
+      (c.lots ?? []).map((l) => ({
+        x: l.pts.reduce((s, p) => s + p[0], 0) / l.pts.length,
+        z: l.pts.reduce((s, p) => s + p[1], 0) / l.pts.length,
+      })),
+    );
     host.mapInfo.areaWaters = waters;
     host.mapInfo.areaPlazas = plazas;
   }
