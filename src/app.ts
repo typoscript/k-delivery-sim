@@ -1,4 +1,5 @@
 import { localizeStaticKeyHints, setActiveBindings } from './game/keyBindings';
+import { DayRouteRecorder } from './game/dayRoute';
 import { VisitedDistricts, districtIntro } from './game/districtIntro';
 import { DistrictIntroCard } from './ui/districtIntroCard';
 import { setRouteEstimator } from './delivery/callDistance';
@@ -36,7 +37,7 @@ import { VisorRainOverlay } from './ui/VisorRainOverlay';
 import { OnboardingAndSettings } from './ui/OnboardingAndSettings';
 import { DistrictSelectorUi } from './ui/DistrictSelectorUi';
 import { GameSettings } from './types';
-import { ACTIVE_DISTRICT, IS_UNIFIED_MAP, SuwonDistrictId } from './data/suwonDistricts';
+import { ACTIVE_DISTRICT, IS_UNIFIED_MAP, SuwonDistrictId, districtIdAt } from './data/suwonDistricts';
 import { districtSpawnOf, nearestDistrictId } from './data/suwonUnified';
 import { GameContext } from './game/GameContext';
 import { DeliveryFlow, createDeliveryFlow } from './game/deliveryFlow';
@@ -103,6 +104,8 @@ const weather = new WeatherManager(scene);
 const visorRain = new VisorRainOverlay();
 const voiceNav = new VoiceNavigator();
 const delivery = new DeliveryManager(world.locations);
+/** Today's route for the clock-out map (sampled once a second below) */
+const dayRoute = new DayRouteRecorder(districtIdAt);
 /** Late-bound systems for the callback modules (read when a callback runs, never during construction) */
 const refs: AppRefs = {
   get world() {
@@ -122,6 +125,9 @@ const refs: AppRefs = {
   },
   get delivery() {
     return delivery;
+  },
+  get dayRoute() {
+    return dayRoute;
   },
   get playerCtrl() {
     return playerCtrl;
@@ -350,6 +356,12 @@ window.setTimeout(() => {
     5600
   );
 }, 6000);
+// the day's route: where the rider goes (on the scooter or on foot), not inside buildings
+window.setInterval(() => {
+  if (playerCtrl.state.inCorridor) return;
+  const riding = playerCtrl.state.mode === 'riding';
+  dayRoute.step(riding ? scooterPhysics.state.x : playerCtrl.state.x, riding ? scooterPhysics.state.z : playerCtrl.state.z);
+}, 1000);
 if (IS_UNIFIED_MAP) {
   // Keep the HUD district badge / phone area name in sync with where the rider actually is, and introduce a district
   // the first time the rider gets there (the one this session starts in counts as visited)
@@ -461,5 +473,5 @@ if (IS_UNIFIED_MAP && new URLSearchParams(window.location.search).get('bench') =
 
 // Dev-only handle for automated playtests (stripped from production builds)
 if (import.meta.env.DEV) {
-  (window as unknown as { __kds: unknown }).__kds = { world, dispatch, scooterPhysics, playerCtrl, camController, clock: gameCtx.clock, weatherSchedule: gameCtx.weatherSchedule, corridorRoom, modalUi, hud, audio, traffic, roadHazards, delivery, roadNavigator, pedestrians, renderer, graphics, onboardingSettings };
+  (window as unknown as { __kds: unknown }).__kds = { world, dispatch, scooterPhysics, playerCtrl, camController, clock: gameCtx.clock, weatherSchedule: gameCtx.weatherSchedule, corridorRoom, modalUi, hud, audio, traffic, roadHazards, delivery, roadNavigator, pedestrians, renderer, graphics, onboardingSettings, dayRoute };
 }

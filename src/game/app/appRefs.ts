@@ -14,6 +14,7 @@ import type { ScooterMesh } from '../../vehicle/ScooterMesh';
 import type { BikeGarageSave } from '../../vehicle/ScooterModels';
 import type { GameContext } from '../GameContext';
 import type { DeliveryFlow } from '../deliveryFlow';
+import type { DayRouteRecorder } from '../dayRoute';
 
 export interface AppRefs {
   readonly world: CityWorld;
@@ -28,6 +29,8 @@ export interface AppRefs {
   readonly bikeGarage: BikeGarageSave;
   readonly gameCtx: GameContext;
   readonly flow: DeliveryFlow;
+  /** Today's route for the clock-out map */
+  readonly dayRoute: DayRouteRecorder;
   /** Re-applies bought upgrades to the scooter physics */
   readonly syncScooterUpgrades: () => void;
   /** Blocks purchases the wallet can't cover; true when rejected */

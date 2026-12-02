@@ -6006,3 +6006,13 @@ body.a11y-large-text .modal-backdrop > * {
   border-radius: 999px;
   padding: 2px 8px;
 }
+
+/* Clock-out route map (ui/modals/dayRouteMap) */
+.rep-route canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  margin: 6px 0 8px;
+  background: #0f172a;
+}

@@ -1,5 +1,8 @@
 import { GARAGE_VISIT_COUNTER, garageLevel } from '../../delivery/repairCredit';
 /** Cargo box, repair shop, convenience store, daily report and mission bonus modals */
+import type { DayDrop, DayRouteSnapshot } from '../../game/dayRoute';
+import { drawDayRouteMap } from './dayRouteMap';
+import { DISTRICT_SHORT_LABELS } from '../../data/suwonDistricts';
 import type { ModalUi } from '../ModalUi';
 import { CARGO_SLOT_COUNT, ClockOutResult, DailyFinanceLedger, DeliveryManager } from '../../delivery/DeliveryManager';
 import { BikeGarageSave } from '../../vehicle/ScooterModels';
@@ -98,14 +101,22 @@ export function openConvenienceModal(host: ModalUi, staminaPct: number, batteryP
  * Daily settlement report. With `clockOut` it is the end-of-shift receipt: today's goals and the
  * clock-out bonus are listed and the button starts the next working day.
  */
-export function openDailyReportModal(host: ModalUi, ledger: DailyFinanceLedger, clockOut?: ClockOutResult): void {
+/** The day's route and drops for the clock-out statement map */
+export interface DayMap {
+  route: DayRouteSnapshot;
+  drops: DayDrop[];
+}
+
+export function openDailyReportModal(host: ModalUi, ledger: DailyFinanceLedger, clockOut?: ClockOutResult, dayMap?: DayMap): void {
   host.closeAll();
   host.activeModal = 'daily_report';
   host.reportOkBtn.textContent = clockOut ? `🌅 ${clockOut.nextDay}일차 출근하기` : '확인 (Esc)';
   host.reportTitleEl.textContent = clockOut
     ? `🏁 ${clockOut.day}일차 퇴근 정산 명세서`
     : `🧾 배민커넥트 ${ledger.shiftDay}일차 정산 명세서`;
-  host.reportBody.innerHTML = dailyReportHtml(ledger, clockOut);
+  host.reportBody.innerHTML = dailyReportHtml(ledger, clockOut) + (clockOut && dayMap ? dayRouteSectionHtml(dayMap) : '');
+  const canvas = host.reportBody.querySelector<HTMLCanvasElement>('#rep-route-map');
+  if (canvas && dayMap && !drawDayRouteMap(canvas, dayMap.route, dayMap.drops)) canvas.closest('.rep-route')?.remove();
 
   host.reportBackdrop.classList.remove('hidden');
 }
@@ -122,4 +133,18 @@ export function showMissionBonusPopup(
   host.mbAmountEl.textContent = `+₩${bonusAmount.toLocaleString()} 보너스 지급!`;
   host.mbWalletEl.textContent = `지갑 잔고에 즉시 반영되었습니다 (현재 ₩${totalWallet.toLocaleString()})`;
   host.missionBonusBackdrop.classList.remove('hidden');
+}
+
+/** "🗺️ 오늘 다닌 길" section: the canvas (drawn after insertion) and the day's distance / drops / districts */
+export function dayRouteSectionHtml(map: DayMap): string {
+  const km = (map.route.distanceM / 1000).toFixed(1);
+  const names = map.route.districts.map((d) => DISTRICT_SHORT_LABELS[d as keyof typeof DISTRICT_SHORT_LABELS] ?? d);
+  return `
+      <div class="rep-section rep-route">
+        <div class="rep-sec-title">🗺️ 오늘 다닌 길</div>
+        <canvas id="rep-route-map" width="440" height="260"></canvas>
+        <div class="rep-line"><span>🛵 이동 거리</span><span>${km}km</span></div>
+        <div class="rep-line"><span>📦 배달한 곳</span><span>${map.drops.length}곳 (지도의 번호 순서)</span></div>
+        <div class="rep-line"><span>📍 들른 구역</span><span>${names.length}곳${names.length ? ` · ${names.join(' · ')}` : ''}</span></div>
+      </div>`;
 }

@@ -5,6 +5,7 @@ import {
   DeliveryOrder,
   SettlementResult,
 } from '../delivery/DeliveryManager';
+import type { DayMap } from './modals/serviceModals';
 import { PhotoProofResult } from '../camera/PhotoProofValidator';
 import { BikeGarageSave, ScooterModelId, ScooterPaintId } from '../vehicle/ScooterModels';
 import { RiderCareerSave, UpgradeId } from '../delivery/RiderCareer';
@@ -295,8 +296,8 @@ export class ModalUi {
    * Daily settlement report. With `clockOut` it is the end-of-shift receipt: today's goals and the
    * clock-out bonus are listed and the button starts the next working day.
    */
-  public openDailyReportModal(ledger: DailyFinanceLedger, clockOut?: ClockOutResult): void {
-    openDailyReportModalFn(this, ledger, clockOut);
+  public openDailyReportModal(ledger: DailyFinanceLedger, clockOut?: ClockOutResult, dayMap?: DayMap): void {
+    openDailyReportModalFn(this, ledger, clockOut, dayMap);
   }
 
   public showMissionBonusPopup(goalTitle: string, bonusAmount: number, totalWallet: number): void {

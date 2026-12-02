@@ -51,6 +51,7 @@ export function completePhotoSettlement(host: DeliveryManager): SettlementResult
 
   host.totalEarnings += earned;
   host.completedCount += 1;
+  host.todayDrops.push({ x: m.order.customer.x, z: m.order.customer.z, emoji: m.order.shop.emoji });
   host.lifetimeCompleted += 1;
   // Counters for today's rotating goals
   for (const key of settlementGoalCounters(m, pay, undefined, {

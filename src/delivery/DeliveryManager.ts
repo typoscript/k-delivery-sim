@@ -165,6 +165,8 @@ export class DeliveryManager {
 
   public totalEarnings = 0; // Persistent wallet balance across sessions & Suwon districts!
   public completedCount = 0; // Today's session completed count
+  /** Where today's deliveries went (the clock-out route map; this session only) */
+  public todayDrops: Array<{ x: number; z: number; emoji: string }> = [];
   public lifetimeCompleted = 0; // Lifetime completed deliveries (determines Rider Tier!)
   public career: RiderCareerSave;
   public isWeatherRaining = false;

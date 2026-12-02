@@ -75,17 +75,21 @@ export function phoneCallbacks(r: AppRefs): PhoneCallbacks {
       r.modalUi.openDailyReportModal(r.delivery.getDailyLedger());
     },
     onClockOut: () => {
+      // the day's route map: taken before the new day clears it
+      const dayMap = { route: r.dayRoute.snapshot(), drops: [...r.delivery.todayDrops] };
       const res = r.delivery.clockOut();
       if (!res) {
         r.hud.showToast('📦 배달 중인 주문을 모두 마친 뒤 퇴근할 수 있어요', 3200);
         return;
       }
+      r.dayRoute.reset();
+      r.delivery.todayDrops = [];
       // Next working day starts at the shift start time (just before the lunch rush)
       r.gameCtx.clock.jumpTo(r.delivery.shiftClockMinute);
       applyGameClock(r.gameCtx, false);
       r.hud.phoneMap.setZoomed(false);
       r.audio.playShiftEndCadence();
-      r.modalUi.openDailyReportModal(res.ledger, res);
+      r.modalUi.openDailyReportModal(res.ledger, res, dayMap);
       const bonus = res.awardedAtClockOut.reduce((a, g) => a + g.bonus, 0);
       const weekly = res.recap.weeklyBonus;
       r.hud.showToast(
