@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { deliverableDistricts } from '../data/suwonDistricts';
 import {
   DeliveryManager,
   MAX_CONCURRENT_ORDERS,
@@ -163,8 +164,8 @@ describe('DeliveryManager mission flow', () => {
 
   it('daily goals pay once each: 3 deliveries, and a rotating goal when its counter is reached', () => {
     const dm = new DeliveryManager(LOCATIONS);
-    // pick a day whose rotating goals include the rush-hour goal
-    const districts = [{ id: 'ingye', label: '인계동' }];
+    // pick a day whose rotating goals include the rush-hour goal (the same district list the game uses)
+    const districts = deliverableDistricts();
     let day = 1;
     while (!goalsForDay(day, districts).some((g) => g.id === 'peak')) day++;
     dm.shiftDay = day;

@@ -1,5 +1,5 @@
 import { SuwonDistrictId, SuwonMapDataset } from './suwonTypes';
-import { buildUnifiedSuwonDataset, nearestLegacyDistrictId } from './suwonUnified';
+import { buildUnifiedSuwonDataset, nearestDistrictId } from './suwonUnified';
 import { requireLegacyDistrict } from './mapSources';
 
 export type { SuwonDistrictId, SuwonMapDataset };
@@ -14,16 +14,30 @@ export interface SuwonDistrictMeta {
   fullTitle: string;
   description: string;
   highlights: string[];
+  /** One of the hand-tuned four (it also has a separate ?map=legacy map); false for the open-world work districts */
+  legacy: boolean;
   /** The old separate 820m district map (loaded only in ?map=legacy mode) */
   readonly data: SuwonMapDataset;
 }
 
 /** `data` is read lazily: the legacy district maps are only downloaded for ?map=legacy */
-function withLegacyData(meta: Omit<SuwonDistrictMeta, 'data'>): SuwonDistrictMeta {
+function withLegacyData(meta: Omit<SuwonDistrictMeta, 'data' | 'legacy'>): SuwonDistrictMeta {
   return {
     ...meta,
+    legacy: true,
     get data() {
       return requireLegacyDistrict(meta.id);
+    },
+  };
+}
+
+/** A work district of the whole-city open world: no separate legacy map */
+function workDistrict(meta: Omit<SuwonDistrictMeta, 'data' | 'legacy'>): SuwonDistrictMeta {
+  return {
+    ...meta,
+    legacy: false,
+    get data(): SuwonMapDataset {
+      throw new Error(`${meta.id} has no legacy district map (open world only)`);
     },
   };
 }
@@ -65,10 +79,57 @@ export const SUWON_DISTRICTS: SuwonDistrictMeta[] = [
     description: '광교호수공원(원천호수) 수변과 넓은 도청로·센트럴타운로 대로, 갤러리아 백화점과 초고층 신축 아파트 대단지 상권',
     highlights: ['광교중앙역(신분당선)', '광교 호수공원', '갤러리아 광교', '초고층 대단지'],
   }),
+  workDistrict({
+    id: 'yeongtong',
+    icon: '🎓',
+    shortName: '영통 · 영통역',
+    badgeLabel: '🎓 수원 영통 ▾',
+    fullTitle: '영통구 영통동 (영통역 · 경희대 앞)',
+    description: '영통역 먹자골목과 원룸·오피스텔이 빽빽한 대학가, 야식·카페 콜이 끊이지 않는 동네',
+    highlights: ['영통역(수인분당선)', '영통 먹자골목', '원룸·오피스텔'],
+  }),
+  workDistrict({
+    id: 'skku',
+    icon: '🏫',
+    shortName: '율전동 · 성균관대역',
+    badgeLabel: '🏫 성균관대 ▾',
+    fullTitle: '장안구 율전동 (성균관대역 · 자연과학캠퍼스)',
+    description: '성균관대 자연과학캠퍼스 앞 하숙촌·원룸가와 역 앞 상가, 늦은 밤 분식·치킨 주문이 많은 북서쪽 끝 동네',
+    highlights: ['성균관대역(1호선)', '대학가 원룸', '역 앞 상가'],
+  }),
+  workDistrict({
+    id: 'jangan',
+    icon: '🌳',
+    shortName: '정자동 · 장안구청',
+    badgeLabel: '🌳 북수원 장안 ▾',
+    fullTitle: '장안구 정자동 (장안구청 · 북수원)',
+    description: '장안구청 주변 오래된 아파트 단지와 빌라 골목, 만석공원이 있는 북수원 주거지',
+    highlights: ['장안구청', '만석공원', '아파트·빌라 단지'],
+  }),
+  workDistrict({
+    id: 'homaesil',
+    icon: '🏘️',
+    shortName: '호매실 · 금곡동',
+    badgeLabel: '🏘️ 수원 호매실 ▾',
+    fullTitle: '권선구 호매실동 (호매실 택지지구)',
+    description: '서쪽 끝 호매실 택지지구의 신축 아파트 대단지, 넓은 대로와 단지 상가 위주의 가족 배달 상권',
+    highlights: ['신축 아파트 대단지', '단지 상가', '칠보산 자락'],
+  }),
+  workDistrict({
+    id: 'seryu',
+    icon: '🚌',
+    shortName: '세류 · 권선',
+    badgeLabel: '🚌 세류 · 권선 ▾',
+    fullTitle: '권선구 세류동 (세류역 · 수원버스터미널)',
+    description: '세류역과 수원종합버스터미널 사이 오래된 상가·빌라 골목, 계단 많은 구축 빌라가 많은 남쪽 동네',
+    highlights: ['세류역(1호선)', '수원버스터미널', '구축 빌라 골목'],
+  }),
 ];
 
+/** A district id this map mode can start in (work districts exist only in the open world) */
 function isValidDistrictId(v: string | null): v is SuwonDistrictId {
-  return v === 'ingye' || v === 'haenggung' || v === 'suwon_station' || v === 'gwanggyo';
+  const d = SUWON_DISTRICTS.find((x) => x.id === v);
+  return !!d && (d.legacy || resolveMapMode() === 'unified');
 }
 
 function resolveInitialDistrictId(): SuwonDistrictId {
@@ -109,6 +170,8 @@ function resolveMapMode(): SuwonMapMode {
 
 export const MAP_MODE: SuwonMapMode = resolveMapMode();
 export const IS_UNIFIED_MAP = MAP_MODE === 'unified';
+/** Districts of the [P] list: all of them in the open world, the hand-tuned four on the legacy maps */
+export const SELECTABLE_DISTRICTS: SuwonDistrictMeta[] = SUWON_DISTRICTS.filter((d) => IS_UNIFIED_MAP || d.legacy);
 export const ACTIVE_DISTRICT_ID: SuwonDistrictId = resolveInitialDistrictId();
 export const ACTIVE_DISTRICT: SuwonDistrictMeta =
   SUWON_DISTRICTS.find((d) => d.id === ACTIVE_DISTRICT_ID) ?? SUWON_DISTRICTS[0];
@@ -145,15 +208,20 @@ export const DISTRICT_SHORT_LABELS: Record<SuwonDistrictId, string> = {
   haenggung: '행궁동',
   suwon_station: '수원역',
   gwanggyo: '광교',
+  yeongtong: '영통',
+  skku: '성균관대',
+  jangan: '장안',
+  homaesil: '호매실',
+  seryu: '세류',
 };
 
 /** District a world position belongs to (open world: the nearest district centre; legacy map: the active one) */
 export function districtIdAt(x: number, z: number): SuwonDistrictId {
-  return IS_UNIFIED_MAP ? nearestLegacyDistrictId(x, z) : ACTIVE_DISTRICT_ID;
+  return IS_UNIFIED_MAP ? nearestDistrictId(x, z) : ACTIVE_DISTRICT_ID;
 }
 
-/** Districts the rider can deliver in (district goals): all four in the open world, the active one on a legacy map */
+/** Districts the rider can deliver in (district goals): all of them in the open world, the active one on a legacy map */
 export function deliverableDistricts(): Array<{ id: SuwonDistrictId; label: string }> {
-  const ids: SuwonDistrictId[] = IS_UNIFIED_MAP ? ['ingye', 'haenggung', 'suwon_station', 'gwanggyo'] : [ACTIVE_DISTRICT_ID];
+  const ids: SuwonDistrictId[] = IS_UNIFIED_MAP ? SUWON_DISTRICTS.map((d) => d.id) : [ACTIVE_DISTRICT_ID];
   return ids.map((id) => ({ id, label: DISTRICT_SHORT_LABELS[id] }));
 }

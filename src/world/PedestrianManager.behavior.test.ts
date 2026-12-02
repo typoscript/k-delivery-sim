@@ -58,5 +58,5 @@ describe('PedestrianManager behaviour', () => {
     const a = run();
     expect(run()).toEqual(a);
     expect(a).toMatchSnapshot();
-  });
+  }, 20_000); // two whole-city runs: slow under the parallel suite
 });

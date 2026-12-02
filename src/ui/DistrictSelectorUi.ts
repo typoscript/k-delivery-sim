@@ -1,6 +1,7 @@
 import {
   ACTIVE_DISTRICT,
   IS_UNIFIED_MAP,
+  SELECTABLE_DISTRICTS,
   SUWON_DISTRICTS,
   SuwonDistrictId,
   SuwonMapDataset,
@@ -76,7 +77,7 @@ export class DistrictSelectorUi {
   }
 
   private renderDistrictList(): void {
-    this.listEl.innerHTML = SUWON_DISTRICTS.map((d) => {
+    this.listEl.innerHTML = SELECTABLE_DISTRICTS.map((d) => {
       const isCurrent = d.id === this.currentId;
       const stats = IS_UNIFIED_MAP ? unifiedDistrictStats(d.id) : legacyDistrictStats(d.data);
       const chips = d.highlights.map((h) => `<span class="di-stat-chip">${h}</span>`).join('');
@@ -137,7 +138,19 @@ function legacyDistrictStats(data: SuwonMapDataset): string {
 /** Open world: the district's hand-tuned pickup shops and delivery spots (calls also come from all around it) */
 function unifiedDistrictStats(id: SuwonDistrictId): string {
   const d = SUWON_OPEN_WORLD.legacyDistricts.find((x) => x.id === id);
-  if (!d) return '';
-  const villas = d.residences.filter((r) => r.residenceKind === 'walkup_villa').length;
-  return `대표 매장 ${d.shops.length}곳 · 배달지 ${d.residences.length}곳 · 빌라 ${villas}곳`;
+  if (d) {
+    const villas = d.residences.filter((r) => r.residenceKind === 'walkup_villa').length;
+    return `대표 매장 ${d.shops.length}곳 · 배달지 ${d.residences.length}곳 · 빌라 ${villas}곳`;
+  }
+  // work district: the OSM shops / customers within 1km of its station
+  const w = SUWON_OPEN_WORLD.workDistricts?.find((x) => x.id === id);
+  if (!w) return '';
+  const near = (p: { x: number; z: number }) => Math.hypot(p.x - w.station.x, p.z - w.station.z) < WORK_DISTRICT_STATS_M;
+  const shops = (SUWON_OPEN_WORLD.generatedShops ?? []).filter(near).length;
+  const res = (SUWON_OPEN_WORLD.generatedResidences ?? []).filter(near);
+  const villas = res.filter((r) => r.residenceKind === 'walkup_villa').length;
+  return `1km 안 가게 ${shops}곳 · 배달지 ${res.length}곳 · 빌라 ${villas}곳`;
 }
+
+/** Work district stats count the shops / customers this close to its station */
+const WORK_DISTRICT_STATS_M = 1000;

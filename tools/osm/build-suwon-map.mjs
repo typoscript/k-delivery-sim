@@ -22,6 +22,7 @@ import {
   CHUNK_SIZE_M,
   DISTRICTS_BBOX,
   LEGACY_DISTRICTS,
+  WORK_DISTRICTS,
   M_PER_DEG_LAT,
   SUWON_BBOX,
   WORLD_ORIGIN,
@@ -783,6 +784,7 @@ async function main() {
       return `${ix}_${iz}`;
     },
     project,
+    workDistricts: WORK_DISTRICTS.map((w) => ({ ...w, ...project(w.lat, w.lon) })),
   });
   stats.generatedSpots = generated.stats;
 
@@ -862,6 +864,7 @@ async function main() {
     busStops,
     crossings,
     legacyDistricts,
+    workDistricts: generated.workDistricts,
     places,
     generatedShops: generated.shops,
     generatedResidences: [...generated.residences, ...riverside],

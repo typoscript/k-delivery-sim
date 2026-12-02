@@ -1,7 +1,11 @@
 // Shared OpenStreetMap dataset interfaces for Suwon-si Multi-District Delivery Map Engine
 // Attribution: © OpenStreetMap contributors (ODbL)
 
-export type SuwonDistrictId = 'ingye' | 'haenggung' | 'suwon_station' | 'gwanggyo';
+/** The four hand-tuned districts (also the separate ?map=legacy maps) */
+export type LegacyDistrictId = 'ingye' | 'haenggung' | 'suwon_station' | 'gwanggyo';
+/** Work districts of the whole-city open world only (generated spawn / service bays, no legacy map) */
+export type WorkDistrictId = 'yeongtong' | 'skku' | 'jangan' | 'homaesil' | 'seryu';
+export type SuwonDistrictId = LegacyDistrictId | WorkDistrictId;
 
 export interface OsmGraphNode {
   id: number;

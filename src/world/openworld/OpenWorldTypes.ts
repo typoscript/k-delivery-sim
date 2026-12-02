@@ -76,6 +76,17 @@ export interface StoreSignData {
   w: number;
 }
 
+export interface WorkDistrictData {
+  id: string;
+  shortName: string;
+  badgeLabel: string;
+  station: { name: string; x: number; z: number };
+  scooterSpawn: { x: number; z: number; heading: number };
+  playerSpawn: { x: number; z: number; heading: number };
+  /** gas: the nearest of the map's stations; repair / convenience: bays placed for this district */
+  serviceSpots: { gas: OsmServiceSpot; repair: OsmServiceSpot; convenience: OsmServiceSpot };
+}
+
 export interface LegacyDistrictData {
   id: string;
   name: string;
@@ -114,6 +125,8 @@ export interface OpenWorldData {
   /** Marked pedestrian crossings away from the signalized junctions (OSM), snapped onto their road */
   crossings?: CrossingData[];
   legacyDistricts: LegacyDistrictData[];
+  /** Work districts beyond the hand-tuned four (영통·성균관대·장안·호매실·세류): spawn, station and service bays */
+  workDistricts?: WorkDistrictData[];
   /** Neighbourhood names (OSM place = quarter / neighbourhood: 동, suburb: 구) for area names outside the districts */
   places?: Array<{ n: string; x: number; z: number; k: 'q' | 's' }>;
   /** Curbside shops generated from OSM food places across the whole map (outside the legacy districts) */

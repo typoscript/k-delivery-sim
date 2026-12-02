@@ -34,7 +34,7 @@ import { OnboardingAndSettings } from './ui/OnboardingAndSettings';
 import { DistrictSelectorUi } from './ui/DistrictSelectorUi';
 import { GameSettings } from './types';
 import { ACTIVE_DISTRICT, IS_UNIFIED_MAP, SuwonDistrictId } from './data/suwonDistricts';
-import { SUWON_OPEN_WORLD, nearestLegacyDistrictId } from './data/suwonUnified';
+import { districtSpawnOf, nearestDistrictId } from './data/suwonUnified';
 import { GameContext } from './game/GameContext';
 import { DeliveryFlow, createDeliveryFlow } from './game/deliveryFlow';
 import { installPhoneTouchInput } from './game/phoneTouchInput';
@@ -203,7 +203,7 @@ const teleportToDistrict = (id: SuwonDistrictId) => {
     hud.showToast('🏢 건물 안에서는 다른 구역으로 이동할 수 없습니다', 2600);
     return;
   }
-  const d = SUWON_OPEN_WORLD.legacyDistricts.find((x) => x.id === id);
+  const d = districtSpawnOf(id);
   if (!d) return;
   scooterPhysics.placeAt(d.scooterSpawn.x, d.scooterSpawn.z, d.scooterSpawn.heading);
   playerCtrl.teleportTo(d.playerSpawn.x, 0, d.playerSpawn.z, d.playerSpawn.heading, false);
@@ -220,7 +220,7 @@ const teleportToDistrict = (id: SuwonDistrictId) => {
 
 const districtUi = new DistrictSelectorUi({
   onTeleport: teleportToDistrict,
-  getCurrentId: () => nearestLegacyDistrictId(playerCtrl.state.x, playerCtrl.state.z),
+  getCurrentId: () => nearestDistrictId(playerCtrl.state.x, playerCtrl.state.z),
 });
 
 const onboardingSettings = new OnboardingAndSettings({
@@ -399,7 +399,7 @@ const runSuite = async () => {
         st.heading = heading;
         st.speed = 0;
       },
-      districtSpawn: (id) => SUWON_OPEN_WORLD.legacyDistricts.find((d) => d.id === id)?.playerSpawn ?? { x: 0, z: 0 },
+      districtSpawn: (id) => districtSpawnOf(id)?.playerSpawn ?? { x: 0, z: 0 },
       graphicsInfo: () => ({ pixelRatio: graphics.pixelRatio, antialias: ANTIALIAS }),
     },
     (msg) => (perf.statusLine = msg)

@@ -53,6 +53,19 @@ export const DISTRICTS_BBOX = {
   east: +(Math.max(...lons) + padLon).toFixed(5),
 };
 
+/**
+ * Work districts of the whole-city map beyond the four hand-tuned ones (출근 구역): anchored on a real station /
+ * landmark (OSM coordinates). The build gives each a spawn on a nearby road, the nearest gas station and a repair
+ * shop; their names / descriptions for the [P] list live in src/data/suwonDistricts.ts.
+ */
+export const WORK_DISTRICTS = [
+  { id: 'yeongtong', shortName: '영통 · 영통역', badgeLabel: '🎓 수원 영통 ▾', station: '영통역 (수인분당선)', lat: 37.25135, lon: 127.07128 },
+  { id: 'skku', shortName: '율전동 · 성균관대역', badgeLabel: '🏫 성균관대 ▾', station: '성균관대역 (1호선)', lat: 37.30029, lon: 126.97118 },
+  { id: 'jangan', shortName: '정자동 · 장안구청', badgeLabel: '🌳 북수원 장안 ▾', station: '장안구청', lat: 37.30333, lon: 127.00619 },
+  { id: 'homaesil', shortName: '호매실 · 금곡동', badgeLabel: '🏘️ 수원 호매실 ▾', station: '호매실', lat: 37.27422, lon: 126.95408 },
+  { id: 'seryu', shortName: '세류 · 권선', badgeLabel: '🚌 세류 · 권선 ▾', station: '세류역 (1호선)', lat: 37.24411, lon: 127.01372 },
+];
+
 /** Streaming chunk edge length in metres */
 export const CHUNK_SIZE_M = 200;
 

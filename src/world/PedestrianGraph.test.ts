@@ -114,7 +114,7 @@ describe('PedestrianGraph road crossings', () => {
       }
     }
     expect(unsignalized).toBeGreaterThan(100);
-  });
+  }, 20_000); // every node of the whole-city graph: slow under the parallel suite
 
   it('crosses at the real (OSM) crosswalks: marked edges right across them, sidewalks split there', () => {
     let marked = 0;

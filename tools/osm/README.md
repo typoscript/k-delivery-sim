@@ -91,3 +91,11 @@ Overpass `out body geom` 모양 그대로 씁니다(길은 `nodes` + `geometry`,
 10m 안에서 잘라 내고(`wallPieces`) 2m보다 짧은 조각은 버립니다. 게임은 `src/world/openworld/chunkGrounds.ts`가
 주차장 바닥은 도로 메시에, 나머지는 노면 표시(정점 색) 메시에 넣어 그리고, 주차된 차·담장을 충돌체로 더합니다.
 
+## 출근 구역 (WORK_DISTRICTS)
+
+`suwon-config.mjs`의 `WORK_DISTRICTS`(영통·성균관대·장안·호매실·세류 — 실제 역/구청 OSM 좌표)마다
+`generateDeliverySpots`가 출발 위치(역에서 가장 가까운 40m 이상·신호 없는 도로의 우측 차로, 도보 위치는 1.9m 옆),
+가장 가까운 주유소, 번개 오토바이 센터와 K-24 편의점 자리(주유소와 같은 `FUEL_FOOTPRINT`로 도로 가장자리에, 다른
+지점·건물과 겹치지 않게)를 골라 `suwonWorld.json`의 `workDistricts`로 내보냅니다. 구역 이름·설명은
+`src/data/suwonDistricts.ts`에 있습니다.
+

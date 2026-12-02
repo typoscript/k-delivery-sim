@@ -263,7 +263,7 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
  * Deterministic for the same input. Every spot is beside a drivable non-trunk road of the main graph,
  * off every road surface, away from junction centres, outside all buildings and spaced from other spots.
  */
-export function generateDeliverySpots({ elements, buildings, nodes, edges, busStops, legacyDistricts, chunkOf, project, outerRing }) {
+export function generateDeliverySpots({ elements, buildings, nodes, edges, busStops, legacyDistricts, chunkOf, project, outerRing, workDistricts = [] }) {
   const stats = { shopCandidates: 0, residenceCandidates: 0, rejected: {} };
   const reject = (why) => {
     stats.rejected[why] = (stats.rejected[why] ?? 0) + 1;
@@ -601,7 +601,103 @@ export function generateDeliverySpots({ elements, buildings, nodes, edges, busSt
   stats.osmFuelStations = osmFuel;
   stats.fillFuelStations = fillFuel;
 
-  return { shops, residences, fuelStations, stats };
+  // ---- work districts beyond the hand-tuned four: spawn on a nearby road, nearest gas station, own repair shop
+  const roadPointOf = (s) => {
+    let road = null;
+    for (const i of edgeIdx.query(s.x, s.z, 30)) {
+      const e = edges[i];
+      const p = projectOnSegment(s.x, s.z, nodes[e.a].x, nodes[e.a].z, nodes[e.b].x, nodes[e.b].z);
+      if (!road || p.d < road.d) road = p;
+    }
+    return { roadX: r1(road ? road.x : s.x), roadZ: r1(road ? road.z : s.z) };
+  };
+  const spotOf = (s) => ({ x: r1(s.x), z: r1(s.z), ...roadPointOf(s), facingHeading: r3(s.facingHeading) });
+  const districts = [];
+  for (const w of workDistricts) {
+    const { x: ax, z: az } = w;
+    // edges near the anchor, nearest first (ordinary streets: no trunk / ramps)
+    const closeEdges = edges
+      .map((e, i) => {
+        const a = nodes[e.a];
+        const b = nodes[e.b];
+        return { e, i, d: projectOnSegment(ax, az, a.x, a.z, b.x, b.z).d };
+      })
+      .filter(({ e, d }) => d < 600 && e.highway !== 'trunk' && !e.highway.endsWith('_link'))
+      .sort((p, q) => p.d - q.d || p.i - q.i);
+    // spawn: in the right-hand lane of the nearest street at least 40m long, clear of signalized junctions
+    const sp = closeEdges.find(({ e }) => e.dist >= 40 && e.width >= 7 && !nodes[e.a].isSignal && !nodes[e.b].isSignal) ?? closeEdges[0];
+    if (!sp) throw new Error(`work district ${w.id}: no road nearby`);
+    const a = nodes[sp.e.a];
+    const b = nodes[sp.e.b];
+    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const fx = (b.x - a.x) / len;
+    const fz = (b.z - a.z) / len;
+    // right of travel = forward x up = (-fz, fx); a one-way street (a -> b) drives near its middle
+    const lane = sp.e.oneway ? Math.max(0, Math.min(2.6, sp.e.width / 2 - 2.6)) : Math.max(1.8, Math.min(3.3, sp.e.width * 0.25));
+    const heading = r3(Math.atan2(fx, fz));
+    const mx = (a.x + b.x) / 2;
+    const mz = (a.z + b.z) / 2;
+    const scooterSpawn = { x: r1(mx - fz * lane), z: r1(mz + fx * lane), heading };
+    const playerSpawn = { x: r1(mx - fz * (lane + 1.9)), z: r1(mz + fx * (lane + 1.9)), heading };
+    // gas: the nearest station of the map
+    let gas = null;
+    for (const f of fuelStations) if (!gas || Math.hypot(f.x - ax, f.z - az) < Math.hypot(gas.x - ax, gas.z - az)) gas = f;
+    // repair shop: beside the nearest street that has room for the bay (like a gas station pad)
+    let repair = null;
+    for (const { e } of closeEdges) {
+      const ea = nodes[e.a];
+      const eb = nodes[e.b];
+      if (e.dist < 30) continue;
+      const l = Math.hypot(eb.x - ea.x, eb.z - ea.z) || 1;
+      for (const side of [1, -1]) {
+        const tx = (ea.x + eb.x) / 2 + (-(eb.z - ea.z) / l) * side * (e.width / 2 + 6);
+        const tz = (ea.z + eb.z) / 2 + ((eb.x - ea.x) / l) * side * (e.width / 2 + 6);
+        const s = place([[tx, tz]], null, false, FUEL_FOOTPRINT);
+        if (!s || near(fuelIdx, s.x, s.z, 60)) continue;
+        repair = s;
+        occupy(s.x, s.z);
+        break;
+      }
+      if (repair) break;
+    }
+    // convenience store: another bay 30~140m from the spawn, clear of the repair shop and gas stations
+    let store = null;
+    for (const { e } of closeEdges) {
+      const ea = nodes[e.a];
+      const eb = nodes[e.b];
+      if (e.dist < 20) continue;
+      const l = Math.hypot(eb.x - ea.x, eb.z - ea.z) || 1;
+      for (const side of [1, -1]) {
+        const tx = (ea.x + eb.x) / 2 + (-(eb.z - ea.z) / l) * side * (e.width / 2 + 5);
+        const tz = (ea.z + eb.z) / 2 + ((eb.x - ea.x) / l) * side * (e.width / 2 + 5);
+        const ds = Math.hypot(tx - scooterSpawn.x, tz - scooterSpawn.z);
+        if (ds < 30 || ds > 140) continue;
+        const s = place([[tx, tz]], null, false, FUEL_FOOTPRINT);
+        if (!s || near(fuelIdx, s.x, s.z, 40) || (repair && Math.hypot(s.x - repair.x, s.z - repair.z) < 30)) continue;
+        store = s;
+        occupy(s.x, s.z);
+        break;
+      }
+      if (store) break;
+    }
+    if (!gas || !repair || !store) throw new Error(`work district ${w.id}: no gas station / repair / store bay found`);
+    districts.push({
+      id: w.id,
+      shortName: w.shortName,
+      badgeLabel: w.badgeLabel,
+      station: { name: w.station, x: r1(ax), z: r1(az) },
+      scooterSpawn,
+      playerSpawn,
+      serviceSpots: {
+        gas: { x: gas.x, z: gas.z, roadX: gas.roadX, roadZ: gas.roadZ, facingHeading: gas.facingHeading },
+        repair: spotOf(repair),
+        convenience: spotOf(store),
+      },
+    });
+  }
+  stats.workDistricts = districts.length;
+
+  return { shops, residences, fuelStations, workDistricts: districts, stats };
 }
 
 // ---------- riverside spots (하천 산책로 쉼터): customers waiting on a stream walkway bench

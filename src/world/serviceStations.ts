@@ -33,9 +33,25 @@ export class ServiceStations {
       this.buildSet(ACTIVE_MAP_DATA.serviceSpots.gas, ACTIVE_MAP_DATA.serviceSpots.repair, '인계', ACTIVE_MAP_DATA.meta.scooterSpawn, this.obstacles);
       return;
     }
-    const labels: Record<string, string> = { ingye: '인계', haenggung: '행궁', suwon_station: '수원역', gwanggyo: '광교' };
+    const labels: Record<string, string> = {
+      ingye: '인계',
+      haenggung: '행궁',
+      suwon_station: '수원역',
+      gwanggyo: '광교',
+      yeongtong: '영통',
+      skku: '성대',
+      jangan: '장안',
+      homaesil: '호매실',
+      seryu: '세류',
+    };
     for (const set of ACTIVE_MAP_DATA.serviceSpotList) {
-      const d = SUWON_OPEN_WORLD.legacyDistricts.find((x) => x.id === set.districtId)!;
+      const d = SUWON_OPEN_WORLD.legacyDistricts.find((x) => x.id === set.districtId);
+      if (!d) {
+        // work district: its repair bay (the gas station is one of the map's own, built above) and store
+        const w = SUWON_OPEN_WORLD.workDistricts?.find((x) => x.id === set.districtId);
+        if (w) this.buildSet(null, set.repair, labels[set.districtId] ?? '수원', w.scooterSpawn, [], w.serviceSpots.convenience);
+        continue;
+      }
       // Buildings stream in later, so keep the convenience store clear of the district's known footprints
       const legacyBoxes: ObstacleBox[] = d.buildingBoxes.map(([minX, maxX, minZ, maxZ]) => ({
         minX: minX + d.origin.x,
@@ -93,17 +109,19 @@ export class ServiceStations {
   }
 
   private buildSet(
-    gas: OsmServiceSpot,
+    gas: OsmServiceSpot | null,
     rep: OsmServiceSpot,
     label: string,
     spawn: { x: number; z: number },
-    buildingBoxes: ObstacleBox[]
+    buildingBoxes: ObstacleBox[],
+    /** A store bay already placed by the map build (work districts); else searched around the spawn */
+    store?: OsmServiceSpot
   ): void {
 
-    // 1. K-오일 셀프주유소
-    this.buildGas(gas, `⛽ ${label} K-오일 셀프주유소`, `${label} K-오일 셀프주유소`);
+    // 1. K-오일 셀프주유소 (a work district uses one of the map's own stations, built with the others)
+    if (gas) this.buildGas(gas, `⛽ ${label} K-오일 셀프주유소`, `${label} K-오일 셀프주유소`);
 
-    // 2. 인계 번개 오토바이 센터
+    // 2. <district> 번개 오토바이 센터
     const repGroup = new THREE.Group();
     repGroup.position.set(rep.x, 0, rep.z);
     repGroup.rotation.y = rep.facingHeading;
@@ -120,7 +138,7 @@ export class ServiceStations {
     garage.position.set(0, 1.8, -1.5);
     const repSign = new THREE.Mesh(
       new THREE.BoxGeometry(6.0, 0.9, 0.2),
-      new THREE.MeshBasicMaterial({ map: this.host.createSignTexture('🔧 인계 번개 오토바이 센터', '#ea580c', '#ffffff') })
+      new THREE.MeshBasicMaterial({ map: this.host.createSignTexture(`🔧 ${label} 번개 오토바이 센터`, '#ea580c', '#ffffff') })
     );
     repSign.position.set(0, 3.9, -0.25);
     repGroup.add(repPad, garage, repSign);
@@ -145,7 +163,12 @@ export class ServiceStations {
     let cvsHeading = 0;
     let bestScore = Infinity;
 
-    for (const e of ACTIVE_MAP_DATA.edges) {
+    if (store) {
+      cvsX = store.x;
+      cvsZ = store.z;
+      cvsHeading = store.facingHeading;
+    }
+    for (const e of store ? [] : ACTIVE_MAP_DATA.edges) {
       if (e.dist < 16) continue;
       const na = nodes[e.a];
       const nb = nodes[e.b];
@@ -162,7 +185,7 @@ export class ServiceStations {
         if (Math.abs(px) > CITY_WORLD_LIMIT - 35 || Math.abs(pz) > CITY_WORLD_LIMIT - 35) continue;
         const dSpawn = Math.hypot(px - spawn.x, pz - spawn.z);
         if (dSpawn < 24 || dSpawn > 135) continue;
-        if (Math.hypot(px - gas.x, pz - gas.z) < 28) continue;
+        if (gas && Math.hypot(px - gas.x, pz - gas.z) < 28) continue;
         if (Math.hypot(px - rep.x, pz - rep.z) < 28) continue;
         const hitsBldg = buildingBoxes.some(
           (o) => px + 2.2 > o.minX && px - 2.2 < o.maxX && pz + 2.2 > o.minZ && pz - 2.2 < o.maxZ
