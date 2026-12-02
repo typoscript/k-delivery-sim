@@ -282,7 +282,7 @@ export class GameAudio {
   }
 
   /** Special order call (urgent / group): distinct double alert before the normal call alert */
-  public playSpecialOrderAlert(kind: 'urgent' | 'group'): void {
+  public playSpecialOrderAlert(kind: 'urgent' | 'group' | 'longhaul'): void {
     playSpecialOrderAlert(this.sfx, kind);
   }
 

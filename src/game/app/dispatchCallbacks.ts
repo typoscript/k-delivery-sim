@@ -1,6 +1,7 @@
 /** Order dispatch events: a call arrives / is taken by a rival / runs out (banner, voice, sounds) */
 import type { DispatchCallbacks } from '../../delivery/OrderDispatchManager';
 import type { AppRefs } from './appRefs';
+import { longHaulRoute } from '../../ui/phone/orderTags';
 
 export function dispatchCallbacks(r: AppRefs): DispatchCallbacks {
   return {
@@ -16,13 +17,20 @@ export function dispatchCallbacks(r: AppRefs): DispatchCallbacks {
       r.voiceNav.speak(
         special === 'urgent'
           ? '급한 배달 콜이 도착했습니다. 제한시간이 짧습니다.'
-          : special === 'group'
+          : special === 'longhaul'
+            ? '구역 간 특급 콜이 도착했습니다. 다른 동네까지 먼 거리입니다.'
+            : special === 'group'
             ? '단체 주문 콜이 도착했습니다.'
             : offer.type === 'SINGLE'
               ? '새로운 한집배달 콜이 도착했습니다.'
               : '새로운 알뜰배달 묶음 콜이 도착했습니다.',
       );
-      const label = offer.type === 'SINGLE' ? '🚀 한집배달' : '🛵 알뜰배달 (2건 묶음)';
+      const label =
+        special === 'longhaul'
+          ? `🚚 구역 간 특급 ${longHaulRoute(offer.orders[0])}`
+          : offer.type === 'SINGLE'
+            ? '🚀 한집배달'
+            : '🛵 알뜰배달 (2건 묶음)';
       const hint =
         r.hud.phoneMap.placement === 'pocket'
           ? '[Tab]으로 휴대폰을 꺼낸 뒤 화면을 터치해 20초 내 수락하세요!'

@@ -1,5 +1,7 @@
 import { pickLocalCustomer, pickLocalShop } from './localPairing';
 import { tripMeters } from './callDistance';
+import { LONGHAUL_CHANCE, pickLongHaulCustomer } from './longHaul';
+import { IS_UNIFIED_MAP, districtIdAt } from '../data/suwonDistricts';
 import { areaKindAt, homeWeight, shopWeight } from './areaCharacter';
 import { orderSurcharges } from './orderBoard';
 import { buildDeliveryOrder, pickOrderNumber, rollSpecialOrder } from './orderFactory';
@@ -257,6 +259,28 @@ export class OrderDispatchManager {
     const count = type === 'ALTTLE_BUNDLE' ? 2 : 1;
     const surcharges = orderSurcharges(delivery);
     const orders: DeliveryOrder[] = [];
+
+    // now and then a 한집배달 is a cross-district long haul (whole-city map, at most one delivery under way)
+    if (type === 'SINGLE' && IS_UNIFIED_MAP && delivery.activeMissions.length <= 1 && Math.random() < LONGHAUL_CHANCE) {
+      const shop = pickLocalShop(this.shops, delivery.refX, delivery.refZ);
+      const customer = pickLongHaulCustomer(this.residences, shop, districtIdAt);
+      if (customer && !usedPairs.has(`${shop.id}-${customer.id}`)) {
+        orders.push(
+          buildDeliveryOrder({
+            id: `DSP-${this.orderSeq++}`,
+            orderNumber: this.generateOrderNumber(usedNumbers, type),
+            type,
+            shop,
+            customer,
+            surcharges,
+            special: 'longhaul',
+            regularCustomer: delivery.isRegularCustomer(customer.id),
+            rider: { x: delivery.refX, z: delivery.refZ },
+            shopArea: areaKindAt(shop.x, shop.z),
+          }),
+        );
+      }
+    }
 
     // For ALTTLE_BUNDLE, prefer geographically reasonable pairs (different customers)
     let firstShop: DeliveryLocation | null = null;

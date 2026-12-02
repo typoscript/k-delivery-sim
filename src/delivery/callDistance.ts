@@ -75,9 +75,9 @@ export function timeLimitFor(type: 'SINGLE' | 'ALTTLE_BUNDLE', pickupMeters: num
 
 /**
  * Special orders keep their character on any trip: urgent ones get 70% of what the trip needs (never less than their
- * usual 150s), group orders 130% (never less than 420s)
+ * usual 150s), group orders and cross-district long hauls 130% (never less than 420s / 600s)
  */
-export function specialTimeLimit(kind: 'urgent' | 'group', specLimit: number, needSec: number): number {
+export function specialTimeLimit(kind: 'urgent' | 'group' | 'longhaul', specLimit: number, needSec: number): number {
   return Math.min(MAX_TIME_LIMIT_SEC, Math.max(specLimit, roundUp10(needSec * (kind === 'urgent' ? 0.7 : 1.3))));
 }
 

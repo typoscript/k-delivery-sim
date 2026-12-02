@@ -67,6 +67,8 @@ export const MONSOON_COUNTER = 'monsoon';
 export const HEAT_COLD_COUNTER = 'heatCold';
 export const QUICK_REPLY_COUNTER = 'quickReply';
 export const ICE_PASS_COUNTER = 'icePass';
+/** Cross-district long hauls (구역 간 특급) delivered on time */
+export const LONGHAUL_COUNTER = 'longhaul';
 /** One counter per season: deliveries made in it */
 export const SEASON_COUNTERS = ['season:autumn', 'season:winter', 'season:spring', 'season:summer'] as const;
 
@@ -131,6 +133,7 @@ export const ACHIEVEMENTS: readonly AchievementSpec[] = [
   { id: 'safe3', icon: '🛡️', title: '무사고 3일', desc: '3건 이상 · 보행자 사고 0건으로 3일 연속 퇴근', target: 3, progress: (s) => safeDayStreak(s.history) },
   { id: 'safe7', icon: '🏆', title: '무사고 7일', desc: '3건 이상 · 보행자 사고 0건으로 7일 연속 퇴근', target: 7, progress: (s) => safeDayStreak(s.history) },
   { id: 'bigday', icon: '💰', title: '하루 5만 원', desc: '하루 순수익 ₩50,000 이상', target: 50000, progress: (s) => Math.max(0, bestDay(s.history)?.net ?? 0) },
+  { id: 'longhaul', icon: '🚚', title: '수원 횡단 특급', desc: '구역 간 특급 콜을 제시간에 5건', target: 5, progress: counter(LONGHAUL_COUNTER) },
   {
     id: 'everywhere',
     icon: '🗺️',

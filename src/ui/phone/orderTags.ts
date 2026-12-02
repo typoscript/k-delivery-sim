@@ -1,12 +1,15 @@
 import { DEMAND_EVENTS } from '../../delivery/demandEvents';
+import { DISTRICT_SHORT_LABELS, districtIdAt } from '../../data/suwonDistricts';
 import { DeliveryOrder, REGULAR_CUSTOMER_TIP, SPECIAL_ORDERS } from '../../delivery/DeliveryManager';
 
-/** Plain-text tag for a special order, e.g. "⏱️급한 배달 +₩3,000 (150초 내)" */
+/** Plain-text tag for a special order, e.g. "⏱️급한 배달 +₩3,000 (150초 내)", "🚚구역 간 특급 광교→영통 +₩8,000 (780초 내)" */
 export function specialOrderTag(o: DeliveryOrder): string {
   if (!o.special) return '';
   const s = SPECIAL_ORDERS[o.special];
-  const cond = o.special === 'urgent' ? ` (${s.timeLimitSec}초 내)` : '';
-  return `${s.icon}${s.label} +₩${(o.specialBonus ?? 0).toLocaleString()}${cond}`;
+  // paid only on time: the order's own limit (it grows with the trip)
+  const cond = o.special === 'urgent' || o.special === 'longhaul' ? ` (${o.timeLimitSec}초 내)` : '';
+  const route = o.special === 'longhaul' ? ` ${longHaulRoute(o)}` : '';
+  return `${s.icon}${s.label}${route} +₩${(o.specialBonus ?? 0).toLocaleString()}${cond}`;
 }
 
 /** HTML chip for a special order (call list / dispatch popup) */
@@ -46,4 +49,11 @@ export function regularCustomerChip(o: DeliveryOrder): string {
 /** Total shown on call cards: fee + surcharges stamped on the order */
 export function orderDisplayFee(o: DeliveryOrder): number {
   return o.baseFee + o.rainBonus + o.nightBonus + (o.peakBonus ?? 0) + (o.specialBonus ?? 0) + (o.eventBonus ?? 0);
+}
+
+/** "광교→영통": the districts a cross-district long haul runs between */
+export function longHaulRoute(o: Pick<DeliveryOrder, 'shop' | 'customer'>): string {
+  const from = DISTRICT_SHORT_LABELS[districtIdAt(o.shop.x, o.shop.z)];
+  const to = DISTRICT_SHORT_LABELS[districtIdAt(o.customer.x, o.customer.z)];
+  return `${from}→${to}`;
 }

@@ -1,4 +1,5 @@
 import { localizeKeyHints } from '../../game/keyBindings';
+import { longHaulRoute } from './orderTags';
 import { CityMapInfo } from '../../world/CityWorld';
 import { eventOrderChip, regularCustomerChip, specialOrderChip, specialOrderTag } from './orderTags';
 import { DeliveryManager, NavigationPlan, getInstructionMeta } from '../../delivery/DeliveryManager';
@@ -35,7 +36,15 @@ export interface DispatchPopupState {
 export function offerBannerText(offer: DispatchOffer): { title: string; meta: string } {
   const special = offer.orders.find((o) => o.special)?.special;
   const kind =
-    special === 'urgent' ? '⏱️ 급한 배달' : special === 'group' ? '🍱 단체 주문' : offer.type === 'SINGLE' ? '🚀 한집' : '🛵 알뜰 2건';
+    special === 'urgent'
+      ? '⏱️ 급한 배달'
+      : special === 'group'
+        ? '🍱 단체 주문'
+        : special === 'longhaul'
+          ? `🚚 특급 ${longHaulRoute(offer.orders[0])}`
+          : offer.type === 'SINGLE'
+            ? '🚀 한집'
+            : '🛵 알뜰 2건';
   const tags = [
     `${offer.totalDistanceMeters}m`,
     offer.totalPeakBonus > 0 ? '🔥피크' : '',

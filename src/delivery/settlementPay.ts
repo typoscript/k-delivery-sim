@@ -56,7 +56,8 @@ export function computeSettlementPay(m: ActiveMission, tierBonus: number): Settl
   const promisedTipBonus = m.promisedExtraTip > 0 && m.foodIntegrity >= 85 ? m.promisedExtraTip : 0;
   const peakBonus = o.peakBonus ?? 0;
   const onTime = m.remainingTimeSec > 0;
-  const specialBonus = o.special === 'urgent' && !onTime ? 0 : (o.specialBonus ?? 0);
+  // urgent deliveries and cross-district long hauls pay their bonus only on time
+  const specialBonus = (o.special === 'urgent' || o.special === 'longhaul') && !onTime ? 0 : (o.specialBonus ?? 0);
   const regularCustomerTip = o.regularCustomer && m.foodIntegrity >= 80 ? REGULAR_CUSTOMER_TIP : 0;
   const eventBonus = eventBonusEarned(m);
   const damageDed = Math.max(0, Math.round((o.baseFee * (1 - m.foodIntegrity / 100)) / 100) * 100);

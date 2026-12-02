@@ -2,7 +2,7 @@
  * Today's goal progress (counters + claimed goals) and the career progress built on it (lifetime counters,
  * finished days, achievements). Owned by DeliveryManager, which keeps the money: claim() only reports the bonus.
  */
-import { HEAT_COLD_COUNTER, MONSOON_COUNTER } from './careerHistory';
+import { HEAT_COLD_COUNTER, LONGHAUL_COUNTER, MONSOON_COUNTER } from './careerHistory';
 import { deliverableDistricts, districtIdAt } from '../data/suwonDistricts';
 import { RiderCareerSave } from './RiderCareer';
 import {
@@ -52,6 +52,7 @@ export function settlementGoalCounters(
   if (pay.nightBonus > 0) keys.push('night');
   if (m.foodIntegrity >= 95) keys.push('perfect');
   if (m.order.special === 'urgent' && pay.specialBonus > 0) keys.push('urgentOnTime');
+  if (m.order.special === 'longhaul' && pay.specialBonus > 0) keys.push(LONGHAUL_COUNTER);
   if (m.order.regularCustomer) keys.push('regular');
   if (m.order.distanceMeters > 1000) keys.push('far');
   // Event call surcharge earned (unspilled soup in the rain / warm late-night snack)

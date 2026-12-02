@@ -166,9 +166,10 @@ export function playElevatorFloorTick(s: Sfx): void {
   s.tone({ type: 'sine', freq: 1120, attack: 0.008, peak: 0.055, decay: 0.055, stop: 0.065 });
 }
 
-/** Special order call (urgent / group): distinct double alert before the normal call alert */
-export function playSpecialOrderAlert(s: Sfx, kind: 'urgent' | 'group'): void {
+/** Special order call (urgent / group / cross-district long haul): distinct alert before the normal call alert */
+export function playSpecialOrderAlert(s: Sfx, kind: 'urgent' | 'group' | 'longhaul'): void {
   if (kind === 'urgent') s.notes([1318.5, 987.77, 1318.5, 987.77], 'square', 0.09, 0.08, 0.08);
+  else if (kind === 'longhaul') s.notes([392, 523.25, 659.25, 783.99, 1046.5], 'sawtooth', 0.05, 0.12, 0.14);
   else s.notes([523.25, 659.25, 783.99, 659.25, 783.99], 'triangle', 0.07, 0.16, 0.18);
 }
 

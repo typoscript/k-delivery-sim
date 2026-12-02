@@ -64,8 +64,11 @@ export interface ShiftRecap {
 
 export type DispatchOrderType = 'SINGLE' | 'ALTTLE_BUNDLE';
 
-/** Special orders (한집배달 only): urgent deliveries with a tight time limit and big group orders */
-export type SpecialOrderKind = 'urgent' | 'group';
+/**
+ * Special orders (한집배달 only): urgent deliveries with a tight time limit, big group orders and cross-district
+ * long hauls (구역 간 특급, whole-city map)
+ */
+export type SpecialOrderKind = 'urgent' | 'group' | 'longhaul';
 
 export interface SpecialOrderSpec {
   kind: SpecialOrderKind;
@@ -98,6 +101,16 @@ export const SPECIAL_ORDERS: Record<SpecialOrderKind, SpecialOrderSpec> = {
     timeLimitSec: 420,
     extraWaitSec: 8,
     menuFormat: (m) => `${m} · 10인분 단체`,
+  },
+  longhaul: {
+    kind: 'longhaul',
+    icon: '🚚',
+    label: '구역 간 특급',
+    // paid when delivered within the (roomy) time limit, like an urgent one
+    bonus: 8000,
+    timeLimitSec: 600,
+    extraWaitSec: 4,
+    menuFormat: (m) => `${m} · 출장 특급`,
   },
 };
 

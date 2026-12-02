@@ -106,7 +106,8 @@ describe('special orders and regular customers', () => {
     let n = 0;
     const seq = () => ((n = (n * 9301 + 49297) % 233280) / 233280);
     const count = (isNight: boolean, isPeak: boolean) => {
-      const c = { none: 0, urgent: 0, group: 0 };
+      // rollSpecialOrder never rolls a long haul (those come from the dispatcher only)
+      const c = { none: 0, urgent: 0, group: 0, longhaul: 0 };
       for (let i = 0; i < 20000; i++) c[rollSpecialOrder(isNight, isPeak, seq) ?? 'none']++;
       return c;
     };
