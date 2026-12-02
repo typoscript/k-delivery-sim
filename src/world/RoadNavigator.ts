@@ -55,7 +55,8 @@ import {
  */
 export class RoadNavigator {
   /** @internal navigation/* */
-  readonly baseNodes: GraphNode[] = [];
+  /** The road graph nodes themselves (not copied: the whole city has ~18k) */
+  readonly baseNodes: readonly GraphNode[] = ACTIVE_MAP_DATA.nodes;
   /** @internal navigation/* */
   readonly baseEdges: GraphEdge[] = [];
   /** @internal navigation/* */
@@ -68,10 +69,7 @@ export class RoadNavigator {
   public avoidIce = true;
 
   constructor() {
-    for (const n of ACTIVE_MAP_DATA.nodes) {
-      this.baseNodes.push({ id: n.id, x: n.x, z: n.z });
-      this.baseAdj.push([]);
-    }
+    for (let i = 0; i < ACTIVE_MAP_DATA.nodes.length; i++) this.baseAdj.push([]);
 
     for (const e of ACTIVE_MAP_DATA.edges) {
       // Slightly favor wider major boulevards (효원로/권광로/경수대로) over tiny alleys

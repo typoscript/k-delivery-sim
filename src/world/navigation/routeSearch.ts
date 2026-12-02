@@ -1,5 +1,6 @@
 /** Route search on the road graph: projecting points onto the nearest road, A* with turn and construction penalties, and the finished path */
 import type { AStarPathResult, RoadNavigator, RoutePoint } from '../RoadNavigator';
+import { CellIndex } from '../cellIndex';
 
 /** Extra route cost of a construction segment: the planner detours unless the way around is much longer */
 export const ROADWORK_DETOUR_METERS = 220;
@@ -90,26 +91,24 @@ export const edgeKey = (a: number, b: number) => (a < b ? a * 1_000_000 + b : b 
 
 const PROJECT_CELL_M = 50;
 /** Edge indices by grid cell (each edge in every cell its bounding box touches), built on first use */
-const projectGrids = new WeakMap<RoadNavigator, Map<number, number[]>>();
-const cellKey = (cx: number, cz: number) => (cx + 32768) * 65536 + (cz + 32768);
+const projectGrids = new WeakMap<RoadNavigator, CellIndex>();
 
-function projectGrid(host: RoadNavigator): Map<number, number[]> {
+function projectGrid(host: RoadNavigator): CellIndex {
   let grid = projectGrids.get(host);
   if (grid) return grid;
-  grid = new Map();
-  for (let i = 0; i < host.baseEdges.length; i++) {
-    const e = host.baseEdges[i];
-    const na = host.baseNodes[e.a];
-    const nb = host.baseNodes[e.b];
-    for (let cx = Math.floor(Math.min(na.x, nb.x) / PROJECT_CELL_M); cx <= Math.floor(Math.max(na.x, nb.x) / PROJECT_CELL_M); cx++) {
-      for (let cz = Math.floor(Math.min(na.z, nb.z) / PROJECT_CELL_M); cz <= Math.floor(Math.max(na.z, nb.z) / PROJECT_CELL_M); cz++) {
-        const k = cellKey(cx, cz);
-        const list = grid.get(k);
-        if (list) list.push(i);
-        else grid.set(k, [i]);
-      }
-    }
-  }
+  grid = new CellIndex(
+    host.baseEdges.length,
+    (i, out) => {
+      const e = host.baseEdges[i];
+      const na = host.baseNodes[e.a];
+      const nb = host.baseNodes[e.b];
+      out[0] = Math.min(na.x, nb.x);
+      out[1] = Math.max(na.x, nb.x);
+      out[2] = Math.min(na.z, nb.z);
+      out[3] = Math.max(na.z, nb.z);
+    },
+    PROJECT_CELL_M,
+  );
   projectGrids.set(host, grid);
   return grid;
 }
@@ -162,8 +161,7 @@ export function projectToRoad(host: RoadNavigator, px: number, pz: number): Proj
     for (let dx = -r; dx <= r; dx++) {
       for (let dz = -r; dz <= r; dz++) {
         if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-        const list = grid.get(cellKey(ccx + dx, ccz + dz));
-        if (list) for (const i of list) consider(i);
+        grid.forEachInCell(ccx + dx, ccz + dz, consider);
       }
     }
     // everything not seen yet lies outside ring r: at least r cells away from the point

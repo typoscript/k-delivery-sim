@@ -117,3 +117,15 @@ describe('street props per graphics map detail', () => {
     expect(streetPropsForDetail(props, 'low')).toHaveLength(0);
   });
 });
+
+describe('packed street props', () => {
+  it('pack / unpack keeps every placement as it was', async () => {
+    const { packStreetProps, unpackStreetProps } = await import('./streetProps');
+    const list = [
+      { kind: 'tree' as const, x: 1.25, z: -3.5, heading: 0.3, v: 0.7 },
+      { kind: 'pole' as const, x: 10, z: 20, heading: -1.2, v: 0.1, next: { x: 38, z: 21 } },
+      { kind: 'lamp' as const, x: -5, z: 7, heading: 3, v: 0.9, toRoad: { x: 0.6, z: -0.8 } },
+    ];
+    expect(unpackStreetProps(packStreetProps(list))).toEqual(list);
+  });
+});

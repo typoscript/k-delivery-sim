@@ -18,6 +18,7 @@ import type { OsmGraphEdge, OsmGraphNode } from '../data/suwonTypes';
 import type { MapDetail } from './openworld/ChunkMeshBuilder';
 
 export type StreetPropKind = 'tree' | 'pole' | 'lamp';
+const STREET_PROP_KINDS: readonly StreetPropKind[] = ['tree', 'pole', 'lamp'];
 
 export interface StreetPropPlacement {
   kind: StreetPropKind;
@@ -279,13 +280,16 @@ export function registerStreetProps(
     if (list) list.push(p);
     else byChunk.set(key, [p]);
   }
-  for (const list of byChunk.values()) {
-    const { x, z } = list[0];
+  for (const list0 of byChunk.values()) {
+    const { x, z } = list0[0];
+    // kept packed (one number array per chunk) until the chunk is built: the whole city plans ~100k props
+    const packed = packStreetProps(list0);
     culler.registerLazy(
       parent,
       x,
       z,
       () => {
+        const list = unpackStreetProps(packed);
         const shown = streetPropsForDetail(list, detail());
         if (shown.length === 0) return { object: new THREE.Group(), dispose: () => {} };
         const geometry = mergeColoredParts(streetPropParts(shown));
@@ -309,13 +313,13 @@ export function registerStreetProps(
       2,
     );
     // light pools live in the night-only group (hidden by day: no draw call)
-    if (lighting && list.some((p) => p.kind === 'lamp')) {
+    if (lighting && list0.some((p) => p.kind === 'lamp')) {
       culler.registerLazy(
         lighting.poolParent,
         x,
         z,
         () => {
-          const pools = lampPoolGeometry(streetPropsForDetail(list, detail()));
+          const pools = lampPoolGeometry(streetPropsForDetail(unpackStreetProps(packed), detail()));
           if (!pools) return { object: new THREE.Group(), dispose: () => {} };
           const mesh = new THREE.Mesh(pools, lighting.poolMaterial);
           mesh.name = 'street_lamp_pools';
@@ -329,4 +333,42 @@ export function registerStreetProps(
     }
   }
   return props.length;
+}
+
+const PACK_STRIDE = 9;
+
+/** Props as numbers: kind, x, z, heading, v, next.x, next.z, toRoad.x, toRoad.z (NaN = none) */
+export function packStreetProps(list: readonly StreetPropPlacement[]): Float64Array {
+  const out = new Float64Array(list.length * PACK_STRIDE);
+  list.forEach((p, i) => {
+    const o = i * PACK_STRIDE;
+    out[o] = STREET_PROP_KINDS.indexOf(p.kind);
+    out[o + 1] = p.x;
+    out[o + 2] = p.z;
+    out[o + 3] = p.heading;
+    out[o + 4] = p.v;
+    out[o + 5] = p.next ? p.next.x : NaN;
+    out[o + 6] = p.next ? p.next.z : NaN;
+    out[o + 7] = p.toRoad ? p.toRoad.x : NaN;
+    out[o + 8] = p.toRoad ? p.toRoad.z : NaN;
+  });
+  return out;
+}
+
+/** The placements back from packStreetProps (same values and order) */
+export function unpackStreetProps(packed: Float64Array): StreetPropPlacement[] {
+  const out: StreetPropPlacement[] = [];
+  for (let o = 0; o < packed.length; o += PACK_STRIDE) {
+    const p: StreetPropPlacement = {
+      kind: STREET_PROP_KINDS[packed[o]],
+      x: packed[o + 1],
+      z: packed[o + 2],
+      heading: packed[o + 3],
+      v: packed[o + 4],
+    };
+    if (!Number.isNaN(packed[o + 5])) p.next = { x: packed[o + 5], z: packed[o + 6] };
+    if (!Number.isNaN(packed[o + 7])) p.toRoad = { x: packed[o + 7], z: packed[o + 8] };
+    out.push(p);
+  }
+  return out;
 }

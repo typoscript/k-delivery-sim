@@ -3,13 +3,13 @@
 exports[`RoadHazardManager behaviour fingerprint > builds and steps the same way every time 1`] = `
 {
   "events": 3,
-  "hash": 1013937200,
+  "hash": 1853199220,
   "obstacles": 217,
   "placement": {
     "cameras": 88,
     "construction": 35,
     "parked": 176,
   },
-  "recycled": 24,
+  "recycled": 30,
 }
 `;

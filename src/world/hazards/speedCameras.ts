@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { RoadHazardManager } from '../RoadHazardManager';
 import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
-import { mergeStaticByMaterial } from '../instancing';
+import { HazardProtos } from './hazardProtos';
 import { CAMERA_RULE, HazardFrame, SPEED_CAMERA_FINE, SPEED_CAMERA_GRACE_KMH, SPEED_CAMERA_LIMIT_KMH, SPEED_CAMERA_WARN_DIST, SpeedCameraTriggerEvent } from './hazardTypes';
 import { UpcomingCameraAlert, clamp } from '../../types';
 
@@ -49,6 +49,7 @@ export function buildSpeedCameras(host: RoadHazardManager): void {
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.35 });
   const housingMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
   const signMat = new THREE.MeshBasicMaterial({ map: createCameraSignTexture() });
+  const protos = new HazardProtos();
 
   const { count: maxCameras, spacing: cameraSpacing } = host.placementLimits(CAMERA_RULE);
   for (const e of majorEdges) {
@@ -64,38 +65,36 @@ export function buildSpeedCameras(host: RoadHazardManager): void {
     const id = `cam-${host.cameras.length + 1}`;
     const label = e.name ? `${e.name} 단속 구간` : `인계동 간선도로 단속 ${host.cameras.length + 1}`;
 
-    const g = new THREE.Group();
     const rx = -Math.cos(angle);
     const rz = Math.sin(angle);
     const poleX = mx + rx * (e.width * 0.5 + 1.2);
     const poleZ = mz + rz * (e.width * 0.5 + 1.2);
-    g.position.set(poleX, 0, poleZ);
-    g.rotation.y = angle;
-
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.1, 8), poleMat);
-    pole.position.y = 3.05;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 0.14), poleMat);
-    arm.position.set(-2.1, 5.85, 0);
-    const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.38, 0.68), housingMat);
-    camBox.position.set(-3.4, 5.55, 0);
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.08), signMat);
-    sign.position.set(-1.6, 5.42, 0);
 
     const ledMat = new THREE.MeshStandardMaterial({
       color: 0xef4444,
       emissive: 0xef4444,
       emissiveIntensity: 1.5,
     });
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), ledMat);
-    led.position.set(-3.4, 5.55, 0.38);
-
     const flashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 });
-    const flash = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), flashMat);
-    flash.position.set(-3.4, 5.55, 0.4);
-
-    g.add(pole, arm, camBox, sign, led, flash);
-    // One mesh per material for this static prop (blinking / flash materials keep working)
-    mergeStaticByMaterial(g);
+    const g = protos.make('camera', [ledMat, flashMat], ([led0, flash0]) => {
+      const proto = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.1, 8), poleMat);
+      pole.position.y = 3.05;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 0.14), poleMat);
+      arm.position.set(-2.1, 5.85, 0);
+      const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.38, 0.68), housingMat);
+      camBox.position.set(-3.4, 5.55, 0);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.08), signMat);
+      sign.position.set(-1.6, 5.42, 0);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), led0);
+      led.position.set(-3.4, 5.55, 0.38);
+      const flash = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), flash0);
+      flash.position.set(-3.4, 5.55, 0.4);
+      proto.add(pole, arm, camBox, sign, led, flash);
+      return proto;
+    });
+    g.position.set(poleX, 0, poleZ);
+    g.rotation.y = angle;
     host.root.add(g);
     host.registerStaticProp(g, mx, mz);
 

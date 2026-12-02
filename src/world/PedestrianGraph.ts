@@ -126,12 +126,27 @@ export class PointGrid {
  * and connects both curbs at road junctions with traffic-signal-synced crosswalks.
  */
 export class PedestrianGraph {
-  public readonly nodes: PedestrianNode[] = [];
-  public readonly adjacency: PedestrianEdge[][] = [];
   /** 100m grid buckets of sidewalk node ids (see nodesWithin / randomNodeWithin) */
   public readonly grid: PointGrid;
   /** Wall-clock construction time in ms (for profiling the large unified map) */
   public readonly buildMs: number;
+
+  // Compact storage (the whole city has ~90k nodes / ~370k directed edges): node columns, and per node its edges
+  // in insertion order as a contiguous range [edgeStart[n], edgeStart[n + 1]) of the edge columns (CSR).
+  // Node / edge objects are made on request (getNode / getEdges), with the same values and order as before.
+  private nodeCount = 0;
+  private nX = new Float64Array(1024);
+  private nZ = new Float64Array(1024);
+  private nKind = new Uint8Array(1024);
+  private edgeStart = new Int32Array(1);
+  private eTo = new Int32Array(0);
+  private eKind = new Uint8Array(0);
+  private eAxis = new Uint8Array(0);
+  private eFlags = new Uint8Array(0);
+  private eMid = new Int32Array(0);
+  private eDist = new Float64Array(0);
+  /** Build-time edge list: per node a linked list (head / tail / next) over growable edge columns */
+  private build: EdgeBuilder | null = new EdgeBuilder();
 
   constructor() {
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -209,9 +224,9 @@ export class PedestrianGraph {
       // Mid-block crosswalks: across the road between the two curb pads
       if (crossNodes.length === 2) {
         for (let k = 0; k < stations.length; k++) {
-          const p0 = this.nodes[crossNodes[0][k]];
-          const p1 = this.nodes[crossNodes[1][k]];
-          const mid = midBlockAt((p0.x + p1.x) / 2, (p0.z + p1.z) / 2);
+          const p0 = crossNodes[0][k];
+          const p1 = crossNodes[1][k];
+          const mid = midBlockAt((this.nX[p0] + this.nX[p1]) / 2, (this.nZ[p0] + this.nZ[p1]) / 2);
           this.addBidirectionalEdge(crossNodes[0][k], crossNodes[1][k], 'sidewalk', undefined, true, true, mid);
         }
       }
@@ -245,12 +260,12 @@ export class PedestrianGraph {
       const isSig = osmNodes[j].isSignal;
       for (let i = 0; i < list.length; i++) {
         for (let k = i + 1; k < list.length; k++) {
-          const a = this.nodes[list[i]];
-          const b = this.nodes[list[k]];
+          const a = { id: list[i], x: this.nX[list[i]], z: this.nZ[list[i]] };
+          const b = { id: list[k], x: this.nX[list[k]], z: this.nZ[list[k]] };
           const d = Math.hypot(b.x - a.x, b.z - a.z);
           if (d >= 1.5 && d <= 22) {
             // Avoid duplicate edges
-            if (this.adjacency[a.id].some((ed) => ed.to === b.id)) continue;
+            if (this.build!.hasEdge(a.id, b.id)) continue;
             // Corner links longer than 9m span a road (shorter ones wrap around the curb corner)
             const crossesRoad = d > 9.0;
             if (crossesRoad && !canCrossAt(j)) continue;
@@ -267,15 +282,13 @@ export class PedestrianGraph {
       }
     }
 
+    this.finishEdges();
     // Spatial index over nodes that have at least one edge (isolated nodes are useless spawn points)
-    const n = this.nodes.length;
-    const xs = new Float64Array(n);
-    const zs = new Float64Array(n);
-    for (let i = 0; i < n; i++) {
-      xs[i] = this.nodes[i].x;
-      zs[i] = this.nodes[i].z;
-    }
-    this.grid = new PointGrid(xs, zs, n, 100, (id) => this.adjacency[id].length > 0);
+    const n = this.nodeCount;
+    this.nX = this.nX.slice(0, n);
+    this.nZ = this.nZ.slice(0, n);
+    this.nKind = this.nKind.slice(0, n);
+    this.grid = new PointGrid(this.nX, this.nZ, n, 100, (id) => this.edgeCountOf(id) > 0);
     const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     this.buildMs = t1 - t0;
   }
@@ -300,9 +313,21 @@ export class PedestrianGraph {
   }
 
   private addNode(x: number, z: number, kind: PedestrianNodeKind): number {
-    const id = this.nodes.length;
-    this.nodes.push({ id, x, z, kind, blockIx: 0, blockIz: 0 });
-    this.adjacency.push([]);
+    const id = this.nodeCount++;
+    if (id === this.nX.length) {
+      const grow = <T extends Float64Array | Uint8Array>(a: T): T => {
+        const b = new (a.constructor as { new (n: number): T })(a.length * 2);
+        b.set(a);
+        return b;
+      };
+      this.nX = grow(this.nX);
+      this.nZ = grow(this.nZ);
+      this.nKind = grow(this.nKind);
+    }
+    this.nX[id] = x;
+    this.nZ[id] = z;
+    this.nKind[id] = kind === 'corner_tactile' ? 1 : 0;
+    this.build!.addNode();
     return id;
   }
 
@@ -315,33 +340,159 @@ export class PedestrianGraph {
     marked = false,
     midSignal = -1
   ): void {
-    const na = this.nodes[a];
-    const nb = this.nodes[b];
-    const dist = Math.hypot(nb.x - na.x, nb.z - na.z);
+    const dist = Math.hypot(this.nX[b] - this.nX[a], this.nZ[b] - this.nZ[a]);
     if (dist < 0.2) return;
-    const extra = {
-      ...(crossesRoad ? { crossesRoad: true } : {}),
-      ...(marked ? { marked: true } : {}),
-      ...(midSignal >= 0 ? { midSignal } : {}),
-    };
-    this.adjacency[a].push({ to: b, kind, crossingAxis, distance: dist, ...extra });
-    this.adjacency[b].push({ to: a, kind, crossingAxis, distance: dist, ...extra });
+    const k = kind === 'crosswalk' ? 1 : 0;
+    const axis = crossingAxis === 'ns' ? 1 : crossingAxis === 'ew' ? 2 : 0;
+    const flags = (crossesRoad ? 1 : 0) | (marked ? 2 : 0);
+    this.build!.add(a, b, k, axis, flags, midSignal, dist);
+    this.build!.add(b, a, k, axis, flags, midSignal, dist);
+  }
+
+  /** Lays the build-time edge lists out per node in insertion order (CSR) and drops the builder */
+  private finishEdges(): void {
+    const bl = this.build!;
+    const n = this.nodeCount;
+    const m = bl.count;
+    this.edgeStart = new Int32Array(n + 1);
+    this.eTo = new Int32Array(m);
+    this.eKind = new Uint8Array(m);
+    this.eAxis = new Uint8Array(m);
+    this.eFlags = new Uint8Array(m);
+    this.eMid = new Int32Array(m);
+    this.eDist = new Float64Array(m);
+    let w = 0;
+    for (let node = 0; node < n; node++) {
+      this.edgeStart[node] = w;
+      for (let e = bl.head[node]; e >= 0; e = bl.next[e]) {
+        this.eTo[w] = bl.to[e];
+        this.eKind[w] = bl.kind[e];
+        this.eAxis[w] = bl.axis[e];
+        this.eFlags[w] = bl.flags[e];
+        this.eMid[w] = bl.mid[e];
+        this.eDist[w] = bl.dist[e];
+        w++;
+      }
+    }
+    this.edgeStart[n] = w;
+    this.build = null;
+  }
+
+  private edgeCountOf(id: number): number {
+    return this.edgeStart[id + 1] - this.edgeStart[id];
+  }
+
+  /** Number of sidewalk nodes */
+  public get size(): number {
+    return this.nodeCount;
+  }
+
+  /** All nodes as objects (made on each call: for tests and rare fallbacks, not per frame) */
+  public get nodes(): PedestrianNode[] {
+    const out: PedestrianNode[] = [];
+    for (let i = 0; i < this.nodeCount; i++) out.push(this.getNode(i));
+    return out;
   }
 
   public getNode(id: number): PedestrianNode {
-    return this.nodes[id];
+    return {
+      id,
+      x: this.nX[id],
+      z: this.nZ[id],
+      kind: this.nKind[id] === 1 ? 'corner_tactile' : 'sidewalk_mid',
+      blockIx: 0,
+      blockIz: 0,
+    };
   }
 
+  private edgeAt(i: number): PedestrianEdge {
+    const axis = this.eAxis[i];
+    const flags = this.eFlags[i];
+    const mid = this.eMid[i];
+    return {
+      to: this.eTo[i],
+      kind: this.eKind[i] === 1 ? 'crosswalk' : 'sidewalk',
+      crossingAxis: axis === 1 ? 'ns' : axis === 2 ? 'ew' : undefined,
+      distance: this.eDist[i],
+      ...(flags & 1 ? { crossesRoad: true } : {}),
+      ...(flags & 2 ? { marked: true } : {}),
+      ...(mid >= 0 ? { midSignal: mid } : {}),
+    };
+  }
+
+  /** Edges leaving node `id` (fresh objects, same order as they were added) */
   public getEdges(id: number): PedestrianEdge[] {
-    return this.adjacency[id];
+    const out: PedestrianEdge[] = [];
+    for (let i = this.edgeStart[id]; i < this.edgeStart[id + 1]; i++) out.push(this.edgeAt(i));
+    return out;
   }
 
   /** Picks a random next outgoing edge from currentNode, avoiding immediate U-turn when alternatives exist */
   public pickNextEdge(currentNodeId: number, prevNodeId: number): PedestrianEdge {
-    const edges = this.adjacency[currentNodeId];
+    const edges = this.getEdges(currentNodeId);
     const forward = edges.filter((e) => e.to !== prevNodeId);
     const pool = forward.length > 0 ? forward : edges;
     return pool[Math.floor(Math.random() * pool.length)];
+  }
+}
+
+/** Growable edge columns with a per-node linked list in insertion order (build time only) */
+class EdgeBuilder {
+  count = 0;
+  head = new Int32Array(1024).fill(-1);
+  tail = new Int32Array(1024).fill(-1);
+  private nodes = 0;
+  next = new Int32Array(4096);
+  to = new Int32Array(4096);
+  kind = new Uint8Array(4096);
+  axis = new Uint8Array(4096);
+  flags = new Uint8Array(4096);
+  mid = new Int32Array(4096);
+  dist = new Float64Array(4096);
+
+  addNode(): void {
+    if (this.nodes === this.head.length) {
+      const h = new Int32Array(this.head.length * 2).fill(-1);
+      h.set(this.head);
+      this.head = h;
+      const t = new Int32Array(this.tail.length * 2).fill(-1);
+      t.set(this.tail);
+      this.tail = t;
+    }
+    this.nodes++;
+  }
+
+  add(from: number, to: number, kind: number, axis: number, flags: number, mid: number, dist: number): void {
+    const e = this.count++;
+    if (e === this.to.length) {
+      const grow = <T extends Int32Array | Uint8Array | Float64Array>(a: T): T => {
+        const b = new (a.constructor as { new (n: number): T })(a.length * 2);
+        b.set(a);
+        return b;
+      };
+      this.next = grow(this.next);
+      this.to = grow(this.to);
+      this.kind = grow(this.kind);
+      this.axis = grow(this.axis);
+      this.flags = grow(this.flags);
+      this.mid = grow(this.mid);
+      this.dist = grow(this.dist);
+    }
+    this.next[e] = -1;
+    this.to[e] = to;
+    this.kind[e] = kind;
+    this.axis[e] = axis;
+    this.flags[e] = flags;
+    this.mid[e] = mid;
+    this.dist[e] = dist;
+    if (this.tail[from] < 0) this.head[from] = e;
+    else this.next[this.tail[from]] = e;
+    this.tail[from] = e;
+  }
+
+  hasEdge(from: number, to: number): boolean {
+    for (let e = this.head[from]; e >= 0; e = this.next[e]) if (this.to[e] === to) return true;
+    return false;
   }
 }
 

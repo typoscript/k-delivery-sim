@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { RoadHazardManager } from '../RoadHazardManager';
 import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
-import { mergeStaticByMaterial } from '../instancing';
+import { HazardProtos } from './hazardProtos';
 import { GRADE_SEPARATED_NAME, HazardFrame, PARKED_RULE, POPOUT_COLLISION_RADIUS, POPOUT_GLOBAL_COOLDOWN_SEC, PopOutWarningEvent } from './hazardTypes';
 import { PedestrianFactory } from '../PedestrianFactory';
 import { PEDESTRIAN_COLLISION_MIN_KMH, PedestrianCollisionEvent } from '../PedestrianManager';
@@ -38,6 +38,7 @@ export function buildParkedHazards(host: RoadHazardManager): void {
     .filter((e) => e.width >= 8.4 && e.dist >= 24)
     .sort((a, b) => b.dist - a.dist);
 
+  const protos = new HazardProtos();
   const { count: maxParked, spacing: parkedSpacing } = host.placementLimits(PARKED_RULE);
   for (const e of candidates) {
     if (host.parkedHazards.length >= maxParked) break;
@@ -62,53 +63,52 @@ export function buildParkedHazards(host: RoadHazardManager): void {
 
     const isTruck = host.parkedHazards.length % 2 === 0;
     const name = isTruck ? '불법주정차 K-택배 탑차' : '비상등 불법주정차 승용차';
-    const g = new THREE.Group();
-    g.position.set(mx, 0, mz);
-    g.rotation.y = heading;
-
     const hazardMat = new THREE.MeshStandardMaterial({
       color: 0xd97706,
       emissive: 0xf59e0b,
       emissiveIntensity: 2.4,
     });
-
-    if (isTruck) {
-      const box = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.95, 3.35), cargoMat);
-      box.position.set(0, 1.62, -0.55);
-      box.castShadow = true;
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.92, 1.4, 1.45), cabMat);
-      cab.position.set(0, 1.15, 1.78);
-      g.add(box, cab);
-    } else {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.72, 4.2), sedanMat);
-      body.position.set(0, 0.7, 0);
-      body.castShadow = true;
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.58, 2.1), sedanMat);
-      cabin.position.set(0, 1.3, -0.15);
-      g.add(body, cabin);
-    }
-
-    for (const [wx, wz] of [
-      [-0.92, 1.4],
-      [0.92, 1.4],
-      [-0.92, -1.4],
-      [0.92, -1.4],
-    ]) {
-      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 10), tireMat);
-      w.rotation.z = Math.PI / 2;
-      w.position.set(wx, 0.34, wz);
-      g.add(w);
-    }
-
-    for (const sx of [-0.82, 0.82]) {
-      for (const sz of [-2.18, 2.2]) {
-        const hz = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.08), hazardMat);
-        hz.position.set(sx, 0.85, sz);
-        g.add(hz);
+    const g = protos.make(isTruck ? 'truck' : 'sedan', [hazardMat], ([hazard0]) => {
+      const proto = new THREE.Group();
+      if (isTruck) {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.95, 3.35), cargoMat);
+        box.position.set(0, 1.62, -0.55);
+        box.castShadow = true;
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(1.92, 1.4, 1.45), cabMat);
+        cab.position.set(0, 1.15, 1.78);
+        proto.add(box, cab);
+      } else {
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.72, 4.2), sedanMat);
+        body.position.set(0, 0.7, 0);
+        body.castShadow = true;
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.58, 2.1), sedanMat);
+        cabin.position.set(0, 1.3, -0.15);
+        proto.add(body, cabin);
       }
-    }
-    // One mesh per material for this static prop (blinking / flash materials keep working)
-    mergeStaticByMaterial(g);
+
+      for (const [wx, wz] of [
+        [-0.92, 1.4],
+        [0.92, 1.4],
+        [-0.92, -1.4],
+        [0.92, -1.4],
+      ]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 10), tireMat);
+        w.rotation.z = Math.PI / 2;
+        w.position.set(wx, 0.34, wz);
+        proto.add(w);
+      }
+
+      for (const sx of [-0.82, 0.82]) {
+        for (const sz of [-2.18, 2.2]) {
+          const hz = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.08), hazard0);
+          hz.position.set(sx, 0.85, sz);
+          proto.add(hz);
+        }
+      }
+      return proto;
+    });
+    g.position.set(mx, 0, mz);
+    g.rotation.y = heading;
     host.root.add(g);
     host.registerStaticProp(g, mx, mz);
 
@@ -125,9 +125,6 @@ export function buildParkedHazards(host: RoadHazardManager): void {
     const popStartZ = mz + fz * 2.6 + rz * 0.6;
     const popOutX = popStartX - rx * 2.75;
     const popOutZ = popStartZ - rz * 2.75;
-    const popRig = host.pedFactory.createPedestrian();
-    popRig.root.visible = false;
-    host.root.add(popRig.root);
 
     host.parkedHazards.push({
       id: `park-${host.parkedHazards.length + 1}`,
@@ -137,7 +134,8 @@ export function buildParkedHazards(host: RoadHazardManager): void {
       heading,
       isTruck,
       hazardMat,
-      popRig,
+      // the pedestrian model is made the first time this one darts out (there are hundreds of parked cars)
+      popRig: null,
       popState: 'hidden',
       popStartX,
       popStartZ,
@@ -188,6 +186,10 @@ export function stepParkedHazards(host: RoadHazardManager, f: HazardFrame, onPop
           h.popTimer = 0;
           h.popCooldown = 32.0;
           host.globalPopOutCooldown = POPOUT_GLOBAL_COOLDOWN_SEC;
+          if (!h.popRig) {
+            h.popRig = host.pedFactory.createPedestrian();
+            host.root.add(h.popRig.root);
+          }
           h.popRig.root.visible = true;
           onPopOutWarning?.({ hazardName: h.name });
         }
@@ -231,15 +233,15 @@ export function stepParkedHazards(host: RoadHazardManager, f: HazardFrame, onPop
         h.popX += (dx / rem) * step;
         h.popZ += (dz / rem) * step;
       }
-      h.popRig.root.position.set(h.popX, 0.04, h.popZ);
-      h.popRig.root.rotation.y = h.popHeading;
-      PedestrianFactory.updateWalkAnimation(h.popRig, runSpeed, f.dt);
+      h.popRig!.root.position.set(h.popX, 0.04, h.popZ);
+      h.popRig!.root.rotation.y = h.popHeading;
+      PedestrianFactory.updateWalkAnimation(h.popRig!, runSpeed, f.dt);
     } else if (h.popState === 'holding') {
       h.popTimer -= f.dt;
       const faceRider = Math.atan2(f.scooter.x - h.popX, f.scooter.z - h.popZ);
-      h.popRig.root.position.set(h.popX, 0.04, h.popZ);
-      h.popRig.root.rotation.y = faceRider;
-      PedestrianFactory.updateStartledAnimation(h.popRig, f.elapsedTime, f.dt);
+      h.popRig!.root.position.set(h.popX, 0.04, h.popZ);
+      h.popRig!.root.rotation.y = faceRider;
+      PedestrianFactory.updateStartledAnimation(h.popRig!, f.elapsedTime, f.dt);
       if (h.popTimer <= 0) {
         h.popState = 'retreating';
         h.popHeading = Math.atan2(h.popStartX - h.popX, h.popStartZ - h.popZ);
@@ -251,22 +253,22 @@ export function stepParkedHazards(host: RoadHazardManager, f: HazardFrame, onPop
       const speed = 2.1;
       if (rem <= 0.1) {
         h.popState = 'hidden';
-        h.popRig.root.visible = false;
+        h.popRig!.root.visible = false;
       } else {
         const step = Math.min(rem, speed * f.dt);
         h.popX += (dx / rem) * step;
         h.popZ += (dz / rem) * step;
-        h.popRig.root.position.set(h.popX, 0.04, h.popZ);
-        h.popRig.root.rotation.y = h.popHeading;
-        PedestrianFactory.updateWalkAnimation(h.popRig, speed, f.dt);
+        h.popRig!.root.position.set(h.popX, 0.04, h.popZ);
+        h.popRig!.root.rotation.y = h.popHeading;
+        PedestrianFactory.updateWalkAnimation(h.popRig!, speed, f.dt);
       }
     } else if (h.popState === 'fallen') {
       h.popTimer -= f.dt;
-      h.popRig.root.position.set(h.popX, 0.04, h.popZ);
-      PedestrianFactory.updateFallenAnimation(h.popRig, h.popFallSide, f.dt);
+      h.popRig!.root.position.set(h.popX, 0.04, h.popZ);
+      PedestrianFactory.updateFallenAnimation(h.popRig!, h.popFallSide, f.dt);
       if (h.popTimer <= 0) {
         h.popState = 'hidden';
-        h.popRig.root.visible = false;
+        h.popRig!.root.visible = false;
       }
     }
   }

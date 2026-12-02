@@ -5,30 +5,29 @@
  */
 import { ACTIVE_MAP_DATA } from '../data/suwonDistricts';
 
-const CELL_M = 100;
-const cellKey = (cx: number, cz: number) => (cx + 32768) * 65536 + (cz + 32768);
+import { CellIndex } from './cellIndex';
 
-let grid: Map<number, number[]> | null = null;
+const CELL_M = 100;
+
+let grid: CellIndex | null = null;
 let stamp: Uint32Array | null = null;
 let stampNow = 0;
 
-function build(): Map<number, number[]> {
-  const g = new Map<number, number[]>();
+function build(): CellIndex {
   const { nodes, edges } = ACTIVE_MAP_DATA;
-  for (let i = 0; i < edges.length; i++) {
-    const a = nodes[edges[i].a];
-    const b = nodes[edges[i].b];
-    for (let cx = Math.floor(Math.min(a.x, b.x) / CELL_M); cx <= Math.floor(Math.max(a.x, b.x) / CELL_M); cx++) {
-      for (let cz = Math.floor(Math.min(a.z, b.z) / CELL_M); cz <= Math.floor(Math.max(a.z, b.z) / CELL_M); cz++) {
-        const k = cellKey(cx, cz);
-        const list = g.get(k);
-        if (list) list.push(i);
-        else g.set(k, [i]);
-      }
-    }
-  }
   stamp = new Uint32Array(edges.length);
-  return g;
+  return new CellIndex(
+    edges.length,
+    (i, out) => {
+      const a = nodes[edges[i].a];
+      const b = nodes[edges[i].b];
+      out[0] = Math.min(a.x, b.x);
+      out[1] = Math.max(a.x, b.x);
+      out[2] = Math.min(a.z, b.z);
+      out[3] = Math.max(a.z, b.z);
+    },
+    CELL_M,
+  );
 }
 
 /** Indices of the edges whose cells touch the box (a superset of the edges inside it), ascending */
@@ -47,13 +46,11 @@ export function edgeIndicesInBox(minX: number, maxX: number, minZ: number, maxZ:
   const cz1 = Math.floor(maxZ / CELL_M);
   for (let cx = cx0; cx <= cx1; cx++) {
     for (let cz = cz0; cz <= cz1; cz++) {
-      const list = grid.get(cellKey(cx, cz));
-      if (!list) continue;
-      for (const i of list) {
-        if (s[i] === stampNow) continue;
+      grid.forEachInCell(cx, cz, (i) => {
+        if (s[i] === stampNow) return;
         s[i] = stampNow;
         out.push(i);
-      }
+      });
     }
   }
   return out.sort((p, q) => p - q);

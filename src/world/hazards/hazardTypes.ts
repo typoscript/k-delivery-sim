@@ -97,7 +97,8 @@ export interface ParkedHazardUnit {
   heading: number;
   isTruck: boolean;
   hazardMat: THREE.MeshStandardMaterial;
-  popRig: PedestrianRig;
+  /** Made on the first pop-out (null until then) */
+  popRig: PedestrianRig | null;
   popState: PopOutState;
   popStartX: number;
   popStartZ: number;

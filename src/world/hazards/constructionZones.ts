@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { RoadHazardManager } from '../RoadHazardManager';
 import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
-import { mergeStaticByMaterial } from '../instancing';
+import { HazardProtos } from './hazardProtos';
 import { CONSTRUCTION_RULE, GRADE_SEPARATED_NAME, HazardFrame } from './hazardTypes';
 
 function createConstructionSignTexture(): THREE.CanvasTexture {
@@ -48,6 +48,7 @@ export function buildConstructionZones(host: RoadHazardManager): void {
   const coneGeo = new THREE.ConeGeometry(0.22, 0.72, 10);
   const bandGeo = new THREE.CylinderGeometry(0.11, 0.16, 0.14, 10);
   const baseGeo = new THREE.BoxGeometry(0.46, 0.06, 0.46);
+  const protos = new HazardProtos();
 
   const candidates = ACTIVE_MAP_DATA.edges
     .filter((e) => e.isMajor && e.dist >= 32)
@@ -74,42 +75,42 @@ export function buildConstructionZones(host: RoadHazardManager): void {
     if (host.parkedHazards.some((h) => Math.hypot(h.x - cx, h.z - cz) < 35)) continue;
     if (host.constructionZones.some((z) => Math.hypot(z.x - cx, z.z - cz) < zoneSpacing)) continue;
 
-    const g = new THREE.Group();
-    g.position.set(cx, 0, cz);
-    g.rotation.y = heading;
-
-    const patch = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 6.2), dirtMat);
-    patch.position.set(0, 0.04, 0);
-    g.add(patch);
-
-    for (const [ox, oz] of [
-      [-0.7, -4.4],
-      [-1.3, -2.4],
-      [-1.3, 0],
-      [-1.3, 2.4],
-      [-0.7, 4.4],
-    ]) {
-      const b = new THREE.Mesh(baseGeo, coneBaseMat);
-      b.position.set(ox, 0.04, oz);
-      const c = new THREE.Mesh(coneGeo, coneOrangeMat);
-      c.position.set(ox, 0.41, oz);
-      const bd = new THREE.Mesh(bandGeo, coneStripeMat);
-      bd.position.set(ox, 0.48, oz);
-      g.add(b, c, bd);
-    }
-
-    const board = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.92, 0.12), signMat);
-    board.position.set(0, 0.72, -3.5);
     const strobeMat = new THREE.MeshStandardMaterial({
       color: 0xf59e0b,
       emissive: 0xf59e0b,
       emissiveIntensity: 3.0,
     });
-    const strobe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 10), strobeMat);
-    strobe.position.set(0, 1.32, -3.5);
-    g.add(board, strobe);
-    // One mesh per material for this static prop (blinking / flash materials keep working)
-    mergeStaticByMaterial(g);
+    const g = protos.make('roadworks', [strobeMat], ([strobe0]) => {
+      const proto = new THREE.Group();
+      const patch = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 6.2), dirtMat);
+      patch.position.set(0, 0.04, 0);
+      proto.add(patch);
+
+      for (const [ox, oz] of [
+        [-0.7, -4.4],
+        [-1.3, -2.4],
+        [-1.3, 0],
+        [-1.3, 2.4],
+        [-0.7, 4.4],
+      ]) {
+        const b = new THREE.Mesh(baseGeo, coneBaseMat);
+        b.position.set(ox, 0.04, oz);
+        const c = new THREE.Mesh(coneGeo, coneOrangeMat);
+        c.position.set(ox, 0.41, oz);
+        const bd = new THREE.Mesh(bandGeo, coneStripeMat);
+        bd.position.set(ox, 0.48, oz);
+        proto.add(b, c, bd);
+      }
+
+      const board = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.92, 0.12), signMat);
+      board.position.set(0, 0.72, -3.5);
+      const strobe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 10), strobe0);
+      strobe.position.set(0, 1.32, -3.5);
+      proto.add(board, strobe);
+      return proto;
+    });
+    g.position.set(cx, 0, cz);
+    g.rotation.y = heading;
     host.root.add(g);
     host.registerStaticProp(g, cx, cz);
 
