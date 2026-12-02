@@ -85,6 +85,8 @@ export interface WorkDistrictData {
   playerSpawn: { x: number; z: number; heading: number };
   /** gas: the nearest of the map's stations; repair / convenience: bays placed for this district */
   serviceSpots: { gas: OsmServiceSpot; repair: OsmServiceSpot; convenience: OsmServiceSpot };
+  /** Sidewalk bay of the district's landmark near its station (facingHeading: toward the road) */
+  landmark: OsmServiceSpot;
 }
 
 export interface LegacyDistrictData {

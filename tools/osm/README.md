@@ -96,6 +96,6 @@ Overpass `out body geom` 모양 그대로 씁니다(길은 `nodes` + `geometry`,
 `suwon-config.mjs`의 `WORK_DISTRICTS`(영통·성균관대·장안·호매실·세류 — 실제 역/구청 OSM 좌표)마다
 `generateDeliverySpots`가 출발 위치(역에서 가장 가까운 40m 이상·신호 없는 도로의 우측 차로, 도보 위치는 1.9m 옆),
 가장 가까운 주유소, 번개 오토바이 센터와 K-24 편의점 자리(주유소와 같은 `FUEL_FOOTPRINT`로 도로 가장자리에, 다른
-지점·건물과 겹치지 않게)를 골라 `suwonWorld.json`의 `workDistricts`로 내보냅니다. 구역 이름·설명은
+지점·건물과 겹치지 않게), 랜드마크 자리(`LANDMARK_FOOTPRINT`, 역 근처 인도)를 골라 `suwonWorld.json`의 `workDistricts`로 내보냅니다. 구역 이름·설명은
 `src/data/suwonDistricts.ts`에 있습니다.
 

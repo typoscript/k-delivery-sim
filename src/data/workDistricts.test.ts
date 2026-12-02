@@ -6,6 +6,7 @@ import { RoadNavigator } from '../world/RoadNavigator';
 import { ACTIVE_MAP_DATA } from './suwonDistricts';
 import { chunkCoordOf } from '../world/openworld/ChunkGrid';
 import { gridSpecOf, type ChunkData } from '../world/openworld/OpenWorldTypes';
+import { WORK_LANDMARKS } from '../world/landmarks/workDistricts';
 
 const work = SUWON_OPEN_WORLD.workDistricts ?? [];
 
@@ -32,6 +33,13 @@ function buildingsAround(x: number, z: number) {
 }
 
 describe('work districts (open world)', () => {
+  it('each has a landmark near its station', () => {
+    for (const w of work) {
+      expect(WORK_LANDMARKS[w.id], w.id).toBeDefined();
+      expect(Math.hypot(w.landmark.x - w.station.x, w.landmark.z - w.station.z), w.id).toBeLessThan(250);
+    }
+  });
+
   it('five more districts in the [P] list and the district goals, one of them nearest to its own station', () => {
     expect(work.map((w) => w.id)).toEqual(['yeongtong', 'skku', 'jangan', 'homaesil', 'seryu']);
     expect(SELECTABLE_DISTRICTS).toHaveLength(9);
@@ -51,7 +59,7 @@ describe('work districts (open world)', () => {
       expect(p.distFromSource, w.id).toBeLessThan(edge.width / 2);
       expect(Math.hypot(s.x - w.station.x, s.z - w.station.z), w.id).toBeLessThan(400);
       const buildings = buildingsAround(s.x, s.z);
-      for (const spot of [w.serviceSpots.repair, w.serviceSpots.convenience]) {
+      for (const spot of [w.serviceSpots.repair, w.serviceSpots.convenience, w.landmark]) {
         const q = nav.projectToRoad(spot.x, spot.z);
         expect(q.distFromSource, w.id).toBeGreaterThan(ACTIVE_MAP_DATA.edges[q.edgeIdx].width / 2);
         expect(buildings.some((b) => pointInRing(spot.x, spot.z, b.pts)), w.id).toBe(false);

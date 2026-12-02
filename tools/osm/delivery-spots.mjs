@@ -25,6 +25,8 @@ export const FILL_SHOP_SPACING_M = 150;
 export const MAX_RESIDENCES_PER_CHUNK = 4;
 /** Gas stations: station centre this far outside the road edge (like the hand-tuned ones), canopy footprint */
 export const FUEL_FOOTPRINT = { curbOffset: 2.5, halfWidth: 3.3, depths: [1.2, 2.4], wide: true };
+/** A work district's landmark (subway entrance canopy + pole sign, civic sign, gateway): a wider bay on the sidewalk */
+export const LANDMARK_FOOTPRINT = { curbOffset: 2.2, halfWidth: 5.4, depths: [1.2, 2.6], wide: true };
 /** Generic stations fill in wherever no gas station is within this distance */
 export const FUEL_SPACING_M = 1100;
 /** Two OSM stations closer than this are one stop for the game */
@@ -680,7 +682,27 @@ export function generateDeliverySpots({ elements, buildings, nodes, edges, busSt
       }
       if (store) break;
     }
-    if (!gas || !repair || !store) throw new Error(`work district ${w.id}: no gas station / repair / store bay found`);
+    // landmark: on the sidewalk next to the station, away from the bays above
+    let landmark = null;
+    for (const { e } of closeEdges) {
+      const ea = nodes[e.a];
+      const eb = nodes[e.b];
+      if (e.dist < 24 || e.highway === 'trunk') continue;
+      const l = Math.hypot(eb.x - ea.x, eb.z - ea.z) || 1;
+      for (const side of [1, -1]) {
+        const tx = (ea.x + eb.x) / 2 + (-(eb.z - ea.z) / l) * side * (e.width / 2 + 5);
+        const tz = (ea.z + eb.z) / 2 + ((eb.x - ea.x) / l) * side * (e.width / 2 + 5);
+        const s = place([[tx, tz]], null, false, LANDMARK_FOOTPRINT);
+        if (!s || near(fuelIdx, s.x, s.z, 30)) continue;
+        if ([repair, store].some((o) => o && Math.hypot(s.x - o.x, s.z - o.z) < 25)) continue;
+        if (Math.hypot(s.x - scooterSpawn.x, s.z - scooterSpawn.z) < 12) continue;
+        landmark = s;
+        occupy(s.x, s.z);
+        break;
+      }
+      if (landmark) break;
+    }
+    if (!gas || !repair || !store || !landmark) throw new Error(`work district ${w.id}: no gas station / repair / store / landmark bay found`);
     districts.push({
       id: w.id,
       shortName: w.shortName,
@@ -693,6 +715,7 @@ export function generateDeliverySpots({ elements, buildings, nodes, edges, busSt
         repair: spotOf(repair),
         convenience: spotOf(store),
       },
+      landmark: spotOf(landmark),
     });
   }
   stats.workDistricts = districts.length;

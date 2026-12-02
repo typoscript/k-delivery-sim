@@ -133,6 +133,9 @@ import {
  * 14 rotated speed bumps, wet-road PBR puddle shader, and self-service gas/repair stations!
  */
 
+/** Street trees / poles keep this far from a work district landmark's centre */
+const LANDMARK_PROP_CLEAR_M = 7;
+
 export class CityWorld {
   public readonly root = new THREE.Group();
   public readonly obstacles: ObstacleBox[] = [];
@@ -322,7 +325,11 @@ export class CityWorld {
         nodeMaxWidth[e.b] = Math.max(nodeMaxWidth[e.b], e.width);
       }
       const roads = activeRoadProximity();
-      const props = planStreetProps(nodes, edges, nodeMaxWidth, (x, z) => roads.curbOffset(x, z));
+      // no tree / pole through a work district landmark (subway canopy, civic sign, gateway)
+      const landmarkSpots = (SUWON_OPEN_WORLD.workDistricts ?? []).map((w) => w.landmark);
+      const props = planStreetProps(nodes, edges, nodeMaxWidth, (x, z) => roads.curbOffset(x, z)).filter(
+        (p) => !landmarkSpots.some((l) => Math.hypot(p.x - l.x, p.z - l.z) < LANDMARK_PROP_CLEAR_M),
+      );
       this.streetPropsGroup.name = 'street_props_root';
       this.root.add(this.streetPropsGroup);
       this.streetLampPoolGroup.add(this.streetPropPoolsGroup);

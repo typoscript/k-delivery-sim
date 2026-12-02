@@ -11,6 +11,7 @@ import { buildHaenggungLandmarks } from './landmarks/haenggung';
 import { buildIngyeLandmarks } from './landmarks/ingye';
 import { buildSuwonStationLandmarks } from './landmarks/suwonStation';
 import { buildGwanggyoLandmarks } from './landmarks/gwanggyo';
+import { WORK_LANDMARKS, buildWorkDistrictLandmark } from './landmarks/workDistricts';
 
 
 export interface SuwonLandmarksContext {
@@ -43,7 +44,10 @@ export class SuwonLandmarksBuilder {
 
   constructor(ctx: SuwonLandmarksContext) {
     this.ctx = ctx;
-    if (ctx.districtId === 'haenggung') {
+    const work = WORK_LANDMARKS[ctx.districtId];
+    if (work) {
+      buildWorkDistrictLandmark(this, work);
+    } else if (ctx.districtId === 'haenggung') {
       buildHaenggungLandmarks(this);
     } else if (ctx.districtId === 'ingye') {
       buildIngyeLandmarks(this);
