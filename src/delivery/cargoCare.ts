@@ -40,14 +40,16 @@ export function stepFoodCondition(
     const inInsulatedBox = m.phase === 'cargo_loaded';
     const cold = m.order.foodTempType === 'cold';
     const baseRate = (cold ? 0.62 : 0.42) * (cold && heatwave ? HEAT_COLD_FOOD_MUL : 1); // % per second in box
-    const tempRate = inInsulatedBox ? baseRate * upgFx.tempDecayMul : baseRate * 1.55;
+    // ice cream melts faster than other chilled food
+    const foodMul = m.order.tempDecayMul ?? 1;
+    const tempRate = (inInsulatedBox ? baseRate * upgFx.tempDecayMul : baseRate * 1.55) * foodMul;
     m.foodTemp = clamp(m.foodTemp - tempRate * dt, 0, 100);
 
     // 2. Liquid / fragile spill damage inside the top box from harsh lean or sudden braking
     if (inInsulatedBox && m.order.isSpillSensitive && (harshLean || harshLong)) {
       const leanFactor = harshLean ? (absLean - 0.44) * 10.5 : 0;
       const brakeFactor = harshLong ? (absLongAcc - 9.4) * 1.45 : 0;
-      const dmg = (leanFactor + brakeFactor) * upgFx.spillDamageMul * dt;
+      const dmg = (leanFactor + brakeFactor) * upgFx.spillDamageMul * (m.order.spillDamageMul ?? 1) * dt;
       if (dmg > 0) {
         m.foodIntegrity = clamp(m.foodIntegrity - dmg, 20, 100);
         m.spillDamageAccum += dmg;
@@ -70,7 +72,9 @@ export function applySpeedBumpToCargo(
   let maxLoss = 0;
   let spillHit = false;
   for (const m of loaded) {
-    const loss = Math.round((m.order.isSpillSensitive ? 6 + excess * 10 : 3 + excess * 5) * upgFx.spillDamageMul);
+    const loss = Math.round(
+      (m.order.isSpillSensitive ? 6 + excess * 10 : 3 + excess * 5) * upgFx.spillDamageMul * (m.order.spillDamageMul ?? 1),
+    );
     m.foodIntegrity = clamp(m.foodIntegrity - loss, 15, 100);
     m.spillDamageAccum += loss;
     damagedCount++;

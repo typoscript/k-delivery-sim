@@ -95,6 +95,8 @@ export function buildDeliveryOrder(opts: {
     foodTempType: food.tempType,
     isSpillSensitive: food.isSpillSensitive,
     foodCategoryTag: food.categoryTag,
+    ...(food.tempDecayMul ? { tempDecayMul: food.tempDecayMul } : {}),
+    ...(food.spillDamageMul ? { spillDamageMul: food.spillDamageMul } : {}),
     baseFee: baseFlatFee + (isSingle ? singleDistanceBonus(distanceMeters) : alttleDistanceBonus(distanceMeters)),
     rainBonus: opts.surcharges.rainBonus,
     nightBonus: opts.surcharges.nightBonus,

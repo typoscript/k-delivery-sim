@@ -162,10 +162,26 @@ export interface FoodPhysicsMeta {
   tempType: FoodTempType;
   isSpillSensitive: boolean;
   categoryTag: string;
+  /** Loses its temperature this many times as fast (ice cream melts); 1 when omitted */
+  tempDecayMul?: number;
+  /** Takes this many times the spill damage (a cup of noodles in broth); 1 when omitted */
+  spillDamageMul?: number;
 }
+
+/** 아이스크림 melts this many times as fast as other chilled food */
+export const ICE_CREAM_MELT_MUL = 1.8;
+/** 컵라면 (a paper cup of hot broth) takes this many times the usual spill damage */
+export const CUP_NOODLE_SPILL_MUL = 1.6;
 
 /** Classifies Korean delivery menu items into hot/cold & spill-sensitive physics categories */
 export function classifyMenuFood(menuName: string, shopId: string): FoodPhysicsMeta {
+  // convenience-store foods with their own physics (🏪 편의점 calls)
+  if (menuName.includes('아이스크림')) {
+    return { tempType: 'cold', isSpillSensitive: false, categoryTag: '🍦 아이스크림·빨리 녹음', tempDecayMul: ICE_CREAM_MELT_MUL };
+  }
+  if (menuName.includes('컵라면')) {
+    return { tempType: 'hot', isSpillSensitive: true, categoryTag: '🍜 컵라면·쏟기 쉬움', spillDamageMul: CUP_NOODLE_SPILL_MUL };
+  }
   const isCold =
     menuName.includes('아이스') ||
     menuName.includes('스무디') ||
@@ -315,6 +331,10 @@ export interface DeliveryOrder {
   foodTempType: FoodTempType;
   isSpillSensitive: boolean;
   foodCategoryTag: string;
+  /** Melts / cools this many times as fast (아이스크림); absent = 1 */
+  tempDecayMul?: number;
+  /** Spill damage multiplier (컵라면); absent = 1 */
+  spillDamageMul?: number;
   baseFee: number;
   rainBonus: number; // weather surcharge: +1500 when generated in rain, +2000 in snow (snowDay)
   /** Generated while it snowed: rainBonus is the snow surcharge (labels say 강설 instead of 우천) */

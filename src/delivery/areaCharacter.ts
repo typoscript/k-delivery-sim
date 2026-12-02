@@ -92,10 +92,17 @@ export function inWindow(m: number, from: number, to: number): boolean {
   return from <= to ? x >= from && x < to : x >= from || x < to;
 }
 
+/** After midnight the convenience stores are what is open: 🏪 calls this many times as likely, in every area */
+export const LATE_NIGHT_STORE_WEIGHT = 2.5;
+export const LATE_NIGHT_STORE_HOURS: readonly [number, number] = [0, 5 * 60];
+
 /** Weight of a shop for a call in an area at this minute (1 = no preference) */
 export function shopWeight(area: AreaKind, minute: number, shop: Pick<DeliveryLocation, 'emoji'>): number {
   let w = 1;
   for (const t of AREA_SPECS[area].shopTimes) if (inWindow(minute, t.from, t.to)) w = Math.max(w, t.shops[shop.emoji] ?? 1);
+  if (shop.emoji === '🏪' && inWindow(minute, LATE_NIGHT_STORE_HOURS[0], LATE_NIGHT_STORE_HOURS[1])) {
+    w = Math.max(w, LATE_NIGHT_STORE_WEIGHT);
+  }
   return w;
 }
 
