@@ -65,7 +65,9 @@ describe('DeliveryManager mission flow', () => {
     expect(m.phase).toBe('to_pickup');
     const r = deliver(dm, m.order.id);
     expect(r.earned).toBeGreaterThan(0);
-    expect(dm.totalEarnings - before).toBe(r.earned);
+    // the delivery's pay plus any daily goal it completed (e.g. a random urgent call on time)
+    const goalBonus = r.goalsCompleted.reduce((a, g) => a + g.bonus, 0);
+    expect(dm.totalEarnings - before).toBe(r.earned + goalBonus);
     expect(dm.completedCount).toBe(1);
     expect(dm.getCargoSlotOccupiedFlags()).toEqual([false, false, false]);
   });

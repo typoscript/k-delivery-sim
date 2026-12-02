@@ -1,4 +1,6 @@
 import { localizeStaticKeyHints, setActiveBindings } from './game/keyBindings';
+import { VisitedDistricts, districtIntro } from './game/districtIntro';
+import { DistrictIntroCard } from './ui/districtIntroCard';
 import { setRouteEstimator } from './delivery/callDistance';
 import { SubtitleBar } from './ui/subtitles';
 import { motionScale, setColorSafe } from './game/accessibility';
@@ -349,8 +351,27 @@ window.setTimeout(() => {
   );
 }, 6000);
 if (IS_UNIFIED_MAP) {
-  // Keep the HUD district badge / phone area name in sync with where the rider actually is
-  window.setInterval(() => districtUi.refreshCurrent(), 1000);
+  // Keep the HUD district badge / phone area name in sync with where the rider actually is, and introduce a district
+  // the first time the rider gets there (the one this session starts in counts as visited)
+  const visited = new VisitedDistricts(
+    (() => {
+      try {
+        return window.localStorage;
+      } catch {
+        return null;
+      }
+    })(),
+  );
+  const introCard = new DistrictIntroCard();
+  visited.enter(nearestDistrictId(playerCtrl.state.x, playerCtrl.state.z));
+  window.setInterval(() => {
+    districtUi.refreshCurrent();
+    if (playerCtrl.state.inCorridor) return;
+    const id = nearestDistrictId(playerCtrl.state.x, playerCtrl.state.z);
+    if (!visited.enter(id)) return;
+    const intro = districtIntro(id, playerCtrl.state.x, playerCtrl.state.z, world.serviceStations);
+    if (intro) introCard.show(intro);
+  }, 1000);
 }
 
 startGameLoop(gameCtx, {
