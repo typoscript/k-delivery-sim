@@ -572,6 +572,20 @@ export class CityWorld {
     return false;
   }
 
+  /** Schools / kindergartens / daycare centres of the streamed chunks (어린이보호구역), cached per streaming version */
+  public schoolSpots(): ReadonlyArray<{ id: string; x: number; z: number }> {
+    if (!this.streamer) return [];
+    if (this.schoolCache?.version !== this.streamer.version) {
+      const spots = this.streamer
+        .getBuiltChunkData()
+        .flatMap((c) => c.buildings.filter((b) => /초등학교|유치원|어린이집/.test(b.name)))
+        .map((b) => ({ id: `${b.name}@${Math.round(b.cx)},${Math.round(b.cz)}`, x: b.cx, z: b.cz }));
+      this.schoolCache = { version: this.streamer.version, spots };
+    }
+    return this.schoolCache.spots;
+  }
+  private schoolCache: { version: number; spots: Array<{ id: string; x: number; z: number }> } | null = null;
+
   /** On a gas station / repair / store pad */
   public isOnServicePad(x: number, z: number): boolean {
     return this.serviceStations.some((s) => x >= s.padMinX && x <= s.padMaxX && z >= s.padMinZ && z <= s.padMaxZ);

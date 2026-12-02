@@ -1,4 +1,5 @@
 import { InputActivity, targetFps } from './PowerSaver';
+import { BusLaneWatch, SchoolZoneWatch } from './specialLanes';
 import { ParkingWatch, type ParkSpot } from './parkingEnforcement';
 import { GraphicsRuntime } from './GraphicsRuntime';
 import { makeStaticContainer, skipHiddenChildrenInMatrixUpdates } from '../world/renderLayers';
@@ -47,6 +48,9 @@ export interface LoopState {
   parkSpotAt: { x: number; z: number; spot: ParkSpot } | null;
   /** The rider has ridden this session (parking enforcement starts then) */
   hasRidden: boolean;
+  /** 어린이보호구역 / 버스전용차로 */
+  schoolZoneWatch: SchoolZoneWatch;
+  busLaneWatch: BusLaneWatch;
   riderAlerts: RiderAlertMonitor;
   /** Follows each warning: stopping / slowing in time counts as a safe stop */
   safeStops: SafeStopTracker;
@@ -133,7 +137,7 @@ export function startGameLoop(ctx: GameContext, hooks: GameLoopHooks): void {
       : { ...gfx, 위치: `${Math.round(p.x)},${Math.round(p.z)}` };
   });
   (window as unknown as { __perf: PerfMonitor }).__perf = perf;
-  const loop: LoopState = { roadProximity, sidewalkMonitor, wrongWayMonitor, parkingWatch: new ParkingWatch(), parkSpotAt: null, hasRidden: false, riderAlerts, safeStops, nearSignalIds, issuePatrolTicket, NEUTRAL_SCOOTER_INPUT, perf, wadingHintShown: false, windHintShown: false, iceTipShown: false };
+  const loop: LoopState = { roadProximity, sidewalkMonitor, wrongWayMonitor, parkingWatch: new ParkingWatch(), parkSpotAt: null, hasRidden: false, schoolZoneWatch: new SchoolZoneWatch(), busLaneWatch: new BusLaneWatch(), riderAlerts, safeStops, nearSignalIds, issuePatrolTicket, NEUTRAL_SCOOTER_INPUT, perf, wadingHintShown: false, windHintShown: false, iceTipShown: false };
   // 60fps cap: on 120Hz (ProMotion) / 144Hz displays rAF fires 2x+ as often; skipping the extra
   // callbacks roughly halves GPU/CPU load (and laptop heat) with no visible difference.
   // 1.5ms of slack so a 60Hz display's slightly early callbacks are never dropped.

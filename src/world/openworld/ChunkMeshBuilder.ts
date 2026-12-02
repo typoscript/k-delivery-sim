@@ -624,8 +624,8 @@ export function addBridgeRailings(
   return pieces;
 }
 
-/** Within this distance of a school building a road is a children's protection zone */
-const SCHOOL_ZONE_M = 90;
+/** Roads this close to a school / kindergarten / daycare are a children's protection zone (어린이보호구역 words, 30 km/h) */
+export const SCHOOL_ZONE_M = 90;
 /** 버스전용 is painted every this many metres along a bus lane */
 const BUS_TEXT_SPACING_M = 70;
 

@@ -6,6 +6,7 @@ import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
 import { getSignalAxis, signalNodesNear } from '../../world/TrafficRules';
 import { SIDEWALK_MIN_KMH, SIDEWALK_TICKET_FINE, WRONG_WAY_MIN_KMH, WRONG_WAY_TICKET_FINE, isSidewalkOffset } from '../trafficViolations';
 import { wrongWayEdgeAt } from '../../world/roadDirections';
+import { stepSpecialLanes } from './specialLanesFrame';
 
 /** A stream walkway is judged like a sidewalk this far from the curb (inside the sidewalk band) */
 const WALKWAY_AS_SIDEWALK_OFFSET = 2;
@@ -46,6 +47,9 @@ export function stepRiderWatch(ctx: GameContext, loop: LoopState, f: FrameState)
       );
     }
   }
+
+  // 어린이보호구역 (30 km/h) and 버스전용차로 (commuting hours)
+  stepSpecialLanes(ctx, loop, f);
 
   // Against a one-way street (역주행): warning, or a ticket when a patrol car sees it
   const wrongEdge =
