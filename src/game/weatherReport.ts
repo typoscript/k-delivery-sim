@@ -6,6 +6,7 @@
  */
 import type { WeatherMode } from '../types';
 import { DEMAND_EVENTS, SEASON_EVENTS } from '../delivery/demandEvents';
+import { AREA_SPECS, inWindow } from '../delivery/areaCharacter';
 import { RAIN_SURCHARGE_BONUS, SNOW_SURCHARGE_BONUS } from '../delivery/deliveryTypes';
 import { HEAT_END_MIN, HEAT_START_MIN, ION_DRINK_COST } from './heatwave';
 import { SEASON_DAYS, SeasonId, dayInSeason, isMonsoonDay, seasonOfDay, weatherOddsOfDay } from './seasons';
@@ -325,8 +326,8 @@ export function buildWeatherReport(input: WeatherReportInput): WeatherReport {
 
 /**
  * The day's event calls (오늘의 이벤트 콜): weather ones (while it rains / snows), the season's, the lunch rush, the
- * quiet afternoon, the night's snacks and, on a weekend, the riverside outing - with when they run and whether they
- * run now. Running ones first.
+ * quiet afternoon, the night's snacks, on a weekend the riverside outing, and the local rushes of the four kinds of
+ * neighbourhood - with when they run and whether they run now. Running ones first.
  */
 export function todaysEventCalls(input: WeatherReportInput, season: SeasonId, duskStart: number): EventCallInfo[] {
   const m = input.minute;
@@ -345,6 +346,11 @@ export function todaysEventCalls(input: WeatherReportInput, season: SeasonId, du
   const dow = ((input.workDay - 1) % 7) + 1;
   if (dow === 6 || dow === 7) {
     out.push(item('riverside_outing', '주말 13:00~18:00 · 맑을 때', !!input.outing));
+  }
+  // local rushes of the four kinds of neighbourhood (calls from shops in that area only)
+  for (const id of ['office_lunch', 'alley_cafe', 'family_dinner', 'campus_night'] as const) {
+    const [from, to] = DEMAND_EVENTS[id].hours!;
+    out.push(item(id, `${hhmm(from)}~${hhmm(to)} · ${AREA_SPECS[DEMAND_EVENTS[id].area!].label}`, inWindow(m, from, to)));
   }
   return [...out.filter((e) => e.now), ...out.filter((e) => !e.now)];
 }

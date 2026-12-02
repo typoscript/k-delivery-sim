@@ -1,5 +1,6 @@
 import { DeliveryLocation } from '../types';
 import { isReasonableTrip } from './callDistance';
+import { weightedIndex } from './areaCharacter';
 
 /**
  * Picks shop/customer pairs that make sense on a city-sized map: a shop near the rider and a customer
@@ -30,11 +31,17 @@ function localCandidates<T extends { x: number; z: number }>(items: readonly T[]
 }
 
 /** A random pick from the pool whose trip from `from` is sensible (a few re-rolls, then the last pick) */
-function pickReasonable<T extends { x: number; z: number }>(pool: readonly T[], from: { x: number; z: number }, rand: () => number): T {
-  let pick = pool[Math.floor(rand() * pool.length)];
-  for (let i = 0; i < DETOUR_REROLLS && pool.length > 1 && !isReasonableTrip(from, pick); i++) {
-    pick = pool[Math.floor(rand() * pool.length)];
-  }
+function pickReasonable<T extends { x: number; z: number }>(
+  pool: readonly T[],
+  from: { x: number; z: number },
+  rand: () => number,
+  weight?: (item: T) => number,
+): T {
+  // weighted by area character when given (busy kinds of shop / home), else uniform
+  const weights = weight ? pool.map(weight) : null;
+  const draw = () => (weights ? pool[weightedIndex(weights, rand)] : pool[Math.floor(rand() * pool.length)]);
+  let pick = draw();
+  for (let i = 0; i < DETOUR_REROLLS && pool.length > 1 && !isReasonableTrip(from, pick); i++) pick = draw();
   return pick;
 }
 
@@ -42,10 +49,12 @@ export function pickLocalShop(
   shops: readonly DeliveryLocation[],
   refX: number,
   refZ: number,
-  rand: () => number = Math.random
+  rand: () => number = Math.random,
+  /** Area character: how much more likely each shop is (areaCharacter.shopWeight) */
+  weight?: (shop: DeliveryLocation) => number
 ): DeliveryLocation {
   const pool = localCandidates(shops, refX, refZ, LOCAL_SHOP_RADIUS_M);
-  return pickReasonable(pool, { x: refX, z: refZ }, rand);
+  return pickReasonable(pool, { x: refX, z: refZ }, rand, weight);
 }
 
 /**
@@ -58,7 +67,9 @@ export const OUTING_WEIGHT = 4;
 export function pickLocalCustomer(
   residences: readonly DeliveryLocation[],
   shop: { x: number; z: number },
-  rand: () => number = Math.random
+  rand: () => number = Math.random,
+  /** Area character: how much more likely each home is (areaCharacter.homeWeight) */
+  weight?: (home: DeliveryLocation) => number
 ): DeliveryLocation {
   let open: readonly DeliveryLocation[] = riversideAccess.closed
     ? residences.filter((r) => r.residenceKind !== 'riverside')
@@ -70,5 +81,5 @@ export function pickLocalCustomer(
   const local = localCandidates(open, shop.x, shop.z, LOCAL_CUSTOMER_RADIUS_M);
   const far = local.filter((r) => Math.hypot(r.x - shop.x, r.z - shop.z) >= MIN_CUSTOMER_DIST_M);
   const pool = far.length >= MIN_CANDIDATES ? far : local;
-  return pickReasonable(pool, shop, rand);
+  return pickReasonable(pool, shop, rand, weight);
 }

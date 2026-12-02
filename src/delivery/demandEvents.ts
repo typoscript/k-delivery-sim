@@ -6,6 +6,7 @@
  */
 import type { ActiveMission, DeliveryOrder } from './deliveryTypes';
 import type { SeasonId } from '../game/seasons';
+import { type AreaKind, inWindow } from './areaCharacter';
 
 export type DemandEventId =
   | 'rain_soup'
@@ -17,7 +18,11 @@ export type DemandEventId =
   | 'spring_picnic'
   | 'summer_cool'
   | 'autumn_baseball'
-  | 'riverside_outing';
+  | 'riverside_outing'
+  | 'campus_night'
+  | 'office_lunch'
+  | 'family_dinner'
+  | 'alley_cafe';
 
 export interface DemandEventSpec {
   id: DemandEventId;
@@ -39,6 +44,10 @@ export interface DemandEventSpec {
   menuNoun: string;
   /** Applies to orders for this kind of customer (any menu) instead of matching menus */
   customerKind?: 'riverside';
+  /** A local rush: only calls from shops in this kind of neighbourhood join it (areaCharacter), during `hours` */
+  area?: AreaKind;
+  /** Minutes of the day [from, to) the local rush runs (to may pass midnight) */
+  hours?: readonly [number, number];
 }
 
 /** Soups / stews / noodles in broth (탕수육 is not a soup) */
@@ -64,7 +73,66 @@ const SUMMER_MENU = /냉면|밀면|콩국수|빙수|스무디|에이드|아이�
 /** Never matches a menu (customer-based events) */
 const NO_MENU = /(?!)/;
 
+/** Family dinner orders in the new-town apartment blocks */
+const FAMILY_MENU = /치킨|피자|족발|보쌈|초밥|갈비|찜닭|탕수육|스테이크|파스타|세트|2인|中|L/;
+
 export const DEMAND_EVENTS: Record<DemandEventId, DemandEventSpec> = {
+  campus_night: {
+    id: 'campus_night',
+    icon: '🎓',
+    label: '대학가 야식',
+    bonus: 1000,
+    pickChance: 0.6,
+    menu: SNACK_MENU,
+    condition: { tempMin: 50 },
+    conditionText: '대학가(영통·성균관대) 가게 야식을 따뜻하게 배달 시',
+    missedText: '음식이 식어',
+    menuNoun: '대학가 야식',
+    area: 'campus',
+    hours: [22 * 60, 2 * 60],
+  },
+  office_lunch: {
+    id: 'office_lunch',
+    icon: '🏢',
+    label: '직장인 점심',
+    bonus: 800,
+    pickChance: 0.6,
+    menu: LUNCH_MENU,
+    condition: { onTime: true },
+    conditionText: '업무·역세권(인계동·수원역) 가게 점심을 제시간에 배달 시',
+    missedText: '점심시간이 지나',
+    menuNoun: '직장인 점심',
+    area: 'office',
+    hours: [11 * 60 + 30, 13 * 60 + 30],
+  },
+  family_dinner: {
+    id: 'family_dinner',
+    icon: '👨‍👩‍👧',
+    label: '신도시 가족 저녁',
+    bonus: 900,
+    pickChance: 0.6,
+    menu: FAMILY_MENU,
+    condition: { integrityMin: 80 },
+    conditionText: '신도시(광교·호매실) 가게 저녁을 흐트러짐 없이 배달 시',
+    missedText: '음식이 흐트러져',
+    menuNoun: '가족 저녁 메뉴',
+    area: 'newtown',
+    hours: [17 * 60 + 30, 20 * 60],
+  },
+  alley_cafe: {
+    id: 'alley_cafe',
+    icon: '🏮',
+    label: '골목 카페',
+    bonus: 700,
+    pickChance: 0.6,
+    menu: CAFE_MENU,
+    condition: { integrityMin: 80 },
+    conditionText: '구도심(행궁동·장안·세류) 골목 카페 음료를 안 쏟고 배달 시',
+    missedText: '음료가 쏟아져',
+    menuNoun: '골목 카페 음료',
+    area: 'oldtown',
+    hours: [14 * 60, 17 * 60],
+  },
   riverside_outing: {
     id: 'riverside_outing',
     icon: '🌿',
@@ -199,8 +267,13 @@ export function activeDemandEvents(
   snowing = false,
   season: SeasonId | null = null,
   outing = false,
+  /** Minute of the day: adds the local rushes running now (they apply only to calls from their own area) */
+  minute: number | null = null,
 ): DemandEventSpec[] {
   const out: DemandEventSpec[] = [];
+  if (minute !== null) {
+    for (const e of Object.values(DEMAND_EVENTS)) if (e.area && e.hours && inWindow(minute, e.hours[0], e.hours[1])) out.push(e);
+  }
   if (outing) out.push(DEMAND_EVENTS.riverside_outing);
   if (raining) out.push(DEMAND_EVENTS.rain_soup);
   else if (snowing) out.push(DEMAND_EVENTS.snow_warm);
@@ -274,4 +347,9 @@ export function eventBonusEarned(
   if (c.tempMin !== undefined && m.foodTemp < c.tempMin) return 0;
   if (c.onTime && (m.remainingTimeSec ?? 0) <= 0) return 0;
   return m.order.eventBonus;
+}
+
+/** The events a call from a shop in this kind of neighbourhood can join (other areas' local rushes left out) */
+export function eventsForArea(events: readonly DemandEventSpec[], area: AreaKind | null): DemandEventSpec[] {
+  return events.filter((e) => !e.area || e.area === area);
 }

@@ -1,5 +1,6 @@
 import { pickLocalCustomer, pickLocalShop } from './localPairing';
 import { tripMeters } from './callDistance';
+import { areaKindAt, homeWeight, shopWeight } from './areaCharacter';
 import { orderSurcharges } from './orderBoard';
 import { buildDeliveryOrder, pickOrderNumber, rollSpecialOrder } from './orderFactory';
 import { DeliveryLocation } from '../types';
@@ -271,9 +272,12 @@ export class OrderDispatchManager {
         // none along the same corridor: a local shop as usual (never a fixed shop across town)
         shop = nearbyShops[Math.floor(Math.random() * nearbyShops.length)] ?? pickLocalShop(this.shops, delivery.refX, delivery.refZ);
       } else {
-        shop = pickLocalShop(this.shops, delivery.refX, delivery.refZ);
+        shop = pickLocalShop(this.shops, delivery.refX, delivery.refZ, Math.random, (s) =>
+          shopWeight(areaKindAt(delivery.refX, delivery.refZ), delivery.shiftClockMinute, s),
+        );
       }
-      const customer = pickLocalCustomer(this.residences, shop);
+      const shopArea = areaKindAt(shop.x, shop.z);
+      const customer = pickLocalCustomer(this.residences, shop, Math.random, (r) => homeWeight(shopArea, r));
       const pairKey = `${shop.id}-${customer.id}`;
       if (usedPairs.has(pairKey)) continue;
       if (orders.some((o) => o.customer.id === customer.id)) continue;
@@ -295,6 +299,7 @@ export class OrderDispatchManager {
               : undefined,
           regularCustomer: delivery.isRegularCustomer(customer.id),
           rider: { x: delivery.refX, z: delivery.refZ },
+          shopArea,
         })
       );
     }

@@ -1,6 +1,7 @@
 import { DeliveryLocation } from '../types';
 import { DISTANCE_BONUS_CAP_M, specialTimeLimit, timeLimitFor, tripMeters, tripNeedSec } from './callDistance';
-import { DemandEventSpec, eventForOrder, pickMenu } from './demandEvents';
+import { DemandEventSpec, eventForOrder, eventsForArea, pickMenu } from './demandEvents';
+import type { AreaKind } from './areaCharacter';
 import {
   ALTTLE_FLAT_FEE,
   ActiveMission,
@@ -56,13 +57,16 @@ export function buildDeliveryOrder(opts: {
   regularCustomer?: boolean;
   /** Where the rider is when the call comes in (the ride to the shop counts toward the time limit) */
   rider?: { x: number; z: number };
+  /** Kind of neighbourhood the shop is in (areaCharacter): local rush events apply only there */
+  shopArea?: AreaKind;
   rand?: () => number;
 }): DeliveryOrder {
   const { shop, customer, type } = opts;
   const rand = opts.rand ?? Math.random;
   const spec = opts.special && type === 'SINGLE' ? SPECIAL_ORDERS[opts.special] : null;
   const menus = shop.menus ?? ['배달 음식 세트'];
-  const events = opts.surcharges.events ?? [];
+  // local rushes (대학가 야식 ...) only for shops in their own kind of neighbourhood
+  const events = eventsForArea(opts.surcharges.events ?? [], opts.shopArea ?? null);
   const shopMenu = pickMenu(menus, events, rand);
   const event = eventForOrder(shopMenu, customer, events);
   const menuName = spec ? spec.menuFormat(shopMenu) : shopMenu;

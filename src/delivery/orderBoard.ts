@@ -2,6 +2,7 @@ import { riversideAccess } from './localPairing';
 /** Open order board: surcharges, filling / refreshing the call list, accepting calls and rival steals */
 import type { DeliveryManager } from './DeliveryManager';
 import { activeDemandEvents } from './demandEvents';
+import { areaKindAt, homeWeight, shopWeight } from './areaCharacter';
 import { pickLocalCustomer, pickLocalShop } from './localPairing';
 import {
   DeliveryOrder,
@@ -31,6 +32,7 @@ export function orderSurcharges(host: DeliveryManager): OrderSurcharges {
       host.isWeatherSnowing,
       host.season,
       riversideAccess.outing && !riversideAccess.closed,
+      host.shiftClockMinute,
     ),
   };
 }
@@ -46,8 +48,12 @@ export function fillOrderBoard(
   let attempts = 0;
   while (board.length < 4 && attempts < maxAttempts) {
     attempts++;
-    const shop = pickLocalShop(host.shops, host.refX, host.refZ);
-    const customer = pickLocalCustomer(host.residences, shop);
+    // area character: busy kinds of shop at this hour, the area's kind of home
+    const minute = host.shiftClockMinute;
+    const riderArea = areaKindAt(host.refX, host.refZ);
+    const shop = pickLocalShop(host.shops, host.refX, host.refZ, Math.random, (s) => shopWeight(riderArea, minute, s));
+    const shopArea = areaKindAt(shop.x, shop.z);
+    const customer = pickLocalCustomer(host.residences, shop, Math.random, (r) => homeWeight(shopArea, r));
     const key = `${shop.id}-${customer.id}`;
     if (usedPairs.has(key)) continue;
     usedPairs.add(key);
@@ -71,6 +77,7 @@ export function fillOrderBoard(
             : undefined,
         regularCustomer: host.isRegularCustomer(customer.id),
         rider: { x: host.refX, z: host.refZ },
+        shopArea,
       }),
     );
   }
