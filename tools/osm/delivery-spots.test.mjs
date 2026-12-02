@@ -279,4 +279,21 @@ describe('storefront signs', () => {
     // a low shed gets no sign
     expect(placeSigns([{ name: 'x', x: 3, z: 4 }], [{ ...b, height: 3 }], road)).toEqual([]);
   });
+
+  it('one sign per business: a second candidate point of the same name nearby is skipped', async () => {
+    const { placeSigns } = await import('./storeSigns.mjs');
+    const ring = [[0, 0], [20, 0], [20, 8], [0, 8]];
+    const b = { ring, minX: 0, maxX: 20, minZ: 0, maxZ: 8, height: 9 };
+    const road = (x) => ({ x, z: 20 });
+    const signs = placeSigns(
+      [
+        { name: '치킨마루', x: 3, z: 4 },
+        { name: '치킨마루', x: 15, z: 10 }, // its pickup spot: same shop, already signed
+        { name: '분식집', x: 15, z: 10 },
+      ],
+      [b],
+      road,
+    );
+    expect(signs.map((s) => s.n)).toEqual(['치킨마루', '분식집']);
+  });
 });

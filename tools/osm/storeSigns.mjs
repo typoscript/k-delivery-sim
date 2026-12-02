@@ -10,6 +10,8 @@ export const SIGN_REACH_M = 12;
 export const SIGN_MAX_W = 5;
 /** Two signs on the same wall keep this far apart (centre to centre); a later one too close is dropped */
 export const SIGN_SPACING_M = 4;
+/** A business gets one sign: another candidate point of the same name this close is skipped */
+export const SAME_NAME_GAP_M = 40;
 /** Longest name shown (characters) */
 const MAX_NAME = 14;
 
@@ -86,6 +88,8 @@ export function placeSigns(pois, buildings, nearestRoad) {
     const x = wall.a[0] + (wall.c[0] - wall.a[0]) * tc;
     const z = wall.a[1] + (wall.c[1] - wall.a[1]) * tc;
     if (out.some((s) => Math.hypot(s.x - x, s.z - z) < SIGN_SPACING_M)) continue;
+    // the same business already has its sign close by (a second candidate point for it)
+    if (out.some((s) => s.n === name && Math.hypot(s.x - x, s.z - z) < SAME_NAME_GAP_M)) continue;
     out.push({
       n: name,
       x: Math.round(x * 100) / 100,

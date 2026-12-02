@@ -71,7 +71,7 @@ const buildQuery = (bb) => `
   way["area:highway"="pedestrian"](${bb});
   node["amenity"~"^(restaurant|fast_food|cafe|food_court|ice_cream|pub|bar)$"](${bb});
   way["amenity"~"^(restaurant|fast_food|cafe|food_court|ice_cream|pub|bar)$"](${bb});
-  node["shop"~"^(bakery|pastry|confectionery|deli)$"](${bb});
+  node["shop"~"^(bakery|pastry|confectionery|deli|convenience)$"](${bb});
   node["amenity"="fuel"](${bb});
   way["amenity"="fuel"](${bb});
   way["landuse"="residential"]["name"](${bb});

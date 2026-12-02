@@ -719,18 +719,47 @@ async function main() {
   }
   stats.crossings = crossings.length;
 
-  // ---------- 4c. storefront signs with real names (raw food places + cache/suwon-shops.json from --shops)
+  // ---------- 4b. riverside spots: customers on the stream walkways (walk in along the walkway)
+  const riverside = riversideSpots(streamLinesAll, nodes, outEdges);
+  stats.riverside = riverside.length;
+
+  // ---------- 5. generated delivery spots: OSM food places -> shops, residential buildings -> customers
+  const generated = generateDeliverySpots({
+    elements: els,
+    buildings: allBuildings,
+    nodes,
+    edges: outEdges,
+    busStops,
+    legacyDistricts,
+    outerRing,
+    chunkOf: (x, z) => {
+      const ix = Math.max(0, Math.min(cols - 1, Math.floor((x - minX) / CHUNK_SIZE_M)));
+      const iz = Math.max(0, Math.min(rows - 1, Math.floor((z - minZ) / CHUNK_SIZE_M)));
+      return `${ix}_${iz}`;
+    },
+    project,
+    workDistricts: WORK_DISTRICTS.map((w) => ({ ...w, ...project(w.lat, w.lon) })),
+  });
+  stats.generatedSpots = generated.stats;
+
+  // ---------- 5a. storefront signs: the pickup shops' names first, then real names (raw food places + cache/suwon-shops.json from --shops)
   {
     const pois = [];
     const seen = new Set();
-    const addPoi = (el) => {
-      if (el.type !== 'node' || !el.tags?.name || el.lat === undefined) return;
-      const p = project(el.lat, el.lon);
-      const k = `${el.tags.name}|${Math.round(p.x / 5)}|${Math.round(p.z / 5)}`;
+    const addNamed = (name, p) => {
+      const k = `${name}|${Math.round(p.x / 5)}|${Math.round(p.z / 5)}`;
       if (seen.has(k)) return;
       seen.add(k);
-      pois.push({ name: el.tags.name, x: p.x, z: p.z });
+      pois.push({ name, x: p.x, z: p.z });
     };
+    const addPoi = (el) => {
+      if (el.type !== 'node' || !el.tags?.name || el.lat === undefined) return;
+      addNamed(el.tags.name, project(el.lat, el.lon));
+    };
+    // pickup shops first: every shop a call can come from gets its own name on its building
+    for (const sh of generated.shops) if (sh._sign) addNamed(sh.name, sh._sign);
+    // second try for each pickup shop: its pickup spot (in front of the building it sits at)
+    for (const sh of generated.shops) addNamed(sh.name, { x: sh.x, z: sh.z });
     for (const el of els) if (el.tags?.amenity || el.tags?.shop) addPoi(el);
     try {
       const sh = clipCache(clip, JSON.parse(await readFile(join(HERE, 'cache', 'suwon-shops.json'), 'utf8')));
@@ -765,28 +794,8 @@ async function main() {
     stats.signs = { pois: pois.length, placed: signs.length };
   }
 
-  // ---------- 4b. riverside spots: customers on the stream walkways (walk in along the walkway)
-  const riverside = riversideSpots(streamLinesAll, nodes, outEdges);
-  stats.riverside = riverside.length;
+  for (const sh of generated.shops) delete sh._sign;
 
-  // ---------- 5. generated delivery spots: OSM food places -> shops, residential buildings -> customers
-  const generated = generateDeliverySpots({
-    elements: els,
-    buildings: allBuildings,
-    nodes,
-    edges: outEdges,
-    busStops,
-    legacyDistricts,
-    outerRing,
-    chunkOf: (x, z) => {
-      const ix = Math.max(0, Math.min(cols - 1, Math.floor((x - minX) / CHUNK_SIZE_M)));
-      const iz = Math.max(0, Math.min(rows - 1, Math.floor((z - minZ) / CHUNK_SIZE_M)));
-      return `${ix}_${iz}`;
-    },
-    project,
-    workDistricts: WORK_DISTRICTS.map((w) => ({ ...w, ...project(w.lat, w.lon) })),
-  });
-  stats.generatedSpots = generated.stats;
 
   // ---------- 5b. parking lots, pitches / school fields, walls (cache/suwon-grounds.json from --grounds, optional)
   try {

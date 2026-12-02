@@ -26,7 +26,7 @@ export const OUTPUTS = {
       t.highway === 'traffic_signals' ||
       t.highway === 'bus_stop' ||
       FOOD.test(t.amenity) ||
-      /^(bakery|pastry|confectionery|deli)$/.test(t.shop) ||
+      /^(bakery|pastry|confectionery|deli|convenience)$/.test(t.shop) ||
       t.amenity === 'fuel',
     way: (t) =>
       ROADS.test(t.highway) ||

@@ -20,6 +20,9 @@ export const ANY_SPOT_SPACING_M = 9;
 /** Keep spots away from junction centres (degree >= 3 nodes) so props never stand in a crossing */
 export const JUNCTION_CLEARANCE_M = 11;
 export const MAX_SHOPS_PER_CHUNK = 3;
+/** Real (OSM-named) restaurants sit closer together, like a real food street: spacing and per-chunk cap */
+export const OSM_SHOP_SPACING_M = 20;
+export const MAX_OSM_SHOPS_PER_CHUNK = 6;
 /** Gap-filling local shops (no OSM food place nearby) need this much room from any other shop */
 export const FILL_SHOP_SPACING_M = 150;
 export const MAX_RESIDENCES_PER_CHUNK = 4;
@@ -55,6 +58,7 @@ export const SHOP_CATEGORIES = [
   { id: 'cafe', emoji: '☕', keys: ['카페', '커피', 'cafe', 'coffee', '스타벅스', '이디야', '투썸', '빽다방', '메가', '컴포즈', '할리스', '폴바셋', '탐앤탐스', '공차'], cuisine: ['coffee_shop', 'coffee', 'bubble_tea', 'tea'], amenity: ['cafe'], menus: ['아이스 아메리카노 2잔', '카페 라떼 + 크루아상', '딸기 스무디 + 생크림 케이크 조각'] },
   { id: 'pub', emoji: '🍺', keys: ['포차', '호프', '주점', '맥주', '술집', '이자카'], amenity: ['pub', 'bar'], menus: ['모둠 전 + 오뎅탕', '국물 닭발 + 주먹밥', '치킨 가라아게 + 감자튀김'] },
   { id: 'fastfood', emoji: '🍟', keys: [], amenity: ['fast_food', 'food_court'], menus: ['치킨 버거 세트', '핫도그 + 감자튀김', '타코 2개 + 나초'] },
+  { id: 'convenience', emoji: '🏪', keys: ['편의점', 'gs25', 'cu ', '세븐일레븐', '이마트24', '미니스톱', 'emart24', '7-eleven'], shop: ['convenience'], menus: ['컵라면 2개 + 삼각김밥', '편의점 도시락 + 음료', '아이스크림 3개 + 과자'] },
   { id: 'korean', emoji: '🍚', keys: [], menus: ['제육볶음 정식', '김치찌개 + 계란말이', '불고기 덮밥 세트'] },
 ];
 
@@ -72,7 +76,7 @@ export function classifyShop(tags) {
 }
 
 export const FOOD_AMENITIES = new Set(['restaurant', 'fast_food', 'cafe', 'food_court', 'ice_cream', 'pub', 'bar']);
-export const FOOD_SHOPS = new Set(['bakery', 'pastry', 'confectionery', 'deli']);
+export const FOOD_SHOPS = new Set(['bakery', 'pastry', 'confectionery', 'deli', 'convenience']);
 export const isFoodPlace = (t) => !!t && (FOOD_AMENITIES.has(t.amenity) || FOOD_SHOPS.has(t.shop));
 
 // Gap-filling neighbourhood shops: OSM lists only a few hundred named food places in the area, so commercial
@@ -414,6 +418,7 @@ export function generateDeliverySpots({ elements, buildings, nodes, edges, busSt
     .filter(Boolean)
     .sort((a, b) => a.h - b.h || a.el.id - b.el.id);
   stats.shopCandidates = shopCands.length;
+  const rejectedBefore = { ...stats.rejected };
   for (const { el, p } of shopCands) {
     if (inLegacy(p.x, p.z)) {
       reject('legacyArea');
@@ -422,11 +427,11 @@ export function generateDeliverySpots({ elements, buildings, nodes, edges, busSt
     const own = el._building ?? buildingAt(p.x, p.z);
     const s = place(own ? own.ring : [[p.x, p.z]], own);
     if (!s) continue;
-    if (near(shopIdx, s.x, s.z, SHOP_SPACING_M)) {
+    if (near(shopIdx, s.x, s.z, OSM_SHOP_SPACING_M)) {
       reject('shopSpacing');
       continue;
     }
-    if (!takeChunkSlot(`s${chunkOf(s.x, s.z)}`, MAX_SHOPS_PER_CHUNK)) {
+    if (!takeChunkSlot(`s${chunkOf(s.x, s.z)}`, MAX_OSM_SHOPS_PER_CHUNK)) {
       reject('shopChunkCap');
       continue;
     }
@@ -442,10 +447,17 @@ export function generateDeliverySpots({ elements, buildings, nodes, edges, busSt
       emoji: cat.emoji,
       facingHeading: r3(s.facingHeading),
       menus: cat.menus,
+      // where its sign goes (the OSM point / building; dropped before writing)
+      _sign: { x: p.x, z: p.z },
     });
     shopIdx.add({ x: s.x, z: s.z }, s.x, s.z, s.x, s.z);
     occupy(s.x, s.z);
   }
+
+  // why named restaurants were left out (diagnostics)
+  stats.shopRejected = Object.fromEntries(
+    Object.entries(stats.rejected).map(([k, v]) => [k, v - (rejectedBefore[k] ?? 0)]).filter(([, v]) => v > 0),
+  );
 
   // ---- gap-filling local shops: commercial buildings, then low-rise buildings along arterials
   const fillCands = buildings
@@ -462,7 +474,9 @@ export function generateDeliverySpots({ elements, buildings, nodes, edges, busSt
     if (inLegacy(b.cx, b.cz) || near(shopIdx, b.cx, b.cz, FILL_SHOP_SPACING_M - MAX_ROAD_DIST_M)) continue;
     const s = place(b.ring, b, !commercial);
     if (!s || near(shopIdx, s.x, s.z, FILL_SHOP_SPACING_M)) continue;
-    if (!takeChunkSlot(`s${chunkOf(s.x, s.z)}`, MAX_SHOPS_PER_CHUNK)) continue;
+    // a chunk already holding MAX_SHOPS_PER_CHUNK (real ones count) gets no filler
+    if ((chunkCount.get(`s${chunkOf(s.x, s.z)}`) ?? 0) >= MAX_SHOPS_PER_CHUNK) continue;
+    if (!takeChunkSlot(`s${chunkOf(s.x, s.z)}`, MAX_OSM_SHOPS_PER_CHUNK)) continue;
     const { cat, name } = fillShop(hash01(b.id, 6), hash01(b.id, 7));
     categories[cat.id] = (categories[cat.id] ?? 0) + 1;
     shops.push({
@@ -474,6 +488,7 @@ export function generateDeliverySpots({ elements, buildings, nodes, edges, busSt
       emoji: cat.emoji,
       facingHeading: r3(s.facingHeading),
       menus: cat.menus,
+      _sign: { x: b.cx, z: b.cz },
     });
     shopIdx.add({ x: s.x, z: s.z }, s.x, s.z, s.x, s.z);
     occupy(s.x, s.z);
