@@ -26,14 +26,22 @@ export interface OrderSurcharges {
   events?: readonly DemandEventSpec[];
 }
 
-/** 한집배달 distance surcharge: ₩12 per metre of the trip (up to DISTANCE_BONUS_CAP_M), rounded to ₩100 (알뜰배달 has none) */
+/** 알뜰배달 distance surcharge: ₩4 per metre past the first ALTTLE_FREE_M of the trip, rounded to ₩100, at most ALTTLE_BONUS_CAP */
+export const ALTTLE_FREE_M = 1000;
+export const ALTTLE_BONUS_CAP = 6000;
+export function alttleDistanceBonus(distanceMeters: number): number {
+  return Math.min(ALTTLE_BONUS_CAP, Math.round((Math.max(0, distanceMeters - ALTTLE_FREE_M) * 4) / 100) * 100);
+}
+
+/** 한집배달 distance surcharge: ₩12 per metre of the trip (up to DISTANCE_BONUS_CAP_M), rounded to ₩100 */
 export function singleDistanceBonus(distanceMeters: number): number {
   return Math.round((Math.min(distanceMeters, DISTANCE_BONUS_CAP_M) * 12) / 100) * 100;
 }
 
 /**
  * Builds one delivery order between a shop and a customer: random menu, door PIN, delivery instruction and
- * unit number, food physics class, fee (한집 ₩4,500 + distance / 알뜰 ₩2,800) and time limit (300s / 500s).
+ * unit number, food physics class, fee (한집 ₩4,500 + distance / 알뜰 ₩2,800 + distance past 1km) and time limit
+ * (300s / 500s, more for long trips).
  * Shared by the phone call board (DeliveryManager) and the 20s dispatch popup (OrderDispatchManager).
  */
 export function buildDeliveryOrder(opts: {
@@ -83,7 +91,7 @@ export function buildDeliveryOrder(opts: {
     foodTempType: food.tempType,
     isSpillSensitive: food.isSpillSensitive,
     foodCategoryTag: food.categoryTag,
-    baseFee: baseFlatFee + (isSingle ? singleDistanceBonus(distanceMeters) : 0),
+    baseFee: baseFlatFee + (isSingle ? singleDistanceBonus(distanceMeters) : alttleDistanceBonus(distanceMeters)),
     rainBonus: opts.surcharges.rainBonus,
     nightBonus: opts.surcharges.nightBonus,
     peakBonus: opts.surcharges.peakBonus,

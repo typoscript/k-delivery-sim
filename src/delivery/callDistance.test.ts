@@ -10,7 +10,7 @@ import {
   tripNeedSec,
 } from './callDistance';
 import { pickLocalCustomer } from './localPairing';
-import { singleDistanceBonus } from './orderFactory';
+import { alttleDistanceBonus, singleDistanceBonus } from './orderFactory';
 import { ALTTLE_TIME_LIMIT_SEC, SINGLE_TIME_LIMIT_SEC, SPECIAL_ORDERS } from './deliveryTypes';
 import type { DeliveryLocation } from '../types';
 
@@ -48,6 +48,13 @@ describe('call distance', () => {
     expect(singleDistanceBonus(1000)).toBe(12000);
     expect(singleDistanceBonus(DISTANCE_BONUS_CAP_M)).toBe(24000);
     expect(singleDistanceBonus(9000)).toBe(24000);
+  });
+
+  it('알뜰배달: nothing for the first 1km, ₩4/m after, at most ₩6,000', () => {
+    expect(alttleDistanceBonus(800)).toBe(0);
+    expect(alttleDistanceBonus(1000)).toBe(0);
+    expect(alttleDistanceBonus(1600)).toBe(2400);
+    expect(alttleDistanceBonus(5000)).toBe(6000);
   });
 
   it('customers behind an absurd detour are re-rolled', () => {
