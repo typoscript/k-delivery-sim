@@ -3,6 +3,10 @@ import { CityMapInfo } from '../../world/CityWorld';
 import { CARGO_SLOT_COUNT, DeliveryManager, MAX_CONCURRENT_ORDERS, NavigationPlan } from '../../delivery/DeliveryManager';
 import { TurnDirection } from '../../world/RoadNavigator';
 import { clamp } from '../../types';
+import { formatDistance, formatMinSec, longHaulStatus, type LongHaulPace } from '../../delivery/longHaulProgress';
+
+/** Long haul pace strip: on time with room, tight, late */
+const PACE_COLORS: Record<LongHaulPace, string> = { ok: '#059669', tight: '#d97706', late: '#dc2626' };
 
 /** High-contrast 3D Handlebar Turn-by-Turn Navigation HUD while riding */
 export function renderRidingNavOverlay(
@@ -58,8 +62,9 @@ export function renderRidingNavOverlay(
               : '직진 주행';
     ctx.fillText(shortInstr, 122, 114);
 
-    // Target sub-strip at bottom of turn card
-    ctx.fillStyle = accentBg;
+    // Target sub-strip at bottom of turn card (a long haul being delivered: coloured by its pace)
+    const haul = navPlan.isPickupTarget ? null : longHaulStatus(fm, g.totalDistance);
+    ctx.fillStyle = haul ? PACE_COLORS[haul.pace] : accentBg;
     ctx.beginPath();
     ctx.roundRect(20, 144, w - 40, 26, 8);
     ctx.fill();
@@ -70,11 +75,18 @@ export function renderRidingNavOverlay(
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 12.5px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(destTitle.slice(0, 22), 28, 157);
+    // a long haul's right side is long (distance · arrival / time left): the order number only on the left
+    ctx.fillText(haul ? `#${fm.order.orderNumber}` : destTitle.slice(0, 22), 28, 157);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#a7f3d0';
-    ctx.fillText(`남은 ${g.totalDistance}m`, w - 28, 157);
+    ctx.fillStyle = haul ? '#ffffff' : '#a7f3d0';
+    ctx.fillText(
+      haul
+        ? `🚚 ${formatDistance(haul.remainingM)} · 도착 ${formatMinSec(haul.etaSec)} / 남은 ${formatMinSec(haul.timeLeftSec)}`
+        : `남은 ${g.totalDistance}m`,
+      w - 28,
+      157,
+    );
   } else {
     // No active delivery yet -> clean cruising navigation header
     ctx.fillStyle = isNight ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.95)';
