@@ -37,6 +37,14 @@ export class ProximityCuller {
   private readonly retry = new Set<LazyEntry>();
   private lastKey = '';
   public liveLazyCount = 0;
+  /**
+   * Milliseconds of lazy builds per update: entering a chunk queues the props that came into range (nearest first)
+   * and each update builds them until this much time is spent (always at least one), so crossing a chunk border is
+   * not one long frame. Infinity (default, tests): everything in range is built at once.
+   */
+  public buildBudgetMs = Infinity;
+  /** In-range lazy entries waiting for their build (nearest chunk first) */
+  private readonly pending: LazyEntry[] = [];
 
   constructor(
     private readonly spec: ChunkGridSpec,
@@ -74,22 +82,28 @@ export class ProximityCuller {
   }
 
   /** Re-evaluates visibility only when the player enters a new chunk (or after new registrations) */
-  public update(px: number, pz: number, force = false): void {
+  /**
+   * `buildNow = false` (time-sliced mode): queue but build nothing this update (another heavy job ran this frame)
+   */
+  public update(px: number, pz: number, force = false, buildNow = true): void {
     const pc = chunkCoordOf(this.spec, px, pz);
     const key = chunkKey(pc.ix, pc.iz);
     if (!force && key === this.lastKey) {
-      // only the few entries still waiting for data
+      // only the few entries still waiting for data, and the queued builds
       if (this.retry.size > 0) for (const l of [...this.retry]) this.tryBuild(l);
+      if (buildNow) this.drainPending();
       return;
     }
     this.lastKey = key;
     for (const e of this.entries) {
       e.obj.visible = chunkDistance(e, pc) <= e.radius;
     }
+    this.pending.length = 0;
     for (const l of this.lazy) {
       const d = chunkDistance(l, pc);
       if (d <= l.radius && !l.live) {
-        this.tryBuild(l);
+        if (Number.isFinite(this.buildBudgetMs)) this.pending.push(l);
+        else this.tryBuild(l);
       } else if (d > l.radius) {
         this.retry.delete(l);
       }
@@ -100,6 +114,8 @@ export class ProximityCuller {
         this.liveLazyCount--;
       }
     }
+    this.pending.sort((a, b) => chunkDistance(a, pc) - chunkDistance(b, pc));
+    if (buildNow) this.drainPending();
   }
 
   /**
@@ -115,6 +131,18 @@ export class ProximityCuller {
       this.liveLazyCount--;
     }
     this.lastKey = '';
+  }
+
+  /** Builds queued props until the per-update budget is spent (nearest first, at least one) */
+  private drainPending(): void {
+    if (this.pending.length === 0) return;
+    const start = performance.now();
+    let built = 0;
+    while (this.pending.length > 0 && (built === 0 || performance.now() - start < this.buildBudgetMs)) {
+      const l = this.pending.shift()!;
+      if (!l.live) this.tryBuild(l);
+      built++;
+    }
   }
 
   private tryBuild(l: LazyEntry): void {

@@ -563,6 +563,14 @@ export class CityWorld {
   }
 
   /** Building / prop colliders relevant to the player (streamed 3x3 chunks in the unified city) */
+  /**
+   * Per-frame budget (ms) for building the street / delivery props of chunks that came into range (the game sets
+   * it so crossing a chunk border is spread over frames; tests build everything at once)
+   */
+  public setPropBuildBudget(ms: number): void {
+    if (this.culler) this.culler.buildBudgetMs = ms;
+  }
+
   /** Inside a surface parking lot of the streamed chunks (parking enforcement) */
   public isInParkingLot(x: number, z: number): boolean {
     if (!this.streamer) return false;

@@ -92,6 +92,8 @@ export class ChunkStreamer {
   private detail: MapDetail = 'high';
   /** Increments whenever a chunk is built or released (lets consumers refresh derived data lazily) */
   public version = 0;
+  /** Chunks built by the last update (the props builder waits a frame when this one did heavy work) */
+  public lastBuilds = 0;
 
   /** Street-facing test for shopfronts (road edges of the whole map) */
   private readonly curbOffset = (x: number, z: number) => activeRoadProximity().curbOffset(x, z);
@@ -187,6 +189,7 @@ export class ChunkStreamer {
     const pc = chunkCoordOf(this.spec, x, z);
     this.buildQueue.sort((a, b) => chunkDistance(parseChunkKey(a), pc) - chunkDistance(parseChunkKey(b), pc));
     let builds = 0;
+    this.lastBuilds = 0;
     const buildStart = performance.now();
     while (
       builds < this.opts.maxBuildsPerUpdate &&
@@ -204,6 +207,7 @@ export class ChunkStreamer {
       this.colliderKey = '';
       builds++;
     }
+    this.lastBuilds = builds;
   }
 
   /**

@@ -103,6 +103,8 @@ world.mapInfo.rivalRiders = roadHazards.rivalRiderMarkers;
 const weather = new WeatherManager(scene);
 const visorRain = new VisorRainOverlay();
 const voiceNav = new VoiceNavigator();
+// street / delivery props of newly entered chunks are built a few milliseconds per frame (no hitch at chunk borders)
+world.setPropBuildBudget(3);
 const delivery = new DeliveryManager(world.locations);
 /** Today's route for the clock-out map (sampled once a second below) */
 const dayRoute = new DayRouteRecorder(districtIdAt);

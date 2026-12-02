@@ -87,3 +87,32 @@ describe('ProximityCuller', () => {
     expect([builtA, builtB, a.children.length, c.liveLazyCount]).toEqual([2, 1, 1, 2]);
   });
 });
+
+describe('ProximityCuller time-sliced lazy builds', () => {
+  it('with a budget, entering a chunk builds the nearest props first and the rest over the next updates', async () => {
+    const THREE = await import('three');
+    const { ProximityCuller } = await import('./ProximityCuller');
+    const spec = { originX: 0, originZ: 0, size: 200, cols: 20, rows: 20 };
+    const culler = new ProximityCuller(spec as never, 2);
+    const parent = new THREE.Group();
+    const order: string[] = [];
+    const slowBuild = (name: string) => () => {
+      order.push(name);
+      const t = performance.now();
+      while (performance.now() - t < 3) {
+        // a 3ms build
+      }
+      return { object: new THREE.Group(), dispose: () => {} };
+    };
+    culler.registerLazy(parent, 500, 500, slowBuild('far')); // 2 chunks away (chessboard distance)
+    culler.registerLazy(parent, 100, 100, slowBuild('here'));
+    culler.registerLazy(parent, 100, 300, slowBuild('near'));
+    culler.buildBudgetMs = 1;
+    culler.update(100, 100);
+    expect(order).toEqual(['here']); // one per update with a tight budget, the player's own chunk first
+    culler.update(100, 100);
+    culler.update(100, 100);
+    expect(order).toEqual(['here', 'near', 'far']);
+    expect(parent.children).toHaveLength(3);
+  });
+});
