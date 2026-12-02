@@ -31,11 +31,88 @@ export interface ProjectedPoint {
   distFromSource: number;
 }
 
+/** Binary min-heap of (node id, priority); equal priorities pop in push order */
+class MinHeap {
+  private ids: number[] = [];
+  private keys: number[] = [];
+  private seqs: number[] = [];
+  private seq = 0;
+  get size(): number {
+    return this.ids.length;
+  }
+  private less(i: number, j: number): boolean {
+    return this.keys[i] < this.keys[j] || (this.keys[i] === this.keys[j] && this.seqs[i] < this.seqs[j]);
+  }
+  private swap(i: number, j: number): void {
+    [this.ids[i], this.ids[j]] = [this.ids[j], this.ids[i]];
+    [this.keys[i], this.keys[j]] = [this.keys[j], this.keys[i]];
+    [this.seqs[i], this.seqs[j]] = [this.seqs[j], this.seqs[i]];
+  }
+  push(id: number, key: number): void {
+    this.ids.push(id);
+    this.keys.push(key);
+    this.seqs.push(this.seq++);
+    let i = this.ids.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (!this.less(i, p)) break;
+      this.swap(i, p);
+      i = p;
+    }
+  }
+  popId(): number {
+    const top = this.ids[0];
+    const last = this.ids.length - 1;
+    this.swap(0, last);
+    this.ids.pop();
+    this.keys.pop();
+    this.seqs.pop();
+    let i = 0;
+    for (;;) {
+      const l = 2 * i + 1;
+      const r = l + 1;
+      let m = i;
+      if (l < this.ids.length && this.less(l, m)) m = l;
+      if (r < this.ids.length && this.less(r, m)) m = r;
+      if (m === i) break;
+      this.swap(i, m);
+      i = m;
+    }
+    return top;
+  }
+}
+
 /** Extra route cost of every turn (prefers straighter routes of similar length) */
 export const TURN_PENALTY_METERS = 3.5;
 
 /** Undirected edge id (smaller node id first) */
 export const edgeKey = (a: number, b: number) => (a < b ? a * 1_000_000 + b : b * 1_000_000 + a);
+
+const PROJECT_CELL_M = 50;
+/** Edge indices by grid cell (each edge in every cell its bounding box touches), built on first use */
+const projectGrids = new WeakMap<RoadNavigator, Map<number, number[]>>();
+const cellKey = (cx: number, cz: number) => (cx + 32768) * 65536 + (cz + 32768);
+
+function projectGrid(host: RoadNavigator): Map<number, number[]> {
+  let grid = projectGrids.get(host);
+  if (grid) return grid;
+  grid = new Map();
+  for (let i = 0; i < host.baseEdges.length; i++) {
+    const e = host.baseEdges[i];
+    const na = host.baseNodes[e.a];
+    const nb = host.baseNodes[e.b];
+    for (let cx = Math.floor(Math.min(na.x, nb.x) / PROJECT_CELL_M); cx <= Math.floor(Math.max(na.x, nb.x) / PROJECT_CELL_M); cx++) {
+      for (let cz = Math.floor(Math.min(na.z, nb.z) / PROJECT_CELL_M); cz <= Math.floor(Math.max(na.z, nb.z) / PROJECT_CELL_M); cz++) {
+        const k = cellKey(cx, cz);
+        const list = grid.get(k);
+        if (list) list.push(i);
+        else grid.set(k, [i]);
+      }
+    }
+  }
+  projectGrids.set(host, grid);
+  return grid;
+}
 
 /** Projects an arbitrary world coordinate (x, z) onto the closest real Suwon OSM road segment */
 export function projectToRoad(host: RoadNavigator, px: number, pz: number): ProjectedPoint {
@@ -47,15 +124,16 @@ export function projectToRoad(host: RoadNavigator, px: number, pz: number): Proj
     b: 0,
     distFromSource: Infinity,
   };
-
-  for (let i = 0; i < host.baseEdges.length; i++) {
+  // same answer as scanning every edge in order (ties keep the lowest edge index), looking at grid rings
+  // around the point until nothing further out can be closer
+  const consider = (i: number) => {
     const e = host.baseEdges[i];
     const na = host.baseNodes[e.a];
     const nb = host.baseNodes[e.b];
     const vx = nb.x - na.x;
     const vz = nb.z - na.z;
     const lenSq = vx * vx + vz * vz;
-    if (lenSq < 1e-5) continue;
+    if (lenSq < 1e-5) return;
 
     let t = ((px - na.x) * vx + (pz - na.z) * vz) / lenSq;
     if (t < 0) t = 0;
@@ -64,7 +142,7 @@ export function projectToRoad(host: RoadNavigator, px: number, pz: number): Proj
     const cx = na.x + vx * t;
     const cz = na.z + vz * t;
     const d = Math.hypot(px - cx, pz - cz);
-    if (d < best.distFromSource) {
+    if (d < best.distFromSource || (d === best.distFromSource && i < best.edgeIdx)) {
       best = {
         x: cx,
         z: cz,
@@ -75,8 +153,24 @@ export function projectToRoad(host: RoadNavigator, px: number, pz: number): Proj
         distFromSource: d,
       };
     }
+  };
+  const grid = projectGrid(host);
+  const ccx = Math.floor(px / PROJECT_CELL_M);
+  const ccz = Math.floor(pz / PROJECT_CELL_M);
+  const MAX_RING = 40;
+  for (let r = 0; r <= MAX_RING; r++) {
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dz = -r; dz <= r; dz++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        const list = grid.get(cellKey(ccx + dx, ccz + dz));
+        if (list) for (const i of list) consider(i);
+      }
+    }
+    // everything not seen yet lies outside ring r: at least r cells away from the point
+    if (best.distFromSource <= r * PROJECT_CELL_M) return best;
   }
-
+  // far off the map: the full scan
+  for (let i = 0; i < host.baseEdges.length; i++) consider(i);
   return best;
 }
 
@@ -182,22 +276,14 @@ export function findShortestPath(
 
     gScore[START_ID] = 0;
     fScore[START_ID] = heuristic(START_ID);
-    const openList: number[] = [START_ID];
+    // open set: binary heap on f with lazy deletion (an improved node is pushed again, stale entries skipped)
+    const open = new MinHeap();
+    open.push(START_ID, fScore[START_ID]);
     inOpen[START_ID] = 1;
 
-    while (openList.length > 0) {
-      let bestIdx = 0;
-      let bestF = fScore[openList[0]];
-      for (let i = 1; i < openList.length; i++) {
-        const f = fScore[openList[i]];
-        if (f < bestF) {
-          bestF = f;
-          bestIdx = i;
-        }
-      }
-      const current = openList[bestIdx];
-      openList[bestIdx] = openList[openList.length - 1];
-      openList.pop();
+    while (open.size > 0) {
+      const current = open.popId();
+      if (closed[current] || !inOpen[current]) continue;
       inOpen[current] = 0;
 
       if (current === GOAL_ID) break;
@@ -247,10 +333,8 @@ export function findShortestPath(
           cameFrom[to] = current;
           gScore[to] = tentativeG;
           fScore[to] = tentativeG + heuristic(to);
-          if (!inOpen[to]) {
-            openList.push(to);
-            inOpen[to] = 1;
-          }
+          open.push(to, fScore[to]);
+          inOpen[to] = 1;
         }
       };
 

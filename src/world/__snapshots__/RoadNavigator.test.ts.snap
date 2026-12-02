@@ -2,8 +2,8 @@
 
 exports[`RoadNavigator fingerprint > finds the same routes and guidance for a fixed set of queries 1`] = `
 {
-  "hash": -92120499,
-  "points": 1131,
+  "hash": 1018340075,
+  "points": 1942,
   "routes": 40,
 }
 `;

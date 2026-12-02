@@ -25,17 +25,32 @@ const lons = LEGACY_DISTRICTS.map((d) => d.originLon);
 const padLat = (LEGACY_HALF_SIZE_M + MARGIN_M) / M_PER_DEG_LAT;
 const padLon = (LEGACY_HALF_SIZE_M + MARGIN_M) / M_PER_DEG_LON;
 
+/**
+ * The whole city of Suwon (수원시 administrative boundary, OSM relation, admin_level 6) plus a 300m margin; the
+ * build clips features to the boundary itself (cache/suwon-boundary.json).
+ */
+const CITY = { south: 37.22453, north: 37.35105, west: 126.92697, east: 127.08987 };
+const padLatCity = MARGIN_M / M_PER_DEG_LAT;
+const padLonCity = MARGIN_M / M_PER_DEG_LON;
 export const SUWON_BBOX = {
+  south: +(CITY.south - padLatCity).toFixed(5),
+  north: +(CITY.north + padLatCity).toFixed(5),
+  west: +(CITY.west - padLonCity).toFixed(5),
+  east: +(CITY.east + padLonCity).toFixed(5),
+};
+
+/**
+ * Single world origin for the merged map. Fixed at the centre of the first (4-district) map so world coordinates,
+ * spawns and saved positions did not move when the map grew to the whole city.
+ */
+export const WORLD_ORIGIN = { lat: 37.2747, lon: 127.02885 };
+
+/** The legacy districts' union box (the first open-world map), kept for reference / tests */
+export const DISTRICTS_BBOX = {
   south: +(Math.min(...lats) - padLat).toFixed(5),
   north: +(Math.max(...lats) + padLat).toFixed(5),
   west: +(Math.min(...lons) - padLon).toFixed(5),
   east: +(Math.max(...lons) + padLon).toFixed(5),
-};
-
-/** Single world origin for the merged map: centre of the bounding box */
-export const WORLD_ORIGIN = {
-  lat: +((SUWON_BBOX.south + SUWON_BBOX.north) / 2).toFixed(5),
-  lon: +((SUWON_BBOX.west + SUWON_BBOX.east) / 2).toFixed(5),
 };
 
 /** Streaming chunk edge length in metres */

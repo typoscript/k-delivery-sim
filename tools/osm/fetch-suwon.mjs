@@ -9,19 +9,34 @@
 //         storefront signs, into cache/suwon-shops.json
 // Data:   © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)
 
+import dns from 'node:dns';
+import net from 'node:net';
 import { mkdir, writeFile, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUWON_BBOX } from './suwon-config.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+// Some networks (WSL) cannot reach the mirrors over IPv6: Node's fetch then times out before trying IPv4
+dns.setDefaultResultOrder('ipv4first');
+net.setDefaultAutoSelectFamilyAttemptTimeout(2000);
+
 const CROSSINGS_ONLY = process.argv.includes('--crossings');
 const SHOPS_ONLY = process.argv.includes('--shops');
 const GROUNDS_ONLY = process.argv.includes('--grounds');
+const PLACES_ONLY = process.argv.includes('--places');
 const OUT = join(
   HERE,
   'cache',
-  CROSSINGS_ONLY ? 'suwon-crossings.json' : SHOPS_ONLY ? 'suwon-shops.json' : GROUNDS_ONLY ? 'suwon-grounds.json' : 'suwon-raw.json',
+  CROSSINGS_ONLY
+    ? 'suwon-crossings.json'
+    : SHOPS_ONLY
+      ? 'suwon-shops.json'
+      : GROUNDS_ONLY
+        ? 'suwon-grounds.json'
+        : PLACES_ONLY
+          ? 'suwon-places.json'
+          : 'suwon-raw.json',
 );
 /** OVERPASS_URL=<interpreter url> forces one mirror (useful when the others are down or timing out) */
 const ENDPOINTS = process.env.OVERPASS_URL ? [process.env.OVERPASS_URL] : [
@@ -31,8 +46,10 @@ const ENDPOINTS = process.env.OVERPASS_URL ? [process.env.OVERPASS_URL] : [
   'https://overpass.kumi.systems/api/interpreter',
 ];
 /** The area is split into TILES_X x TILES_Y sub-queries so busy public servers can answer each one */
-const TILES_X = 3;
-const TILES_Y = 2;
+const LIGHT_MODE = CROSSINGS_ONLY || SHOPS_ONLY || GROUNDS_ONLY || PLACES_ONLY;
+// the full download is heavy (buildings, roads): small tiles; the single-feature ones are light: few requests
+const TILES_X = LIGHT_MODE ? 2 : 6;
+const TILES_Y = LIGHT_MODE ? 2 : 6;
 
 // Roads (drivable), signals, bus stops, buildings, parks/green, water, pedestrian areas & streets,
 // food places (generated delivery shops), named residential areas (apartment complex names) and gas stations
@@ -96,6 +113,13 @@ const buildGroundsQuery = (bb) => `
 out body geom qt;
 `;
 
+/** Neighbourhood names (동 / place labels) for the phone's area name */
+const buildPlacesQuery = (bb) => `
+[out:json][timeout:120];
+node["place"~"^(suburb|quarter|neighbourhood)$"](${bb});
+out body qt;
+`;
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function fetchTile(bb, label) {
@@ -110,7 +134,15 @@ async function fetchTile(bb, label) {
           'Content-Type': 'application/x-www-form-urlencoded',
           'User-Agent': 'k-delivery-sim-map-builder/1.0 (https://github.com/typoscript/k-delivery-sim)',
         },
-        body: 'data=' + encodeURIComponent((CROSSINGS_ONLY ? buildCrossingsQuery : SHOPS_ONLY ? buildShopsQuery : GROUNDS_ONLY ? buildGroundsQuery : buildQuery)(bb)),
+        body: 'data=' + encodeURIComponent((CROSSINGS_ONLY
+            ? buildCrossingsQuery
+            : SHOPS_ONLY
+              ? buildShopsQuery
+              : GROUNDS_ONLY
+                ? buildGroundsQuery
+                : PLACES_ONLY
+                  ? buildPlacesQuery
+                  : buildQuery)(bb)),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();

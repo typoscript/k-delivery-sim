@@ -1,4 +1,5 @@
 /** Phone map base layers: parks / water / plazas, roads, buildings and landmark pins */
+import { edgeIndicesInBox } from '../../world/edgeGrid';
 import type { MapFrame } from './mapFrame';
 import { clamp } from '../../types';
 import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
@@ -56,16 +57,22 @@ export function drawAreaOverlays(f: MapFrame): void {
   }
 }
 
+const nearEdgeIdx: number[] = [];
+
 /** Road network: outlines, fills and the yellow centre lines of major roads */
 export function drawRoads(f: MapFrame): void {
   const { ctx, theme, effectiveZoom, scale, toX, toY, inView } = f;
   // 2. Real Suwon Ingye-dong OSM Road Network (218 segments!)
   const osmNodes = ACTIVE_MAP_DATA.nodes;
-  const osmEdges = ACTIVE_MAP_DATA.edges.filter((e) => {
-    const na = osmNodes[e.a];
-    const nb = osmNodes[e.b];
-    return inView(Math.min(na.x, nb.x), Math.max(na.x, nb.x), Math.min(na.z, nb.z), Math.max(na.z, nb.z));
-  });
+  // only the edges around the view (the city has tens of thousands), in map order
+  const allEdges = ACTIVE_MAP_DATA.edges;
+  const osmEdges = edgeIndicesInBox(f.viewCamX - f.viewR, f.viewCamX + f.viewR, f.viewCamZ - f.viewR, f.viewCamZ + f.viewR, nearEdgeIdx)
+    .map((i) => allEdges[i])
+    .filter((e) => {
+      const na = osmNodes[e.a];
+      const nb = osmNodes[e.b];
+      return inView(Math.min(na.x, nb.x), Math.max(na.x, nb.x), Math.min(na.z, nb.z), Math.max(na.z, nb.z));
+    });
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 

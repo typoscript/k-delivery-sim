@@ -4,6 +4,11 @@ import type { MapFrame } from './mapFrame';
 import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
 
 /** Bus stops, service stations, signal dots, speed cameras, construction zones and rival riders */
+/** Signal junction node ids (the city has tens of thousands of nodes, a few hundred signals) */
+let signalIds: number[] | null = null;
+const signalNodeIds = (): number[] =>
+  (signalIds ??= ACTIVE_MAP_DATA.nodes.filter((n) => n.isSignal).map((n) => n.id));
+
 export function drawMapMarkers(f: MapFrame): void {
   const { ctx, player, signalState, mapInfo, rotateHeadingUp, toX, toY, inView } = f;
   // 3.5. Bus stop icons, Service Station pins (⛽ Gas / 🔧 Repair), & Intersection signal status dots
@@ -151,8 +156,9 @@ export function drawMapMarkers(f: MapFrame): void {
     ctx.restore();
   }
 
-  for (const sn of ACTIVE_MAP_DATA.nodes) {
-    if (!sn.isSignal || !inView(sn.x, sn.x, sn.z, sn.z)) continue;
+  for (const id of signalNodeIds()) {
+    const sn = ACTIVE_MAP_DATA.nodes[id];
+    if (!inView(sn.x, sn.x, sn.z, sn.z)) continue;
     const mx = toX(sn.x);
     const my = toY(sn.z);
     ctx.fillStyle = sigHex(signalState.ns);

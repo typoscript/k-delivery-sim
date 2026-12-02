@@ -1,6 +1,6 @@
 import { CityMapInfo } from '../../world/CityWorld';
 import { ACTIVE_DISTRICT, ACTIVE_MAP_DATA, IS_UNIFIED_MAP, SUWON_DISTRICTS } from '../../data/suwonDistricts';
-import { nearestLegacyDistrictId } from '../../data/suwonUnified';
+import { SUWON_OPEN_WORLD, nearestLegacyDistrictId } from '../../data/suwonUnified';
 
 /** Pure label/formatting helpers shared by the phone screen renderers & sheet tabs. */
 export function getPhaseShortLabel(phase: string, cargoSlot: number | null, cookSec = 0, riverside = false): string {
@@ -36,7 +36,10 @@ export function getPhaseShortLabel(phase: string, cargoSlot: number | null, cook
 }
 
 export function resolveAreaName(px: number, pz: number, mapInfo: CityMapInfo): string {
-  // Unified open world: the base name is the district the rider is in / nearest to
+  // Unified open world: the base name is the district the rider is in / nearest to; out in the rest of the city
+  // (beyond the district's own area) the nearest neighbourhood name from OSM (동, else 구)
+  const outer = IS_UNIFIED_MAP ? outerAreaName(px, pz) : null;
+  if (outer) return outer;
   const districtName = IS_UNIFIED_MAP
     ? (SUWON_DISTRICTS.find((d) => d.id === nearestLegacyDistrictId(px, pz))?.shortName ?? ACTIVE_DISTRICT.shortName)
     : ACTIVE_DISTRICT.shortName;
@@ -52,4 +55,26 @@ export function resolveAreaName(px: number, pz: number, mapInfo: CityMapInfo): s
     }
   }
   return nearest;
+}
+
+/** Beyond this distance from every district's centre the area is named after the nearest neighbourhood */
+const DISTRICT_AREA_M = 900;
+/** A neighbourhood (동) label counts within this distance, else the nearest 구 */
+const QUARTER_NAME_M = 1500;
+
+/** Neighbourhood name for a point outside the four districts' areas (null inside them or without place data) */
+export function outerAreaName(px: number, pz: number): string | null {
+  const w = SUWON_OPEN_WORLD;
+  if (!w.places?.length) return null;
+  if (w.legacyDistricts.some((d) => Math.hypot(px - d.origin.x, pz - d.origin.z) < DISTRICT_AREA_M)) return null;
+  let quarter: string | null = null;
+  let qd = QUARTER_NAME_M;
+  let suburb: string | null = null;
+  let sd = Infinity;
+  for (const p of w.places) {
+    const d = Math.hypot(px - p.x, pz - p.z);
+    if (p.k === 'q' && d < qd) (qd = d), (quarter = p.n);
+    else if (p.k === 's' && d < sd) (sd = d), (suburb = p.n);
+  }
+  return quarter ?? suburb;
 }

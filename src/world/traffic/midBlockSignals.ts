@@ -5,6 +5,7 @@
  * and the riding player running the red gets the same violation as at a junction. Pure timing and lookups, unit
  * tested; TrafficSystem advances the shared clock and draws the lamps.
  */
+import { edgeIndicesInBox } from '../edgeGrid';
 import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
 import type { SignalColor } from '../TrafficSystem';
 
@@ -73,7 +74,8 @@ const byEdge = new Map<string, { a: number; list: Array<{ index: number; s: numb
   const nodes = ACTIVE_MAP_DATA.nodes;
   MID_BLOCK_CROSSINGS.forEach((c, index) => {
     let best: { e: (typeof ACTIVE_MAP_DATA.edges)[number]; s: number; d: number } | null = null;
-    for (const e of ACTIVE_MAP_DATA.edges) {
+    for (const ei of edgeIndicesInBox(c.x - 2, c.x + 2, c.z - 2, c.z + 2)) {
+      const e = ACTIVE_MAP_DATA.edges[ei];
       const a = nodes[e.a];
       const b = nodes[e.b];
       const dx = b.x - a.x;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CAMERA_RULE, CONSTRUCTION_RULE, PARKED_RULE } from './hazards/hazardTypes';
 import * as THREE from 'three';
 import { installCanvasStub } from '../test/sceneFingerprint';
 import { ACTIVE_MAP_DATA } from '../data/suwonDistricts';
@@ -37,12 +38,14 @@ describe('RoadHazardManager on the unified open world', () => {
       `[RoadHazardManager] coverage ${mgr.roadCoverageKm2.toFixed(1)}km2 -> cameras ${c.cameras}, parked ${c.parked}, construction ${c.construction} (${ms.toFixed(0)}ms)`
     );
     expect(mgr.isLargeMap).toBe(true);
+    // density follows the road coverage (CAMERA_RULE / PARKED_RULE / CONSTRUCTION_RULE per km²), never more
+    const km2 = mgr.roadCoverageKm2;
     expect(c.cameras).toBeGreaterThan(6);
-    expect(c.cameras).toBeLessThanOrEqual(60);
+    expect(c.cameras).toBeLessThanOrEqual(Math.round(km2 * CAMERA_RULE.perKm2));
     expect(c.parked).toBeGreaterThan(6);
-    expect(c.parked).toBeLessThanOrEqual(120);
+    expect(c.parked).toBeLessThanOrEqual(Math.round(km2 * PARKED_RULE.perKm2));
     expect(c.construction).toBeGreaterThan(3);
-    expect(c.construction).toBeLessThanOrEqual(30);
+    expect(c.construction).toBeLessThanOrEqual(Math.round(km2 * CONSTRUCTION_RULE.perKm2));
     expect(minPairDistance(mgr.cameraMarkers)).toBeGreaterThanOrEqual(320);
     expect(minPairDistance(mgr.constructionMarkers)).toBeGreaterThanOrEqual(600);
   });

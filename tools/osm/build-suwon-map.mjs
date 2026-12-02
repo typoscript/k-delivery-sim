@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   CHUNK_SIZE_M,
+  DISTRICTS_BBOX,
   LEGACY_DISTRICTS,
   M_PER_DEG_LAT,
   SUWON_BBOX,
@@ -30,6 +31,7 @@ import { generateDeliverySpots, riversideSpots } from './delivery-spots.mjs';
 import { crossingPoints, snapCrossings } from './crossings.mjs';
 import { placeSigns } from './storeSigns.mjs';
 import { relaxOneWays, roadWidthOf } from './roadLanes.mjs';
+import { cityMask } from './cityClip.mjs';
 import { buildGrounds } from './grounds.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -235,6 +237,57 @@ function buildingHeight(t, area, id) {
   }
 }
 
+// ---------------------------------------------------------------- city boundary
+const ROAD_MARGIN_M = 300;
+const LINE_MARGIN_M = 100;
+const AREA_MARGIN_M = 50;
+
+/** Element filter to the city boundary (cache/suwon-boundary.json); keeps everything without the boundary cache */
+async function cityClipper() {
+  let rel;
+  try {
+    rel = JSON.parse(await readFile(join(HERE, 'cache', 'suwon-boundary.json'), 'utf8')).elements.find((e) => e.type === 'relation');
+  } catch {
+    console.warn('no boundary cache (cache/suwon-boundary.json): the map is not clipped to the city');
+    return (list) => list;
+  }
+  const ring = outerRing(rel);
+  const a = project(SUWON_BBOX.north, SUWON_BBOX.east);
+  const b = project(SUWON_BBOX.south, SUWON_BBOX.west);
+  const mask = cityMask(ring, { minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minZ: Math.min(a.z, b.z), maxZ: Math.max(a.z, b.z) });
+  const d0 = project(DISTRICTS_BBOX.north, DISTRICTS_BBOX.east);
+  const d1 = project(DISTRICTS_BBOX.south, DISTRICTS_BBOX.west);
+  const inDistricts = (p) =>
+    p.x >= Math.min(d0.x, d1.x) && p.x <= Math.max(d0.x, d1.x) && p.z >= Math.min(d0.z, d1.z) && p.z <= Math.max(d0.z, d1.z);
+  const ptsOf = (el) =>
+    el.type === 'node' && el.lat !== undefined
+      ? [project(el.lat, el.lon)]
+      : el.geometry
+        ? geomToPts(el.geometry)
+        : el.members
+          ? el.members.flatMap((m) => (m.geometry ? geomToPts(m.geometry) : []))
+          : [];
+  const keep = (el) => {
+    const pts = ptsOf(el);
+    if (pts.length === 0) return true;
+    const t = el.tags ?? {};
+    const linear = el.type === 'way' && (t.highway || t.waterway || t.barrier);
+    if (linear) {
+      const margin = t.highway ? ROAD_MARGIN_M : LINE_MARGIN_M;
+      return pts.some((p) => inDistricts(p) || mask.inside(p.x, p.z, margin));
+    }
+    const c = pts.reduce((s, p) => ({ x: s.x + p.x / pts.length, z: s.z + p.z / pts.length }), { x: 0, z: 0 });
+    return inDistricts(c) || mask.inside(c.x, c.z, AREA_MARGIN_M);
+  };
+  return (list) => {
+    const out = list.filter(keep);
+    console.log(`city clip: kept ${out.length} / ${list.length} elements`);
+    return out;
+  };
+}
+
+const clipCache = (clip, json) => ({ ...json, elements: clip(json.elements) });
+
 // ---------------------------------------------------------------- main
 async function loadLegacy(file) {
   const t = await readFile(join(LEGACY_DIR, file), 'utf8');
@@ -243,7 +296,10 @@ async function loadLegacy(file) {
 
 async function main() {
   const raw = JSON.parse(await readFile(RAW, 'utf8'));
-  const els = raw.elements;
+  // the download box is a rectangle around the city: keep what lies in Suwon (roads with a margin so the network
+  // stays connected along the border; everything of the first 4-district map is always kept)
+  const clip = await cityClipper();
+  const els = clip(raw.elements);
   // Some OSM names pack two businesses into one tag with a long run of spaces
   // ("탑헤어2F                        세바스찬키친(킹크랩)"): collapse whitespace so names fit the UI
   for (const e of els) {
@@ -655,7 +711,7 @@ async function main() {
   // ---------- 4a. pedestrian crossings (cache/suwon-crossings.json from `fetch-suwon.mjs --crossings`, optional)
   let crossings = [];
   try {
-    const cr = JSON.parse(await readFile(join(HERE, 'cache', 'suwon-crossings.json'), 'utf8'));
+    const cr = clipCache(clip, JSON.parse(await readFile(join(HERE, 'cache', 'suwon-crossings.json'), 'utf8')));
     crossings = snapCrossings(crossingPoints(cr.elements, project), nodes, outEdges);
   } catch {
     console.warn('no crossings cache (node tools/osm/fetch-suwon.mjs --crossings): only signal crosswalks');
@@ -676,7 +732,7 @@ async function main() {
     };
     for (const el of els) if (el.tags?.amenity || el.tags?.shop) addPoi(el);
     try {
-      const sh = JSON.parse(await readFile(join(HERE, 'cache', 'suwon-shops.json'), 'utf8'));
+      const sh = clipCache(clip, JSON.parse(await readFile(join(HERE, 'cache', 'suwon-shops.json'), 'utf8')));
       for (const el of sh.elements) addPoi(el);
     } catch {
       console.warn('no shops cache (node tools/osm/fetch-suwon.mjs --shops): signs only for the food places');
@@ -732,7 +788,7 @@ async function main() {
 
   // ---------- 5b. parking lots, pitches / school fields, walls (cache/suwon-grounds.json from --grounds, optional)
   try {
-    const gr = JSON.parse(await readFile(join(HERE, 'cache', 'suwon-grounds.json'), 'utf8'));
+    const gr = clipCache(clip, JSON.parse(await readFile(join(HERE, 'cache', 'suwon-grounds.json'), 'utf8')));
     const spots = [...generated.shops, ...generated.residences, ...(generated.fuelStations ?? [])];
     const g = buildGrounds({ elements: gr.elements, project, buildings: allBuildings, nodes, edges: outEdges, spots });
     const centroid = (pts) => pts.reduce((s, p) => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length], [0, 0]);
@@ -744,6 +800,25 @@ async function main() {
     if (err?.code !== 'ENOENT') throw err;
     console.warn('no grounds cache (node tools/osm/fetch-suwon.mjs --grounds): no parking lots / pitches / walls');
   }
+
+  // ---------- 5c. neighbourhood names (cache/suwon-places.json from --places, optional)
+  let places = [];
+  try {
+    const pl = clipCache(clip, JSON.parse(await readFile(join(HERE, 'cache', 'suwon-places.json'), 'utf8')));
+    const seen = new Set();
+    for (const el of pl.elements) {
+      const n = el.tags?.['name:ko'] ?? el.tags?.name;
+      if (!n || el.lat === undefined || seen.has(n)) continue;
+      seen.add(n);
+      const p = project(el.lat, el.lon);
+      places.push({ n, x: r1(p.x), z: r1(p.z), k: el.tags.place === 'suburb' ? 's' : 'q' });
+    }
+    places.sort((a, b) => (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
+  } catch (err) {
+    if (err?.code !== 'ENOENT') throw err;
+    console.warn('no places cache (node tools/osm/fetch-suwon.mjs --places): area names from the districts only');
+  }
+  stats.places = places.length;
 
   // ---------- 6. write
   await rm(OUT_DIR, { recursive: true, force: true });
@@ -787,6 +862,7 @@ async function main() {
     busStops,
     crossings,
     legacyDistricts,
+    places,
     generatedShops: generated.shops,
     generatedResidences: [...generated.residences, ...riverside],
     generatedFuelStations: generated.fuelStations,

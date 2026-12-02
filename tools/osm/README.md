@@ -1,15 +1,37 @@
 # 수원 통합 오픈월드 맵 데이터 파이프라인
 
-4개 구역(인계동·행궁동·수원역·광교)과 그 사이 지역 전체(약 6.2km × 4.25km)를 OpenStreetMap에서 받아
+**수원시 전체**(OSM 행정 경계 relation, admin_level 6 — 경계를 감싼 사각형 + 300m)를 OpenStreetMap에서 받아
 청크 스트리밍용 정적 JSON으로 변환합니다. 데이터 출처: © OpenStreetMap contributors (ODbL 1.0).
 
 ```bash
-npm run map:fetch   # Overpass API에서 원본 다운로드 → tools/osm/cache/suwon-raw.json (git 제외, --force로 재다운로드)
-node tools/osm/fetch-suwon.mjs --crossings   # 횡단보도만 따로 → cache/suwon-crossings.json (나머지 원본은 그대로)
-node tools/osm/fetch-suwon.mjs --shops       # 상호(가게·병원·은행·사무실 이름)만 따로 → cache/suwon-shops.json
-node tools/osm/fetch-suwon.mjs --grounds     # 노상 주차장·운동장/코트·담장/울타리만 따로 → cache/suwon-grounds.json
-npm run map:build   # 원본 → src/data/openworld/suwonWorld.json + public/map/suwon/chunks/c_<ix>_<iz>.json
+# 1) 원본 캐시 만들기 (tools/osm/cache/, git 제외) — 둘 중 하나
+#    a. Geofabrik 한국 전체 파일에서 자르기 (권장: 서버 상태와 무관, 10초 안팎)
+curl -L -o tools/osm/cache/south-korea-latest.osm.pbf https://download.geofabrik.de/asia/south-korea-latest.osm.pbf
+npm run map:extract   # → suwon-raw / crossings / shops / grounds / places .json
+#    b. Overpass API로 직접 받기 (붐비면 502/504로 자주 실패)
+npm run map:fetch     # → cache/suwon-raw.json (--force로 재다운로드, 6x6 조각)
+node tools/osm/fetch-suwon.mjs --crossings   # 횡단보도 → cache/suwon-crossings.json
+node tools/osm/fetch-suwon.mjs --shops       # 상호(가게·병원·은행·사무실 이름) → cache/suwon-shops.json
+node tools/osm/fetch-suwon.mjs --grounds     # 노상 주차장·운동장/코트·담장/울타리 → cache/suwon-grounds.json
+node tools/osm/fetch-suwon.mjs --places      # 동·구 이름(place=quarter/neighbourhood/suburb) → cache/suwon-places.json
+#    수원시 경계: cache/suwon-boundary.json (relation["boundary"="administrative"]["admin_level"="6"]["name"="수원시"], out geom)
+# 2) 변환
+npm run map:build     # 캐시 → src/data/openworld/suwonWorld.json + public/map/suwon/chunks/c_<ix>_<iz>.json
 ```
+
+## PBF에서 자르기 ([extract-pbf.mjs](./extract-pbf.mjs), [pbf.mjs](./pbf.mjs))
+
+외부 패키지 없이(Node `zlib` + 작은 protobuf 디코더) `.osm.pbf`를 한 번 훑어, 범위(+약 2km 여유) 안 노드 좌표와 그
+노드를 쓰는 길·관계만 메모리에 두고, Overpass 쿼리(`fetch-suwon.mjs`)와 같은 태그 조건(`OUTPUTS`)으로 캐시 5개를
+Overpass `out body geom` 모양 그대로 씁니다(길은 `nodes` + `geometry`, 관계는 멤버 `geometry`). 그래서
+`build-suwon-map.mjs`는 어느 쪽 캐시든 똑같이 읽습니다. 태그 조건을 바꿀 땐 두 파일을 함께 고칩니다.
+
+## 수원시 경계로 자르기 ([cityClip.mjs](./cityClip.mjs))
+
+받은 사각형에는 용인·화성·의왕 일부가 들어 있어, 빌드할 때 경계를 50m 격자로 칠한 마스크로 잘라 냅니다. 도로·하천·
+담장 같은 선은 경계에서 300m(도로)·100m 안에 한 점이라도 있으면, 건물·공원 같은 면은 중심이 경계 50m 안이면
+남깁니다(경계를 따라 도로망이 끊기지 않게). 처음 4개 구역 범위(`DISTRICTS_BBOX`) 안은 경계와 상관없이 모두 남깁니다.
+월드 원점(`WORLD_ORIGIN`)은 처음 맵의 중심으로 고정해, 맵이 커져도 좌표·스폰·저장 위치가 바뀌지 않습니다.
 
 ## 출력
 | 파일 | 내용 | 로딩 |
@@ -18,7 +40,7 @@ npm run map:build   # 원본 → src/data/openworld/suwonWorld.json + public/map
 | `public/map/suwon/chunks/c_<ix>_<iz>.json` | 200m 청크별 건물·공원·수면·하천선·보행광장 | 플레이어 주변만 |
 
 ## 규칙 (기존 구역 데이터와 호환)
-- 좌표: 미터, `+Z` = 북, `+X` = **서** (`x = -(lon - lon0) * mPerDegLon`, `z = (lat - lat0) * 111320`), 원점은 전체 범위 중심
+- 좌표: 미터, `+Z` = 북, `+X` = **서** (`x = -(lon - lon0) * mPerDegLon`, `z = (lat - lat0) * 111320`), 원점은 고정(`WORLD_ORIGIN`, 처음 4개 구역 맵의 중심)
 - 도로 폭: trunk 16 · primary 14.5 · secondary 13 · tertiary 12 · 링크 9.5~11 · residential/unclassified 8.6 · living_street 7.2 (primary~tertiary = 간선)
 - 다리·지하차도: OSM `bridge`·`tunnel` 태그(`building_passage` 제외)를 도로 그래프 간선에 `bridge: true` / `tunnel: true`로 남김
 - 신호등: OSM `traffic_signals` + 간선 3개 이상 교차 또는 간선이 있는 4지 교차로

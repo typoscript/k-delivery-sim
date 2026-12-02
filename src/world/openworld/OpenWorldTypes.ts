@@ -114,6 +114,8 @@ export interface OpenWorldData {
   /** Marked pedestrian crossings away from the signalized junctions (OSM), snapped onto their road */
   crossings?: CrossingData[];
   legacyDistricts: LegacyDistrictData[];
+  /** Neighbourhood names (OSM place = quarter / neighbourhood: 동, suburb: 구) for area names outside the districts */
+  places?: Array<{ n: string; x: number; z: number; k: 'q' | 's' }>;
   /** Curbside shops generated from OSM food places across the whole map (outside the legacy districts) */
   generatedShops?: OsmDeliverySpot[];
   /** Customer lobbies generated from OSM residential buildings across the whole map */
