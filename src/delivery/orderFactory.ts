@@ -1,13 +1,12 @@
 import { DeliveryLocation } from '../types';
+import { DISTANCE_BONUS_CAP_M, specialTimeLimit, timeLimitFor, tripMeters, tripNeedSec } from './callDistance';
 import { DemandEventSpec, eventForOrder, pickMenu } from './demandEvents';
 import {
   ALTTLE_FLAT_FEE,
   ActiveMission,
-  ALTTLE_TIME_LIMIT_SEC,
   DeliveryOrder,
   DispatchOrderType,
   SINGLE_FLAT_FEE,
-  SINGLE_TIME_LIMIT_SEC,
   SPECIAL_ORDERS,
   SpecialOrderKind,
   classifyMenuFood,
@@ -27,9 +26,9 @@ export interface OrderSurcharges {
   events?: readonly DemandEventSpec[];
 }
 
-/** 한집배달 distance surcharge: ₩12 per manhattan metre, rounded to ₩100 (알뜰배달 has none) */
+/** 한집배달 distance surcharge: ₩12 per metre of the trip (up to DISTANCE_BONUS_CAP_M), rounded to ₩100 (알뜰배달 has none) */
 export function singleDistanceBonus(distanceMeters: number): number {
-  return Math.round((distanceMeters * 12) / 100) * 100;
+  return Math.round((Math.min(distanceMeters, DISTANCE_BONUS_CAP_M) * 12) / 100) * 100;
 }
 
 /**
@@ -47,6 +46,8 @@ export function buildDeliveryOrder(opts: {
   /** Make it a special order (한집배달 only) */
   special?: SpecialOrderKind;
   regularCustomer?: boolean;
+  /** Where the rider is when the call comes in (the ride to the shop counts toward the time limit) */
+  rider?: { x: number; z: number };
   rand?: () => number;
 }): DeliveryOrder {
   const { shop, customer, type } = opts;
@@ -57,7 +58,10 @@ export function buildDeliveryOrder(opts: {
   const shopMenu = pickMenu(menus, events, rand);
   const event = eventForOrder(shopMenu, customer, events);
   const menuName = spec ? spec.menuFormat(shopMenu) : shopMenu;
-  const distanceMeters = Math.round(Math.abs(shop.x - customer.x) + Math.abs(shop.z - customer.z));
+  // the trip on the roads (manhattan without the game's navigator); the ride to the shop adds to the time limit
+  const distanceMeters = tripMeters(shop, customer);
+  const pickupMeters = opts.rider ? tripMeters(opts.rider, shop) : 0;
+  const needSec = tripNeedSec(type, pickupMeters, distanceMeters);
   const isSingle = type === 'SINGLE';
   const baseFlatFee = isSingle ? SINGLE_FLAT_FEE : ALTTLE_FLAT_FEE;
   const pin = generateKoreanLobbyPin();
@@ -69,7 +73,7 @@ export function buildDeliveryOrder(opts: {
     // a riverside customer waits on the bench: always handed over in person
     deliveryInstruction: customer.residenceKind === 'riverside' ? (generateRandomInstruction(), 'MEET_FACE') : generateRandomInstruction(),
     baseFlatFee,
-    timeLimitSec: spec ? spec.timeLimitSec : isSingle ? SINGLE_TIME_LIMIT_SEC : ALTTLE_TIME_LIMIT_SEC,
+    timeLimitSec: spec ? specialTimeLimit(spec.kind, spec.timeLimitSec, needSec) : timeLimitFor(type, pickupMeters, distanceMeters),
     shop,
     customer,
     unitNumber: generateUnitNumberForLocation(customer),

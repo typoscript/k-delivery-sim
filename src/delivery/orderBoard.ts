@@ -70,6 +70,7 @@ export function fillOrderBoard(
               )
             : undefined,
         regularCustomer: host.isRegularCustomer(customer.id),
+        rider: { x: host.refX, z: host.refZ },
       }),
     );
   }

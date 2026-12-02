@@ -1,4 +1,5 @@
 import { localizeStaticKeyHints, setActiveBindings } from './game/keyBindings';
+import { setRouteEstimator } from './delivery/callDistance';
 import { SubtitleBar } from './ui/subtitles';
 import { motionScale, setColorSafe } from './game/accessibility';
 import { baselineFromRuns, checkAgainstBaseline, formatDelta } from './game/perf/benchBaseline';
@@ -88,6 +89,8 @@ const world = new CityWorld(scene);
 const traffic = new TrafficSystem(scene, world.busStops);
 const corridorRoom = new CorridorRoom(scene);
 const roadNavigator = new RoadNavigator();
+// calls are measured on the roads (fees, time limits, no absurd one-way detours) — see delivery/callDistance
+setRouteEstimator((ax, az, bx, bz) => roadNavigator.findShortestPath(ax, az, bx, bz).distance);
 const pedestrians = new PedestrianManager(world.root); // Independent 25-block crosswalk AI (paused indoors!)
 const roadHazards = new RoadHazardManager(world.root); // Speed cameras, police patrols, construction zones, rival riders & pop-outs!
 world.mapInfo.speedCameras = roadHazards.cameraMarkers;

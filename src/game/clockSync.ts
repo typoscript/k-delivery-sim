@@ -1,4 +1,5 @@
 import { relocateBenchOrders } from '../delivery/riversideHandoff';
+import { clearTripCache } from '../delivery/callDistance';
 import { activeRoadProximity } from '../world/roadProximity';
 import { riversideAccess } from '../delivery/localPairing';
 import { ACTIVE_MAP_DATA } from '../data/suwonDistricts';
@@ -159,6 +160,7 @@ export function applyGameClock(ctx: GameContext, announce = true, dtGameMin = 0)
   if (world.blackIce.version !== lastIceVersion) {
     lastIceVersion = world.blackIce.version;
     ctx.roadNavigator.setIcyEdges(world.blackIce.patches.map((p) => ACTIVE_MAP_DATA.edges[p.id]).filter(Boolean));
+    clearTripCache(); // call distances follow the new routes
     delivery.invalidateNavCache();
   }
   if (announce && iceStage !== stageBefore) {

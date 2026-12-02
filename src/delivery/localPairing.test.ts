@@ -37,8 +37,12 @@ describe('local shop / customer pairing', () => {
     const shops = [loc('a', 0, 0, 'shop'), loc('b', 10, 0, 'shop'), loc('c', 5000, 0, 'shop')];
     const picked = new Set<string>();
     for (let i = 0; i < 100; i++) picked.add(pickLocalShop(shops, 2500, 0).id);
-    expect(picked.size).toBeGreaterThan(0);
-    expect(picked.has('c') || picked.has('a')).toBe(true);
+    // all of them over FALLBACK_MAX_M away: only the nearest one, never one across town
+    expect([...picked]).toEqual(['b']);
+    // within FALLBACK_MAX_M: the nearest few
+    const near = new Set<string>();
+    for (let i = 0; i < 100; i++) near.add(pickLocalShop(shops, 1500, 0).id);
+    expect([...near].sort()).toEqual(['a', 'b']);
   });
 
   it('keeps the old uniform pick on a small single-district map', () => {

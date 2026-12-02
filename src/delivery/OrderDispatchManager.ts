@@ -1,4 +1,5 @@
 import { pickLocalCustomer, pickLocalShop } from './localPairing';
+import { tripMeters } from './callDistance';
 import { orderSurcharges } from './orderBoard';
 import { buildDeliveryOrder, pickOrderNumber, rollSpecialOrder } from './orderFactory';
 import { DeliveryLocation } from '../types';
@@ -267,7 +268,8 @@ export class OrderDispatchManager {
         const nearbyShops = this.shops.filter(
           (s) => Math.hypot(s.x - firstShop!.x, s.z - firstShop!.z) <= 75
         );
-        shop = nearbyShops[Math.floor(Math.random() * nearbyShops.length)] ?? this.shops[0];
+        // none along the same corridor: a local shop as usual (never a fixed shop across town)
+        shop = nearbyShops[Math.floor(Math.random() * nearbyShops.length)] ?? pickLocalShop(this.shops, delivery.refX, delivery.refZ);
       } else {
         shop = pickLocalShop(this.shops, delivery.refX, delivery.refZ);
       }
@@ -292,6 +294,7 @@ export class OrderDispatchManager {
               ? rollSpecialOrder(delivery.isNightMode, delivery.demandPhase.isPeak, Math.random, delivery.getReputation().specialChanceMul)
               : undefined,
           regularCustomer: delivery.isRegularCustomer(customer.id),
+          rider: { x: delivery.refX, z: delivery.refZ },
         })
       );
     }
@@ -308,14 +311,9 @@ export class OrderDispatchManager {
     const totalDistanceMeters =
       orders.length === 1
         ? orders[0].distanceMeters
-        : Math.round(
-            Math.abs(orders[0].shop.x - orders[1].shop.x) +
-              Math.abs(orders[0].shop.z - orders[1].shop.z) +
-              Math.abs(orders[1].shop.x - orders[0].customer.x) +
-              Math.abs(orders[1].shop.z - orders[0].customer.z) +
-              Math.abs(orders[0].customer.x - orders[1].customer.x) +
-              Math.abs(orders[0].customer.z - orders[1].customer.z)
-          );
+        : tripMeters(orders[0].shop, orders[1].shop) +
+          tripMeters(orders[1].shop, orders[0].customer) +
+          tripMeters(orders[0].customer, orders[1].customer);
 
     return {
       id: `OFFER-${this.offerSeq++}`,
@@ -326,8 +324,8 @@ export class OrderDispatchManager {
       totalNightBonus,
       totalPeakBonus,
       totalDistanceMeters,
-      // Special 한집배달 orders carry their own limit (urgent deliveries are short, group orders long)
-      timeLimitSec: type === 'SINGLE' ? orders[0].timeLimitSec : ALTTLE_TIME_LIMIT_SEC,
+      // each order's limit follows its trip (special 한집배달 orders: urgent short, group long); a bundle shows the longer
+      timeLimitSec: type === 'SINGLE' ? orders[0].timeLimitSec : Math.max(ALTTLE_TIME_LIMIT_SEC, ...orders.map((o) => o.timeLimitSec)),
       remainingOfferSec: OFFER_DURATION_SEC,
       durationOfferSec: OFFER_DURATION_SEC,
       pulseTick: 1,
