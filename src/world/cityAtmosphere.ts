@@ -15,6 +15,7 @@ export function setOutdoorVisible(host: CityWorld, visible: boolean): void {
 
 export function setWeather(host: CityWorld, mode: WeatherMode): void {
   host.weatherMode = mode;
+  host.syncPassengerWeather(mode);
   if (host.root.visible) {
     host.applySkyTheme();
   }

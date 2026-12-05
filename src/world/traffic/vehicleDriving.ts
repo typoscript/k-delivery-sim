@@ -261,9 +261,10 @@ export function driveVehicle(host: TrafficSystem, v: AiVehicle, i: number, f: Dr
       v.toNode = nextEdge.to;
       v.edgeDist = nextEdge.dist;
       v.edgeWidth = nextEdge.width;
+      v.edgeLanes = nextEdge.lanes;
       v.progress = Math.min(carry, Math.max(0, v.edgeDist - 0.2));
       // Carry the visible position across the node: the lane-offset jump is blended out while driving
-      const np = computeVehicleWorldPose(v.fromNode, v.toNode, v.progress, v.edgeDist, v.edgeWidth);
+      const np = computeVehicleWorldPose(v.fromNode, v.toNode, v.progress, v.edgeDist, v.edgeWidth, v.edgeLanes, v.lanePref);
       v.blendX = v.x - np.x;
       v.blendZ = v.z - np.z;
     }

@@ -39,6 +39,28 @@ export function drivingLaneOffset(width: number, oneway: boolean): number {
   return oneway ? clamp(width * 0.5 - 2.6, 0, 2.6) : clamp(width * 0.25, 1.8, 3.3);
 }
 
+/**
+ * Multi-lane lateral offset to the right of the road centre line (m) for AI vehicles:
+ * spreads sedans / SUVs across inner lanes and keeps city buses / Porter trucks / taxis in outer curb lanes
+ * (`lanePref` in [0..1]: 0 = innermost lane, 1 = outermost / curb lane). Falls back cleanly on 1-lane roads.
+ */
+export function multiLaneOffset(width: number, oneway: boolean, lanes: number, lanePref: number): number {
+  const hw = width / 2;
+  const pref = clamp(lanePref, 0, 0.999);
+  if (oneway) {
+    const n = lanes > 0 ? Math.min(4, lanes) : Math.max(1, Math.min(3, Math.round((width - 1.4) / 3.2)));
+    if (n <= 1) return drivingLaneOffset(width, true);
+    const laneW = width / n;
+    const idx = Math.min(n - 1, Math.floor(pref * n));
+    return clamp(-hw + laneW * (idx + 0.5), -(hw - 1.25), hw - 1.25);
+  }
+  const n = lanes > 0 ? Math.max(1, Math.min(4, Math.floor(lanes / 2))) : width >= 16 ? 3 : width >= 12 ? 2 : 1;
+  if (n <= 1) return drivingLaneOffset(width, false);
+  const laneW = hw / n;
+  const idx = Math.min(n - 1, Math.floor(pref * n));
+  return clamp(laneW * (idx + 0.5), 1.6, hw - 1.25);
+}
+
 const CELL_M = 40;
 /** Within this many metres of a junction nobody is judged wrong-way (turning across the junction area) */
 const JUNCTION_CLEAR_M = 6;

@@ -4,7 +4,7 @@ import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
 import { VehicleFleetRenderer } from '../VehicleFleetRenderer';
 import type { TrafficSystem } from '../TrafficSystem';
 import { ACTIVE_SPAWN_RADIUS, AiVehicle, CarBodyStyle } from './trafficTypes';
-import { drivingLaneOffset, isOneWayAlong } from '../roadDirections';
+import { isOneWayAlong, multiLaneOffset } from '../roadDirections';
 
 export function computeVehicleWorldPose(
   fromId: number,
@@ -12,6 +12,8 @@ export function computeVehicleWorldPose(
   progress: number,
   edgeDist: number,
   edgeWidth: number,
+  edgeLanes = 0,
+  lanePref = 0.5,
 ): { x: number; z: number; heading: number } {
   const a = ACTIVE_MAP_DATA.nodes[fromId];
   const b = ACTIVE_MAP_DATA.nodes[toId];
@@ -23,7 +25,7 @@ export function computeVehicleWorldPose(
   // Right-hand lane offset per AGENTS.md: right = forward x up = (-fz, 0, fx)
   const rx = -fz;
   const rz = fx;
-  const laneOffset = drivingLaneOffset(edgeWidth, isOneWayAlong(fromId, toId));
+  const laneOffset = multiLaneOffset(edgeWidth, isOneWayAlong(fromId, toId), edgeLanes, lanePref);
 
   const t = clamp(progress / len, 0, 1);
   return {
@@ -87,7 +89,13 @@ export function spawnTrafficVehicles(host: TrafficSystem): void {
     if (!chosen) continue;
 
     const prog = Math.random() * chosen.dist * 0.7;
-    const pose = computeVehicleWorldPose(startNode, chosen.to, prog, chosen.dist, chosen.width);
+    // Buses always take the outer curb/bus lane; Porters & taxis lean outer; sedans/SUVs/compacts spread across lanes
+    const lanePref = isBus
+      ? 0.98
+      : bodyStyle === 'porter' || isTaxi
+        ? 0.68 + ((i % 3) * 0.12)
+        : 0.12 + ((i % 4) * 0.24);
+    const pose = computeVehicleWorldPose(startNode, chosen.to, prog, chosen.dist, chosen.width, chosen.lanes, lanePref);
 
     host.vehicles.push({
       renderIndex: isBus ? i : i - busCount,
@@ -102,6 +110,8 @@ export function spawnTrafficVehicles(host: TrafficSystem): void {
       toNode: chosen.to,
       edgeDist: chosen.dist,
       edgeWidth: chosen.width,
+      edgeLanes: chosen.lanes,
+      lanePref,
       progress: prog,
       x: pose.x,
       z: pose.z,
@@ -147,7 +157,7 @@ export function recycleVehicle(host: TrafficSystem, v: AiVehicle, playerX: numbe
       const usable = v.isBus ? outs.filter((e) => e.isMajor) : outs;
       if (usable.length > 0) {
         const ed = usable[Math.floor(Math.random() * usable.length)];
-        const spawn = computeVehicleWorldPose(pick, ed.to, 2.0, ed.dist, ed.width);
+        const spawn = computeVehicleWorldPose(pick, ed.to, 2.0, ed.dist, ed.width, ed.lanes, v.lanePref);
         // Don't drop the car on top of another one already occupying that lane
         const occupied = host.vehicles.some(
           (o) => o !== v && Math.hypot(o.x - spawn.x, o.z - spawn.z) < o.halfLength + v.halfLength + 2,
@@ -157,6 +167,7 @@ export function recycleVehicle(host: TrafficSystem, v: AiVehicle, playerX: numbe
           v.toNode = ed.to;
           v.edgeDist = ed.dist;
           v.edgeWidth = ed.width;
+          v.edgeLanes = ed.lanes;
           v.progress = 2.0;
           v.nextEdge = null;
           v.blendX = 0;

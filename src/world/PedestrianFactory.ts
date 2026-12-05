@@ -44,6 +44,20 @@ const UMBRELLA_GEOS = UMBRELLA_COLORS.map((hex) => {
 });
 const UMBRELLA_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide });
 
+/** Shared street-fashion accessory geometries & materials (0 per-pedestrian allocations, 0 extra draw calls) */
+const EXTRA_BAG_MATS = [0x1e3a5f, 0x3f6212, 0x78350f, 0x475569].map(
+  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.85 }),
+);
+const CAP_CROWN_GEO = new THREE.BoxGeometry(0.24, 0.09, 0.24);
+const CAP_BRIM_GEO = new THREE.BoxGeometry(0.22, 0.025, 0.13);
+const CAP_MATS = [0x0f172a, 0x1e3a8a, 0xe5e7eb, 0x166534, 0x991b1b].map(
+  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.78 }),
+);
+const TOTE_GEO = new THREE.BoxGeometry(0.08, 0.28, 0.26);
+const TOTE_MATS = [0xf5f5f4, 0xfef3c7, 0x1e3a5f, 0xd97706, 0x15803d].map(
+  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.85 }),
+);
+
 /** Share of pedestrians under an umbrella: most of them in the rain, fewer in the snow */
 const UMBRELLA_SHARE = { rain: 0.8, snow: 0.45 } as const;
 
@@ -217,9 +231,11 @@ export class PedestrianFactory {
     torso.castShadow = true;
     bodyGroup.add(torso);
 
-    // Optional casual backpack/crossbag (~40% of Korean pedestrians)
+    // Optional casual backpack/crossbag (~40% of Korean pedestrians) with varied outfit-keyed colours
+    const outfitHash = topIdx * 31 + botIdx * 17 + hairIdx * 13;
     if (Math.random() < 0.4) {
-      const bag = new THREE.Mesh(this.bagGeo, this.bagMat);
+      const bagPool = [this.bagMat, ...EXTRA_BAG_MATS];
+      const bag = new THREE.Mesh(this.bagGeo, bagPool[outfitHash % bagPool.length]);
       bag.position.set(0, hipY + torsoH * 0.52, -0.15);
       bodyGroup.add(bag);
     }
@@ -299,10 +315,41 @@ export class PedestrianFactory {
     lowDetail.visible = false;
     root.add(lowDetail);
 
-    // Near rig: the static body parts become one vertex-coloured mesh and each limb one more (12-14 -> 5 draw calls).
-    // Built with a private random source: three.js draws Math.random for every new object's uuid, and the crowd's
-    // walk is driven by Math.random too, so this keeps the pedestrians' behaviour exactly as before.
+    // Near rig: add outfit-keyed baseball cap (~24%) & handheld eco/shopping bag (~22%), then merge static parts
+    // (12-16 -> 5 draw calls). Built with a private random source so three.js UUIDs never shift the crowd's RNG.
     withPrivateRandom(() => {
+      let addedExtra = false;
+      if (outfitHash % 100 < 24) {
+        const capMat = CAP_MATS[(outfitHash >> 2) % CAP_MATS.length];
+        const crown = new THREE.Mesh(CAP_CROWN_GEO, capMat);
+        crown.position.set(0, headY + 0.14, 0);
+        const brim = new THREE.Mesh(CAP_BRIM_GEO, capMat);
+        brim.position.set(0, headY + 0.1, 0.15);
+        bodyGroup.add(crown, brim);
+        addedExtra = true;
+      }
+      if ((outfitHash * 7 + 11) % 100 < 22) {
+        const toteMat = TOTE_MATS[(outfitHash >> 1) % TOTE_MATS.length];
+        const tote = new THREE.Mesh(TOTE_GEO, toteMat);
+        tote.position.set(-0.04, -0.62, 0.03);
+        rightArmPivot.add(tote);
+        addedExtra = true;
+      }
+      if (addedExtra) {
+        root.updateMatrixWorld(true);
+        const extraParts: ColoredPart[] = [];
+        bodyGroup.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          extraParts.push({
+            geometry: m.geometry,
+            matrix: m.matrixWorld.clone(),
+            color: (m.material as THREE.MeshStandardMaterial).color,
+          });
+        });
+        lowDetail.geometry.dispose();
+        lowDetail.geometry = mergeColoredParts(extraParts);
+      }
       mergeRigParts(
         bodyGroup,
         (o) => o === leftArmPivot || o === rightArmPivot || o === leftLegPivot || o === rightLegPivot,

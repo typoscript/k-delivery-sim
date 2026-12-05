@@ -41,7 +41,7 @@ export function synthTone(ctx: BaseAudioContext, out: AudioNode, o: ToneSpec): v
  * Without `decay` the gain stays at `peak`.
  */
 export function synthNoise(ctx: BaseAudioContext, out: AudioNode, o: NoiseSpec): void {
-  const t = ctx.currentTime;
+  const t = ctx.currentTime + (o.at ?? 0);
   const len = Math.floor(ctx.sampleRate * o.duration);
   const buf = ctx.createBuffer(1, len, ctx.sampleRate);
   const data = buf.getChannelData(0);
@@ -95,6 +95,8 @@ export interface NoiseSpec {
   duration: number;
   /** Amplitude shape over the buffer, x = 0..1 */
   env: (x: number) => number;
+  /** Start offset from now (s) */
+  at?: number;
   filter?: FilterSpec;
   peak: number;
   attack?: number;

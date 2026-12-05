@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIVE_MAP_DATA } from '../data/suwonDistricts';
-import { drivingLaneOffset, isOneWayAlong, isWrongWay, oneWayCount, wrongWayEdgeAt } from './roadDirections';
+import { drivingLaneOffset, isOneWayAlong, isWrongWay, multiLaneOffset, oneWayCount, wrongWayEdgeAt } from './roadDirections';
 import { TrafficSystem } from './TrafficSystem';
 import { RoadNavigator } from './RoadNavigator';
 import { WRONG_WAY_GRACE_SEC, WrongWayMonitor } from '../game/trafficViolations';
@@ -77,5 +77,14 @@ describe('one-way streets', () => {
     expect(laneDividerOffsets(8.6, 2, false)).toEqual([]);
     const one = laneDividerOffsets(9.0, 3, true);
     expect(one.map((v) => +v.toFixed(2))).toEqual([-1.5, 1.5]);
+
+    // Multi-lane AI offsets: inner cars vs outer bus/truck lane on 4- and 6-lane boulevards
+    const inner4 = multiLaneOffset(14.2, false, 4, 0.1);
+    const outer4 = multiLaneOffset(14.2, false, 4, 0.98);
+    expect(outer4 - inner4).toBeGreaterThan(2.5);
+    expect(outer4).toBeLessThan(14.2 / 2 - 1.0);
+    // One-way 3-lane carriageway spreads from negative (left) to positive (right)
+    expect(multiLaneOffset(11.0, true, 3, 0.05)).toBeLessThan(-2.0);
+    expect(multiLaneOffset(11.0, true, 3, 0.98)).toBeGreaterThan(2.0);
   });
 });

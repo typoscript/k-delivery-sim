@@ -6,6 +6,8 @@ export interface OsmAdjEdge {
   dist: number;
   width: number;
   isMajor: boolean;
+  /** OSM lane count of this road edge (0 = untagged) */
+  lanes: number;
 }
 
 /** Korean traffic vehicle body styles (non-bus cars) */
@@ -26,6 +28,9 @@ export interface AiVehicle {
   toNode: number;
   edgeDist: number;
   edgeWidth: number;
+  edgeLanes: number;
+  /** Preferred lane position [0..1]: 0 = inner fast lane, 1 = outer bus/curb lane */
+  lanePref: number;
   progress: number; // 0..edgeDist along edge
   x: number;
   z: number;

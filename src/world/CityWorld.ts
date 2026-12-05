@@ -9,6 +9,7 @@ import { EMBANKMENT_M } from './openworld/ChunkMeshBuilder';
 import { IceSheen } from './iceSheen';
 import { StreamWater } from './streamWater';
 import { StreamStrollers } from './pedestrians/streamStrollers';
+import { BusStopPassengers, DwellingBusSample } from './pedestrians/busStopPassengers';
 import { isWadingAt } from './streamPaths';
 import type { WaterLineData } from './openworld/OpenWorldTypes';
 import * as THREE from 'three';
@@ -464,6 +465,29 @@ export class CityWorld {
     if (!this.iceSheen && !this.blackIce.isActive) return;
     if (!this.iceSheen) this.iceSheen = new IceSheen(this.root);
     this.iceSheen.sync(this.blackIce);
+  }
+
+  /** Waiting / boarding commuters at nearby bus stop shelters (created lazily on first update) */
+  private busStopPassengers: BusStopPassengers | null = null;
+
+  /** Updates commuters waiting at nearby bus stops (boards when a Suwon city bus stops) */
+  public updateBusStopPassengers(
+    dt: number,
+    playerX: number,
+    playerZ: number,
+    inCorridor: boolean,
+    dwellingBuses: readonly DwellingBusSample[],
+  ): void {
+    if (!this.busStopPassengers) {
+      this.busStopPassengers = new BusStopPassengers(this.root, this.busStops);
+      this.busStopPassengers.setWeather(this.weatherMode);
+    }
+    this.busStopPassengers.update(dt, playerX, playerZ, inCorridor, dwellingBuses);
+  }
+
+  /** Syncs weather onto outdoor NPCs (bus stop commuter umbrellas) */
+  public syncPassengerWeather(mode: WeatherMode): void {
+    this.busStopPassengers?.setWeather(mode);
   }
 
   /** Real shop names on the storefronts around the player (open world only) */

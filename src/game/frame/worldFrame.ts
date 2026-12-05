@@ -10,6 +10,22 @@ import { SCOOTER_SPECS } from '../../vehicle/ScooterPhysics';
 import { PLAYER_RADIUS } from '../../player/PlayerController';
 import { pushOutOfBodies } from '../../world/vehicleBodies';
 import { NO_GROUND_WALK_BONUS } from '../../delivery/apartmentRules';
+import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
+import { StreetAudioTracker } from '../streetAudio';
+
+const streetAudioTrackers = new WeakMap<LoopState, StreetAudioTracker>();
+let cachedSignalIds: number[] | null = null;
+function nearestSignalDist(x: number, z: number): number {
+  const nodes = ACTIVE_MAP_DATA.nodes;
+  if (!cachedSignalIds) cachedSignalIds = nodes.filter((n) => n.isSignal).map((n) => n.id);
+  let bestSq = 900; // 30m cutoff
+  for (const id of cachedSignalIds) {
+    const n = nodes[id];
+    const dSq = (n.x - x) ** 2 + (n.z - z) ** 2;
+    if (dSq < bestSq) bestSq = dSq;
+  }
+  return bestSq < 900 ? Math.sqrt(bestSq) : Infinity;
+}
 
 /**
  * Outdoors: streaming, road conditions (roadConditionsFrame), traffic, pedestrians and hazards, then the rider watch
@@ -138,13 +154,38 @@ export function stepWorldFrame(ctx: GameContext, hooks: GameLoopHooks, loop: Loo
     );
 
     if (!inCorridor) {
+      const rx = isRiding ? scooterPhysics.state.x : playerCtrl.state.x;
+      const rz = isRiding ? scooterPhysics.state.z : playerCtrl.state.z;
       const startled = world.updateStreamStrollers(
         dt,
-        isRiding ? scooterPhysics.state.x : playerCtrl.state.x,
-        isRiding ? scooterPhysics.state.z : playerCtrl.state.z,
+        rx,
+        rz,
         isRiding && !scooterPhysics.state.crashed ? scooterPhysics.state : undefined,
       );
       if (startled > 0) audio.playPedestrianStartle();
+      world.updateBusStopPassengers(dt, rx, rz, false, traffic.getDwellingBuses());
+
+      // Street & riding audio realism: bridge joint clunk, heavy vehicle Doppler pass-by, crosswalk acoustic chirp
+      let tracker = streetAudioTrackers.get(loop);
+      if (!tracker) streetAudioTrackers.set(loop, (tracker = new StreetAudioTracker()));
+      const onBridge = isRiding && world.roadStructures.structureAt(scooterPhysics.state.x, scooterPhysics.state.z, scooterPhysics.state.heading) === 'bridge';
+      const sigAxis = traffic.signalState.ns === 'green' ? 'ns' : traffic.signalState.ew === 'green' ? 'ew' : null;
+      const ev = tracker.step({
+        dt,
+        inCorridor: false,
+        isRiding,
+        x: rx,
+        z: rz,
+        heading: isRiding ? scooterPhysics.state.heading : playerCtrl.state.heading,
+        speedMps: isRiding ? scooterPhysics.state.speed : 0,
+        onBridge,
+        heavyVehicles: traffic.getHeavyVehicles(),
+        nearestSignalDist: nearestSignalDist(rx, rz),
+        signalGreenAxis: sigAxis,
+      });
+      if (ev.bridgeJointSpeed !== null) audio.playBridgeJointClunk(ev.bridgeJointSpeed);
+      if (ev.heavyPassIntensity !== null) audio.playHeavyPassBy(ev.heavyPassIntensity);
+      if (ev.crosswalkChirp) audio.playCrosswalkChirp(ev.crosswalkChirp.variant, ev.crosswalkChirp.vol);
     }
     perf.lap('pedestrians');
     roadHazards.step(

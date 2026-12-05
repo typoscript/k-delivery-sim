@@ -2,9 +2,12 @@ import { ScooterState } from '../vehicle/ScooterPhysics';
 import { NoiseSpec, Sfx, ToneSpec, synthNoise, synthTone } from './soundSynth';
 import {
   playAiCarHorn,
+  playBridgeJointClunk,
   playCameraApproachBeep,
   playCameraShutter,
   playCrashSound,
+  playCrosswalkChirp,
+  playHeavyPassBy,
   playLiquidSlosh,
   playLowBatteryBeep,
   playLowFuelWarningBeep,
@@ -216,6 +219,21 @@ export class GameAudio {
   public playAiCarHorn(): void {
     this.onCue?.('📯 빵빵 (차 경적)');
     playAiCarHorn(this.sfx);
+  }
+
+  /** Korean pedestrian acoustic crosswalk signal (bird / cricket chirp when near a green intersection) */
+  public playCrosswalkChirp(variant: 'bird' | 'cricket', vol = 1): void {
+    playCrosswalkChirp(this.sfx, variant, vol);
+  }
+
+  /** Doppler pass-by whoosh when a Suwon city bus or 1-ton Porter truck sweeps close past the rider */
+  public playHeavyPassBy(intensity = 0.8): void {
+    playHeavyPassBy(this.sfx, intensity);
+  }
+
+  /** Double steel expansion-joint thump when entering or leaving a bridge at riding speed */
+  public playBridgeJointClunk(speedMps: number): void {
+    playBridgeJointClunk(this.sfx, speedMps);
   }
 
   /** Korean GPS navi 80m speed-camera zone chime ("딩동!" entry, or rapid "삐-삐!" when speeding >50km/h) */

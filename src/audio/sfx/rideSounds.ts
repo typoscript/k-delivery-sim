@@ -89,6 +89,69 @@ export function playSpeedCameraFlash(s: Sfx): void {
   );
 }
 
+/** Korean pedestrian acoustic crosswalk signal ("뻐꾸기/새소리" or "귀뚜라미" when a walk light is green) */
+export function playCrosswalkChirp(s: Sfx, variant: 'bird' | 'cricket', vol = 1): void {
+  const k = Math.max(0.15, Math.min(1, vol));
+  if (variant === 'bird') {
+    // Classic 2-note Korean acoustic signal bird chime (soft & clear)
+    s.tone({ type: 'sine', freq: 2480, sweep: [[0.09, 1860]], at: 0, attack: 0.01, peak: 0.065 * k, decay: 0.11, stop: 0.12 });
+    s.tone({ type: 'sine', freq: 2150, sweep: [[0.11, 1580]], at: 0.14, attack: 0.01, peak: 0.055 * k, decay: 0.13, stop: 0.15 });
+  } else {
+    // Gentle 3-pulse cricket signal
+    [0, 0.08, 0.16].forEach((at) =>
+      s.tone({ type: 'sine', freq: 3180, at, attack: 0.008, peak: 0.045 * k, decay: 0.055, stop: 0.065 })
+    );
+  }
+}
+
+/** Heavy vehicle (city bus / 1-ton Porter truck) Doppler pass-by whoosh & low engine rumble */
+export function playHeavyPassBy(s: Sfx, intensity = 0.8): void {
+  const k = Math.max(0.2, Math.min(1, intensity));
+  s.noise({
+    duration: 0.62,
+    env: (x) => Math.sin(x * Math.PI) * Math.pow(1 - x * 0.4, 1.2),
+    filter: { type: 'bandpass', freq: 420, Q: 0.9 },
+    peak: 0.24 * k,
+    decay: 0.6,
+  });
+  s.tone({
+    type: 'sawtooth',
+    freq: 108,
+    sweep: [[0.56, 62]],
+    filter: { type: 'lowpass', freq: 240 },
+    attack: 0.08,
+    peak: 0.14 * k,
+    decay: 0.58,
+    stop: 0.6,
+  });
+}
+
+/** Bridge steel expansion-joint double thump ("덜컹-덜컹!") as front & rear scooter tires roll over */
+export function playBridgeJointClunk(s: Sfx, speedMps: number): void {
+  const k = Math.max(0.35, Math.min(1, speedMps / 15));
+  const rearDelay = Math.max(0.045, Math.min(0.14, 1.3 / Math.max(4, speedMps)));
+  [0, rearDelay].forEach((at, idx) => {
+    s.tone({
+      type: 'triangle',
+      freq: idx === 0 ? 115 : 98,
+      sweep: [[0.065, 42]],
+      at,
+      attack: 0.004,
+      peak: (idx === 0 ? 0.24 : 0.2) * k,
+      decay: 0.075,
+      stop: 0.085,
+    });
+    s.noise({
+      duration: 0.045,
+      env: (x) => 1 - x,
+      at,
+      filter: { type: 'bandpass', freq: 680, Q: 1.4 },
+      peak: 0.12 * k,
+      decay: 0.045,
+    });
+  });
+}
+
 /** Short startled pedestrian gasp when scooter passes within 3.5m on the sidewalk */
 export function playPedestrianStartle(s: Sfx): void {
   s.tone({

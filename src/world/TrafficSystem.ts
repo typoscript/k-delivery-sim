@@ -99,11 +99,13 @@ export class TrafficSystem {
     const nodes = ACTIVE_MAP_DATA.nodes;
     this.adj = Array.from({ length: nodes.length }, () => []);
     for (const e of ACTIVE_MAP_DATA.edges) {
+      const lanes = e.lanes ?? 0;
       this.adj[e.a].push({
         to: e.b,
         dist: e.dist,
         width: e.width,
         isMajor: e.isMajor,
+        lanes,
       });
       // one-way streets are driven a -> b only
       if (!e.oneway) this.adj[e.b].push({
@@ -111,6 +113,7 @@ export class TrafficSystem {
         dist: e.dist,
         width: e.width,
         isMajor: e.isMajor,
+        lanes,
       });
     }
     for (const n of nodes) {
@@ -174,6 +177,29 @@ export class TrafficSystem {
   /** Live vehicle bodies (position, heading, size, speed) for pedestrians and push-out (do not mutate) */
   public getCarBodies(): readonly VehicleBody[] {
     return this.vehicles;
+  }
+
+  /** Large vehicles (city buses & 1-ton Porter trucks) for roadside Doppler pass-by sound */
+  public getHeavyVehicles(): Array<{ id: number; x: number; z: number; heading: number; speed: number }> {
+    const out: Array<{ id: number; x: number; z: number; heading: number; speed: number }> = [];
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i];
+      if (v.isBus || v.bodyStyle === 'porter') {
+        out.push({ id: i, x: v.x, z: v.z, heading: v.heading, speed: v.speed });
+      }
+    }
+    return out;
+  }
+
+  /** City buses currently stopped at a bus stop (drives commuter boarding animation) */
+  public getDwellingBuses(): Array<{ x: number; z: number; heading: number; waitSec: number }> {
+    const out: Array<{ x: number; z: number; heading: number; waitSec: number }> = [];
+    for (const v of this.vehicles) {
+      if (v.isBus && v.busStopWaitTimer > 0) {
+        out.push({ x: v.x, z: v.z, heading: v.heading, waitSec: v.busStopWaitTimer });
+      }
+    }
+    return out;
   }
 
   /** Driving behaviour of the weather (see DRIVING_WEATHER) */
@@ -243,7 +269,7 @@ export class TrafficSystem {
       if (this.recycleTimer > 2.5) recycleVehicle(this, v, playerX, playerZ);
       driveVehicle(this, v, i, frame);
 
-      const pose = computeVehicleWorldPose(v.fromNode, v.toNode, v.progress, v.edgeDist, v.edgeWidth);
+      const pose = computeVehicleWorldPose(v.fromNode, v.toNode, v.progress, v.edgeDist, v.edgeWidth, v.edgeLanes, v.lanePref);
       // Pull out to / back in from the passing offset (left of travel = (cos h, -sin h))
       v.passOffset += clamp(v.passTarget - v.passOffset, -PASS_SHIFT_SPEED * clampedDt, PASS_SHIFT_SPEED * clampedDt);
       v.x = pose.x + v.blendX + Math.cos(pose.heading) * v.passOffset;
