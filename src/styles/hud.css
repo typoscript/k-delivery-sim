@@ -1075,3 +1075,36 @@
   border-radius: 999px;
   padding: 2px 8px;
 }
+
+/* Approaching Korean Crosswalk Signal Countdown Pill */
+.signal-cd-pill {
+  margin-bottom: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-align: center;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #f8fafc;
+}
+.signal-cd-pill.green {
+  border-color: rgba(34, 197, 94, 0.72);
+  color: #86efac;
+}
+.signal-cd-pill.yellow {
+  border-color: rgba(250, 204, 21, 0.75);
+  color: #fde047;
+}
+.signal-cd-pill.red {
+  border-color: rgba(239, 68, 68, 0.75);
+  color: #fca5a5;
+}
+.signal-cd-pill.blink {
+  animation: sigPulseFade 0.45s ease-in-out infinite alternate;
+}
+@keyframes sigPulseFade {
+  from { opacity: 1; }
+  to { opacity: 0.52; }
+}

@@ -135,6 +135,7 @@ export class Hud {
   readonly fuelBar = document.getElementById('fuel-bar')!;
   /** @internal hud/* */
   readonly damageBadge = document.getElementById('damage-badge')!;
+  private readonly signalCdPill = document.getElementById('signal-countdown-pill');
 
   /** @internal hud/* */
   readonly indLeft = document.getElementById('ind-left')!;
@@ -292,4 +293,19 @@ export class Hud {
     );
   }
 
+  /** Shows/hides the approaching crosswalk signal countdown pill on the riding HUD */
+  public setSignalCountdown(info: { color: 'green' | 'yellow' | 'red'; sec: number; distM: number } | null): void {
+    const el = this.signalCdPill;
+    if (!el) return;
+    if (!info) {
+      el.classList.add('hidden');
+      return;
+    }
+    const sec = Math.max(1, Math.ceil(info.sec));
+    const dist = Math.round(info.distM);
+    const icon = info.color === 'green' ? '🟢' : info.color === 'yellow' ? '🟡' : '🔴';
+    const word = info.color === 'green' ? '직진' : info.color === 'yellow' ? '황색' : '정지';
+    el.textContent = `${icon} 전방 신호 ${word} ${sec}초 · ${dist}m`;
+    el.className = `signal-cd-pill ${info.color}${info.color === 'green' && sec <= 3 ? ' blink' : ''}`;
+  }
 }

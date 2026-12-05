@@ -14,6 +14,9 @@ import { AmbulanceEvent, AmbulanceSystem } from './hazards/ambulance';
 import { StoreRiders } from './storeRiders';
 import { NightLandmarkLights } from './nightLighting';
 import { StreetFoodStalls } from './streetStalls';
+import { WetSprayParticles } from './wetSpray';
+import { GroundSignalLeds } from './traffic/groundSignalLeds';
+import type { SignalStateSnapshot } from './TrafficSystem';
 import { isWadingAt } from './streamPaths';
 import type { WaterLineData } from './openworld/OpenWorldTypes';
 import * as THREE from 'three';
@@ -521,6 +524,38 @@ export class CityWorld {
       );
     }
     this.streetStalls.update(dt, this.sky.currentNightness, playerX, playerZ, inCorridor);
+  }
+
+  /** Tire water-spray droplets kicked up when riding fast on wet asphalt (lazy 1 draw call) */
+  private wetSpray: WetSprayParticles | null = null;
+
+  /** Updates wet-road tire spray particles behind the scooter */
+  public updateWetSpray(
+    dt: number,
+    inCorridor: boolean,
+    isRiding: boolean,
+    rainIntensity: number,
+    scooter: { x: number; z: number; heading: number; speed: number; crashed: boolean },
+  ): void {
+    if (!this.wetSpray && (inCorridor || !isRiding || rainIntensity < 0.25)) return;
+    if (!this.wetSpray) this.wetSpray = new WetSprayParticles(this.root);
+    this.wetSpray.update(dt, inCorridor, isRiding, rainIntensity, scooter);
+  }
+
+  /** Korean crosswalk ground-embedded LED signal bars (바닥신호등, lazy 2 draw calls) */
+  private groundSignalLeds: GroundSignalLeds | null = null;
+
+  /** Updates crosswalk ground LED signal bars around the player */
+  public updateGroundSignalLeds(
+    signal: SignalStateSnapshot,
+    elapsed: number,
+    rainIntensity: number,
+    playerX: number,
+    playerZ: number,
+    inCorridor: boolean,
+  ): void {
+    if (!this.groundSignalLeds) this.groundSignalLeds = new GroundSignalLeds(this.root);
+    this.groundSignalLeds.update(signal, elapsed, this.sky.currentNightness, rainIntensity, playerX, playerZ, inCorridor);
   }
 
   /** Updates fellow delivery riders outside nearby pickup restaurants */

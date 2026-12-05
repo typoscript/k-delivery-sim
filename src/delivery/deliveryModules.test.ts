@@ -69,7 +69,7 @@ describe('settlement pay', () => {
     expect(pay.damageDed).toBe(0);
     expect(pay.earned).toBe(
       pay.basePart + pay.distPart - pay.damageDed + pay.tip + pay.tempBonus + pay.villaStairBonus +
-        pay.promisedTipBonus + pay.rainBonus + pay.nightBonus + pay.peakBonus + pay.tierBonus
+        pay.promisedTipBonus + pay.quietTip + pay.rainBonus + pay.nightBonus + pay.peakBonus + pay.tierBonus
     );
   });
   it('damaged, lukewarm food loses tip and part of the base fee', () => {

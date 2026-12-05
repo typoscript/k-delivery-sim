@@ -31,6 +31,9 @@ export class CameraController {
   /** Share of the camera motion kept (설정 화면 흔들림 줄이기: walk bob, bump bounce, horizon roll) */
   public motionScale = 1;
   private smoothedEyeY = 1.62;
+  /** Short damped vertical + micro-roll road jolt (bridge joints, speed bumps, harsh braking) */
+  private roadJolt = 0;
+  private roadJoltPhase = 0;
 
   private readonly tmpEye = new THREE.Vector3();
   private readonly tmpTarget = new THREE.Vector3();
@@ -86,6 +89,15 @@ export class CameraController {
     this.rideLookYaw = 0;
     this.rideLookPitch = -0.08;
     this.onFootPitch = -0.06;
+  }
+
+  /** Triggers a brief tactile 1st-person suspension jolt (bridge steel joints, speed bumps, harsh braking) */
+  public triggerRoadJolt(intensity: number): void {
+    const k = clamp(intensity, 0.15, 1);
+    if (k > this.roadJolt) {
+      this.roadJolt = k;
+      this.roadJoltPhase = 0;
+    }
   }
 
   public syncYawOnModeChange(player: PlayerState, scooter: ScooterState): void {
@@ -157,14 +169,22 @@ export class CameraController {
 
     scooterMesh.root.updateMatrixWorld(true);
     scooterMesh.getFirstPersonEyeWorld(this.tmpEye);
-    // Physical vertical suspension bounce when hitting a speed bump at speed!
+    // Physical vertical suspension bounce when hitting a speed bump, bridge joint, or harsh brake!
     if (scooter.bumpJolt > 0.01) {
       this.tmpEye.y += Math.sin(scooter.bumpJolt * Math.PI) * 0.14 * scooter.bumpJolt * this.motionScale;
+    }
+    let joltRoll = 0;
+    if (this.roadJolt > 0.01) {
+      this.roadJoltPhase += clampedDt * 34;
+      this.roadJolt = Math.max(0, this.roadJolt - clampedDt * 4.2);
+      const kick = Math.sin(this.roadJoltPhase) * this.roadJolt * this.motionScale;
+      this.tmpEye.y += kick * 0.052;
+      joltRoll = kick * 0.018;
     }
     this.smoothedEyeY = this.tmpEye.y;
 
     // Horizon tilts smoothly with the scooter's physical cornering lean (~62% roll)
-    const targetRoll = (scooter.leanAngle * 0.62 + this.windRoll) * this.motionScale;
+    const targetRoll = (scooter.leanAngle * 0.62 + this.windRoll) * this.motionScale + joltRoll;
     this.smoothedRoll += (targetRoll - this.smoothedRoll) * Math.min(1, clampedDt * 14);
 
     // Slight look-into-turn head turn + pitch

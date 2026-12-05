@@ -49,6 +49,7 @@ export function installCrashFeedback(ctx: GameContext): void {
   scooterPhysics.setOnSpeedBump((speedKmh, label) => {
     const intensity = Math.min(1, Math.max(0.2, (speedKmh - 10) / 36));
     audio.playSpeedBumpThud(intensity);
+    ctx.camController.triggerRoadJolt(intensity);
     const res = delivery.applySpeedBumpImpact(speedKmh);
     if (res.damagedCount > 0) {
       if (res.spillHit) {

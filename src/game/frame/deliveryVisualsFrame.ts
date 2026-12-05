@@ -2,6 +2,9 @@
 import type { GameContext } from '../GameContext';
 import type { FrameState } from '../gameLoop';
 import type { NavigationPlan } from '../../delivery/DeliveryManager';
+import { SCHOOL_ZONE_M } from '../../world/openworld/ChunkMeshBuilder';
+import { SCHOOL_ZONE_LIMIT_KMH } from '../specialLanes';
+import { approachingSignalOf } from '../../world/traffic/groundSignalLeds';
 
 export function stepDeliveryVisuals(ctx: GameContext, f: FrameState, navPlan: NavigationPlan): void {
   const { world, weather, delivery, scooterPhysics, scooterMesh, hud, handheldPhone3D } = ctx;
@@ -27,6 +30,17 @@ export function stepDeliveryVisuals(ctx: GameContext, f: FrameState, navPlan: Na
       if (m.phase === 'carrying_to_lobby') carryingTo = m.order.customer.id;
     }
     world.syncBenchCustomers(dt, ctx.playerCtrl.state.x, ctx.playerCtrl.state.z, benchWaiting, carryingTo);
+
+    // Sync 3D handlebar LCD (speed limit 30/50, next turn arrow + dist, approaching signal countdown) & HUD pill
+    const sp = scooterPhysics.state;
+    const inSchool = world.schoolSpots().some((s) => Math.hypot(s.x - sp.x, s.z - sp.z) < SCHOOL_ZONE_M);
+    const sigAhead = f.isRiding && !sp.crashed ? approachingSignalOf(sp.x, sp.z, sp.heading, ctx.traffic.signalState) : null;
+    scooterMesh.setDashboardNav({
+      speedLimitKmh: inSchool ? SCHOOL_ZONE_LIMIT_KMH : 50,
+      turn: navPlan.guidance ? { direction: navPlan.guidance.direction, distanceM: navPlan.guidance.distanceToTurn } : null,
+      signal: sigAhead ? { color: sigAhead.color, sec: sigAhead.sec } : null,
+    });
+    hud.setSignalCountdown(sigAhead);
 
     scooterMesh.sync(scooterPhysics.state, elapsed, dt, world.isNight, weather.rainIntensity);
     scooterMesh.setCargoSlotsVisual(delivery.getCargoSlotOccupiedFlags());

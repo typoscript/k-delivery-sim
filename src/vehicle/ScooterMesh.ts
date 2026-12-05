@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeStaticByMaterial } from '../world/instancing';
 import { SideMirrors } from './scooter/sideMirrors';
-import { drawDashboardCluster } from './scooter/dashboardCluster';
+import { DashboardNavInfo, drawDashboardCluster } from './scooter/dashboardCluster';
 import { ScooterState } from './ScooterPhysics';
 import {
   SCOOTER_PAINTS,
@@ -56,6 +56,7 @@ export class ScooterMesh {
   readonly dashFuelWarnLedMat: THREE.MeshStandardMaterial;
   /** @internal scooter/* */
   lastDashDrawTime = -1;
+  private dashNav: DashboardNavInfo | null = null;
 
   /** @internal scooter/* */
   readonly headlightSpot: THREE.SpotLight;
@@ -291,9 +292,14 @@ export class ScooterMesh {
     this.evTrimGroup.visible = modelId === 'electric';
   }
 
+  /** Supplies live road speed limit, next turn arrow & approaching signal countdown for the 3D LCD */
+  public setDashboardNav(info: DashboardNavInfo | null): void {
+    this.dashNav = info;
+  }
+
   /** @internal scooter/* */
   renderDashboardCluster(state: ScooterState, elapsedTime: number): void {
-    drawDashboardCluster(this.dashCtx, this.dashCanvas.width, this.dashCanvas.height, state, elapsedTime);
+    drawDashboardCluster(this.dashCtx, this.dashCanvas.width, this.dashCanvas.height, state, elapsedTime, this.dashNav);
     this.dashTex.needsUpdate = true;
   }
 

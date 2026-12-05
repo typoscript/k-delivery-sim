@@ -175,6 +175,8 @@ export function stepWorldFrame(ctx: GameContext, hooks: GameLoopHooks, loop: Loo
       world.updateStoreRiders(dt, rx, rz, false, activeShopIds);
       world.updateNightLandmarkLights(rx, rz, false);
       world.updateStreetStalls(dt, rx, rz, false);
+      world.updateGroundSignalLeds(traffic.signalState, elapsed, ctx.weather.rainIntensity, rx, rz, false);
+      world.updateWetSpray(dt, false, isRiding, ctx.weather.rainIntensity, scooterPhysics.state);
 
       // Motorcycle turn-signal / hazard flasher relay click ("똑딱-똑딱") synced to 2.5Hz blink phase
       const sp = scooterPhysics.state;
@@ -231,7 +233,13 @@ export function stepWorldFrame(ctx: GameContext, hooks: GameLoopHooks, loop: Loo
         nearestSignalDist: nearestSignalDist(rx, rz),
         signalGreenAxis: sigAxis,
       });
-      if (ev.bridgeJointSpeed !== null) audio.playBridgeJointClunk(ev.bridgeJointSpeed);
+      if (ev.bridgeJointSpeed !== null) {
+        audio.playBridgeJointClunk(ev.bridgeJointSpeed);
+        ctx.camController.triggerRoadJolt(Math.min(0.65, ev.bridgeJointSpeed / 22));
+      }
+      if (isRiding && !sp.crashed && Math.abs(sp.lastLongAccel) > 10.8 && Math.abs(sp.speed) > 4.5) {
+        ctx.camController.triggerRoadJolt(0.28);
+      }
       if (ev.heavyPassIntensity !== null) audio.playHeavyPassBy(ev.heavyPassIntensity);
       if (ev.crosswalkChirp) audio.playCrosswalkChirp(ev.crosswalkChirp.variant, ev.crosswalkChirp.vol);
 
