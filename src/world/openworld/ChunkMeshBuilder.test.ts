@@ -248,19 +248,24 @@ describe('ground-floor storefronts', () => {
   };
   const STORE = { ...MATS, storefront: shopMat };
 
-  it('a low building beside the road gets shopfront units with signboards only on its road side', () => {
+  it('a low building beside the road gets shopfront units with signboards, awnings and vertical signs on its road side', () => {
     // 24m wide, wall facing the road at z = 8 (4m from the curb)
     const { found, r } = meshesWith([{ ...box(0, 14, 24, 12, 12), kind: 'shop' }], STORE);
-    // glass and signboards share one vertex-coloured mesh (one draw call)
+    // glass, plinth, awnings, signboards and projecting vertical signs share one vertex-coloured mesh (1 draw call)
     expect(found).toHaveLength(1);
     const g = found[0].geometry;
     const pos = g.getAttribute('position');
-    // every shopfront vertex is on the road-facing wall (z ~ 8, signboards stick out 0.22m)
+    // every storefront vertex sits on the road-facing wall (z ~ 8, awnings & vertical signs stick out up to ~0.95m)
     for (let i = 0; i < pos.count; i++) expect(pos.getZ(i)).toBeLessThan(8.3);
-    // 24m / ~6m units: per unit 6 glass + 18 signboard vertices
-    expect(pos.count / 24).toBe(4);
+    // high detail emits richer geometry than medium (plinths, awnings, 2F/3F sign bands, vertical signs)
+    const med = buildChunkMeshes(chunkOf([{ ...box(0, 14, 24, 12, 12), kind: 'shop' }]), roadsWith, STORE, 'medium');
+    const medMesh = meshesOf(med.group).find((m) => m.material === shopMat)!;
+    expect(medMesh.geometry.getAttribute('position').count / 24).toBe(4); // 4 units x (6 glass + 18 signboard)
+    expect(pos.count).toBeGreaterThan(medMesh.geometry.getAttribute('position').count);
     expect(g.getAttribute('color')).toBeDefined();
     expectFrontFacing(g);
+    expectFrontFacing(medMesh.geometry);
+    med.dispose();
     r.dispose();
   });
 

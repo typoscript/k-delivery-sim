@@ -1,4 +1,5 @@
 import type { StoreSigns } from './openworld/storeSigns';
+import type { AptDongSigns } from './openworld/aptDongNumbers';
 import { StreamFlood } from '../game/streamFlood';
 import { FloodOverlay } from './floodOverlay';
 import { BenchCustomers } from './benchCustomers';
@@ -198,7 +199,8 @@ export class CityWorld {
   /** Roadside trees / poles / lamps and their light pools (rebuilt per map detail) */
   private readonly streetPropsGroup = new THREE.Group();
   private readonly streetPropPoolsGroup = new THREE.Group();
-  private mapDetail: MapDetail = 'high';
+  /** @internal cityStreaming */
+  mapDetail: MapDetail = 'high';
   /** Additive night light-pool material of the street lamps (set by buildStreetLamps) */
   lampPoolMat?: THREE.Material;
   /** Pickup counters & lobby portals with their animated doors / food trays (deliveryProps.ts) */
@@ -432,6 +434,7 @@ export class CityWorld {
     if (detail === this.mapDetail) return;
     this.mapDetail = detail;
     this.streamer?.setDetail(detail);
+    if (this.aptDongSigns) this.aptDongSigns.root.visible = detail !== 'low';
     if (this.culler) {
       this.culler.rebuildLazy(this.streetPropsGroup);
       this.culler.rebuildLazy(this.streetPropPoolsGroup);
@@ -453,6 +456,8 @@ export class CityWorld {
 
   /** Real shop names on the storefronts around the player (open world only) */
   storeSigns?: StoreSigns;
+  /** Large painted dong numbers on upper apartment walls around the player (open world only) */
+  aptDongSigns?: AptDongSigns;
 
   /** Flowing stream water material (open world only) */
   streamWater?: StreamWater;

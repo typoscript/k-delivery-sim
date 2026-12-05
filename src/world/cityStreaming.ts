@@ -1,4 +1,5 @@
 import { StoreSigns } from './openworld/storeSigns';
+import { AptDongSigns } from './openworld/aptDongNumbers';
 import { chunkCoordOf } from './openworld/ChunkGrid';
 import { gridSpecOf } from './openworld/OpenWorldTypes';
 import { steppingStoneRows } from './streamPaths';
@@ -104,11 +105,16 @@ export function updateStreaming(host: CityWorld, px: number, pz: number): void {
   // one heavy job per frame: when a chunk was just built, the props of new chunks wait (time-sliced mode only)
   host.culler?.update(px, pz, false, host.streamer.lastBuilds === 0);
   host.placeSunStabilized(px, pz);
-  // real shop names on the storefronts of the chunks around the player
+  // real shop names on the storefronts and large dong numbers on apartment walls around the player
   if (!host.storeSigns) host.storeSigns = new StoreSigns(host.root);
+  if (!host.aptDongSigns) {
+    host.aptDongSigns = new AptDongSigns(host.root, ACTIVE_MAP_DATA.residences);
+    host.aptDongSigns.root.visible = host.mapDetail !== 'low';
+  }
   const pc = chunkCoordOf(gridSpecOf(SUWON_OPEN_WORLD), px, pz);
   const streamer = host.streamer;
   host.storeSigns.update(pc.ix, pc.iz, streamer.version, () => streamer.getBuiltChunkData());
+  host.aptDongSigns.update(pc.ix, pc.iz, streamer.version, () => streamer.getBuiltChunkData());
   if (host.streamer.version !== host.streamerVersionSeen) {
     host.streamerVersionSeen = host.streamer.version;
     const chunks = host.streamer.getBuiltChunkData();

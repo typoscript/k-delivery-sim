@@ -17,10 +17,14 @@ export const FAR_WALL_COLORS: Record<BuildingWallCategory, THREE.Color> = {
 };
 const FAR_ROOF_COLOR = new THREE.Color(0x64748b);
 
-/** Korean street sign colours (signboards above the shopfronts) */
+/** Korean street sign colours (signboards & projecting vertical signs) */
 const SIGN_COLORS = [
   0xdc2626, 0x1d4ed8, 0xfacc15, 0x16a34a, 0xf8fafc, 0x0f172a, 0xea580c, 0x7c3aed, 0x0891b2, 0xbe185d,
 ].map((c) => new THREE.Color(c));
+/** Korean café / restaurant fabric awning colours */
+const AWNING_COLORS = [0x1e3a5f, 0x166534, 0x991b1b, 0x92400e, 0xb45309, 0x334155].map((c) => new THREE.Color(c));
+const PLINTH_COLOR = new THREE.Color(0x525a66);
+const BRACKET_COLOR = new THREE.Color(0x3f4754);
 const SHOPFRONT_UNIT_M = 6.2;
 /** Shopfront glass (unlit: reads as a lit interior at night, dark glass by day) */
 const SHOPFRONT_GLASS_COLOR = new THREE.Color(0x253447);
@@ -28,6 +32,120 @@ const SHOPFRONT_TOP_M = 3.0;
 const SIGN_BOTTOM_M = 3.2;
 const SIGN_TOP_M = 4.15;
 const SIGN_DEPTH_M = 0.22;
+
+type Pt3 = [number, number, number];
+
+/** Emits two triangles for quad (a,b,c,d), flipping winding if needed so geometric normal agrees with (nx,ny,nz) */
+function emitQuad(buf: GeoBuffer, a: Pt3, b: Pt3, c: Pt3, d: Pt3, nx: number, ny: number, nz: number): void {
+  const e1x = b[0] - a[0];
+  const e1y = b[1] - a[1];
+  const e1z = b[2] - a[2];
+  const e2x = c[0] - a[0];
+  const e2y = c[1] - a[1];
+  const e2z = c[2] - a[2];
+  const cx = e1y * e2z - e1z * e2y;
+  const cy = e1z * e2x - e1x * e2z;
+  const cz = e1x * e2y - e1y * e2x;
+  const tris: Pt3[] = cx * nx + cy * ny + cz * nz >= 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c];
+  for (const p of tris) buf.vertex(p[0], p[1], p[2], nx, ny, nz, 0, 0);
+}
+
+/** Signboard box protruding `depth` m outward along (nx, nz) between (ax, az) and (bx, bz) */
+function addSignBox(
+  buf: GeoBuffer,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  nx: number,
+  nz: number,
+  y0: number,
+  y1: number,
+  depth: number
+): void {
+  const ox = nx * depth;
+  const oz = nz * depth;
+  const a0: Pt3 = [ax, y0, az];
+  const a1: Pt3 = [ax, y1, az];
+  const b0: Pt3 = [bx, y0, bz];
+  const b1: Pt3 = [bx, y1, bz];
+  const fa0: Pt3 = [ax + ox, y0, az + oz];
+  const fa1: Pt3 = [ax + ox, y1, az + oz];
+  const fb0: Pt3 = [bx + ox, y0, bz + oz];
+  const fb1: Pt3 = [bx + ox, y1, bz + oz];
+  // Front face, top cap, bottom cap
+  emitQuad(buf, fa0, fb0, fb1, fa1, nx, 0, nz);
+  emitQuad(buf, a1, fa1, fb1, b1, 0, 1, 0);
+  emitQuad(buf, a0, b0, fb0, fa0, 0, -1, 0);
+}
+
+/** Sloped storefront awning projecting over the sidewalk with a front valance lip */
+function addAwning(
+  buf: GeoBuffer,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  nx: number,
+  nz: number
+): void {
+  const outNear = 0.06;
+  const outFar = 0.68;
+  const yWall = 3.04;
+  const yTip = 2.66;
+  const yLip = 2.46;
+  const aTop: Pt3 = [ax + nx * outNear, yWall, az + nz * outNear];
+  const bTop: Pt3 = [bx + nx * outNear, yWall, bz + nz * outNear];
+  const aTip: Pt3 = [ax + nx * outFar, yTip, az + nz * outFar];
+  const bTip: Pt3 = [bx + nx * outFar, yTip, bz + nz * outFar];
+  const aLip: Pt3 = [ax + nx * outFar, yLip, az + nz * outFar];
+  const bLip: Pt3 = [bx + nx * outFar, yLip, bz + nz * outFar];
+  // Sloped top canopy (tilted outward & up)
+  const ny = outFar - outNear;
+  const nh = yWall - yTip;
+  const nl = Math.hypot(ny, nh) || 1;
+  emitQuad(buf, aTop, aTip, bTip, bTop, (nx * nh) / nl, ny / nl, (nz * nh) / nl);
+  // Front valance lip
+  emitQuad(buf, aLip, bLip, bTip, aTip, nx, 0, nz);
+}
+
+/** Korean projecting vertical sign blade sticking perpendicular out from an upper shop wall */
+function addProjectingSign(
+  buf: GeoBuffer,
+  cx: number,
+  cz: number,
+  ux: number,
+  uz: number,
+  nx: number,
+  nz: number,
+  y0: number,
+  y1: number,
+  color: THREE.Color
+): void {
+  const ht = 0.13; // half thickness along wall
+  const off0 = 0.18;
+  const off1 = 0.94;
+  const pt = (along: number, out: number, y: number): Pt3 => [
+    cx + ux * along + nx * out,
+    y,
+    cz + uz * along + nz * out,
+  ];
+  buf.color.copy(color);
+  // Two broad vertical faces (seen from left and right down the street)
+  emitQuad(buf, pt(-ht, off0, y0), pt(-ht, off1, y0), pt(-ht, off1, y1), pt(-ht, off0, y1), -ux, 0, -uz);
+  emitQuad(buf, pt(ht, off1, y0), pt(ht, off0, y0), pt(ht, off0, y1), pt(ht, off1, y1), ux, 0, uz);
+  // Outer street-facing edge, top, bottom
+  emitQuad(buf, pt(-ht, off1, y0), pt(ht, off1, y0), pt(ht, off1, y1), pt(-ht, off1, y1), nx, 0, nz);
+  emitQuad(buf, pt(-ht, off0, y1), pt(-ht, off1, y1), pt(ht, off1, y1), pt(ht, off0, y1), 0, 1, 0);
+  emitQuad(buf, pt(-ht, off0, y0), pt(ht, off0, y0), pt(ht, off1, y0), pt(-ht, off1, y0), 0, -1, 0);
+  // Two subtle steel mounting brackets connecting the sign blade to the wall
+  buf.color.copy(BRACKET_COLOR);
+  const bt = 0.05;
+  for (const by of [y0 + 0.35, y1 - 0.35]) {
+    emitQuad(buf, pt(-bt, 0.02, by - bt), pt(-bt, off0, by - bt), pt(-bt, off0, by + bt), pt(-bt, 0.02, by + bt), -ux, 0, -uz);
+    emitQuad(buf, pt(bt, off0, by - bt), pt(bt, 0.02, by - bt), pt(bt, 0.02, by + bt), pt(bt, off0, by + bt), ux, 0, uz);
+  }
+}
 
 /** Per-building paint variation multiplied into the facade texture (subtle: same family of colours) */
 const WALL_TINTS: Record<BuildingWallCategory, THREE.Color[]> = {
@@ -96,13 +214,15 @@ export function addBuilding(walls: GeoBuffer, roof: GeoBuffer, b: OsmBuildingDat
 
 /**
  * Ground-floor shops of Korean street buildings: on walls facing a road (every wall of OSM shop buildings that
- * face one), ~6m units of glass shopfront with a coloured signboard above each, separated by small pillars.
+ * face one), ~6m units of glass shopfront with a stone plinth, coloured signboard above, and (when `rich` is true)
+ * sloped awnings, 2nd/3rd-floor commercial sign bands and Korean projecting vertical signs.
  */
 export function addStorefronts(
   glass: GeoBuffer,
   sign: GeoBuffer,
   b: OsmBuildingData,
-  curbOffset: (x: number, z: number) => number
+  curbOffset: (x: number, z: number) => number,
+  rich = true
 ): number {
   if (b.pts.length < 3 || b.height < SIGN_TOP_M + 1.5) return 0;
   // apartment towers rarely have street shops; big public buildings (schools, stations, halls) never do, small ones
@@ -129,6 +249,7 @@ export function addStorefronts(
     const ux = dx / len;
     const uz = dz / len;
     const step = len / n;
+    let verticalCount = 0;
     for (let k = 0; k < n; k++) {
       const s0 = k * step + 0.35;
       const s1 = (k + 1) * step - 0.35;
@@ -139,26 +260,52 @@ export function addStorefronts(
       const bz = pz + uz * s1;
       if (glass.col) glass.color.copy(SHOPFRONT_GLASS_COLOR);
       addWallQuad(glass, ax, az, bx, bz, nx, nz, 0.25, SHOPFRONT_TOP_M, 0.05);
+
+      if (rich) {
+        // Subtle granite plinth strip grounding the storefront onto the sidewalk
+        sign.color.copy(PLINTH_COLOR);
+        addWallQuad(sign, ax, az, bx, bz, nx, nz, 0.0, 0.26, 0.08);
+        // Sloped café / shop fabric awning on ~55% of units
+        if (hash01(ax, az, 19) < 0.55) {
+          sign.color.copy(AWNING_COLORS[Math.floor(hash01(ax, az, 21) * AWNING_COLORS.length)]);
+          addAwning(sign, ax, az, bx, bz, nx, nz);
+        }
+      }
+
+      // Ground-floor signboard box
       sign.color.copy(SIGN_COLORS[Math.floor(hash01(ax, az, 7) * SIGN_COLORS.length)]);
-      // signboard: front face + top and bottom edges
-      addWallQuad(sign, ax, az, bx, bz, nx, nz, SIGN_BOTTOM_M, SIGN_TOP_M, SIGN_DEPTH_M);
-      const ox = nx * SIGN_DEPTH_M;
-      const oz = nz * SIGN_DEPTH_M;
-      for (const [y, ny] of [
-        [SIGN_TOP_M, 1],
-        [SIGN_BOTTOM_M, -1],
-      ] as const) {
-        const tri = [
-          [ax, az],
-          [ax + ox, az + oz],
-          [bx, bz],
-          [bx, bz],
-          [ax + ox, az + oz],
-          [bx + ox, bz + oz],
-        ];
-        // (a, a+o, b) winds downward: flip it for the top face so both caps face outward
-        if (ny > 0) tri.reverse();
-        for (const [x, z] of tri) sign.vertex(x, y, z, 0, ny, 0, 0, 0);
+      addSignBox(sign, ax, az, bx, bz, nx, nz, SIGN_BOTTOM_M, SIGN_TOP_M, SIGN_DEPTH_M);
+
+      // Upper-floor horizontal commercial sign bands (2F / 3F) on multi-storey shop buildings
+      if (rich && b.kind === 'shop') {
+        if (b.height >= 7.8 && hash01(ax, az, 29) < 0.62) {
+          sign.color.copy(SIGN_COLORS[Math.floor(hash01(ax, az, 31) * SIGN_COLORS.length)]);
+          addSignBox(sign, ax, az, bx, bz, nx, nz, 6.2, 6.95, 0.18);
+        }
+        if (b.height >= 11.2 && hash01(ax, az, 37) < 0.42) {
+          sign.color.copy(SIGN_COLORS[Math.floor(hash01(ax, az, 41) * SIGN_COLORS.length)]);
+          addSignBox(sign, ax, az, bx, bz, nx, nz, 9.4, 10.1, 0.18);
+        }
+      }
+
+      // Korean projecting vertical signs sticking out from 2F~4F commercial facades (max 2 per wall edge)
+      if (
+        rich &&
+        verticalCount < 2 &&
+        b.height >= 7.8 &&
+        len >= 5.5 &&
+        (b.kind === 'shop' || b.kind === 'public' || (b.height >= 9 && hash01(ax, az, 43) < 0.35)) &&
+        hash01(ax, az, 47) < 0.52
+      ) {
+        const vx = px + ux * (s0 + 0.15);
+        const vz = pz + uz * (s0 + 0.15);
+        const y0 = 4.6;
+        const y1 = Math.min(b.height - 0.7, y0 + 2.4 + hash01(vx, vz, 53) * 1.9);
+        if (y1 - y0 >= 2.0) {
+          const vCol = SIGN_COLORS[Math.floor(hash01(vx, vz, 59) * SIGN_COLORS.length)];
+          addProjectingSign(sign, vx, vz, ux, uz, nx, nz, y0, y1, vCol);
+          verticalCount++;
+        }
       }
       units++;
     }

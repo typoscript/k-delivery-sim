@@ -159,7 +159,7 @@ export function buildChunkMeshes(
     wb.color.copy(wallTintOf(cat, b));
     addBuilding(wb, tall ? roofTall : roofLow, b, farBuf);
     if (!lowDetail) addRooftop(tall ? roofTall : roofLow, b, detail === 'high');
-    if (withStorefronts) addStorefronts(shopfronts, shopfronts, b, roads.curbOffset!);
+    if (withStorefronts) addStorefronts(shopfronts, shopfronts, b, roads.curbOffset!, detail === 'high');
     obstacles.push({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, pts: b.pts });
     minX = Math.min(minX, b.minX);
     maxX = Math.max(maxX, b.maxX);
