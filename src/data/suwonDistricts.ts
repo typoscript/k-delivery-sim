@@ -124,6 +124,33 @@ export const SUWON_DISTRICTS: SuwonDistrictMeta[] = [
     description: '세류역과 수원종합버스터미널 사이 오래된 상가·빌라 골목, 계단 많은 구축 빌라가 많은 남쪽 동네',
     highlights: ['세류역(1호선)', '수원버스터미널', '구축 빌라 골목'],
   }),
+  workDistrict({
+    id: 'mangpo',
+    icon: '🚉',
+    shortName: '망포 · 망포역',
+    badgeLabel: '🚉 수원 망포 ▾',
+    fullTitle: '영통구 망포동 (망포역 · 영통구청 방면)',
+    description: '수인분당선 망포역 사거리 중심의 신축 아파트 대단지와 학원가·상권이 밀집한 남동쪽 주거지',
+    highlights: ['망포역(수인분당선)', '신축 아파트 대단지', '역세권 상가'],
+  }),
+  workDistrict({
+    id: 'hwaseo',
+    icon: '⭐',
+    shortName: '화서 · 스타필드 수원',
+    badgeLabel: '⭐ 화서 · 스타필드 ▾',
+    fullTitle: '팔달구 화서동 (화서역 · 스타필드 수원)',
+    description: '1호선 화서역과 대형 복합쇼핑몰 스타필드 수원, 신축 주상복합과 서호공원이 맞닿은 신흥 핫플 상권',
+    highlights: ['화서역(1호선)', '스타필드 수원', '서호공원'],
+  }),
+  workDistrict({
+    id: 'worldcup',
+    icon: '⚽',
+    shortName: '우만 · 수원월드컵경기장',
+    badgeLabel: '⚽ 월드컵경기장 ▾',
+    fullTitle: '팔달구 우만동 (수원월드컵경기장 · 아주대 방면)',
+    description: '빅버드 수원월드컵경기장과 아주대병원·우만동 상권이 만나는 수원 동북부 핵심 교차 거점',
+    highlights: ['수원월드컵경기장', '아주대 상권', '창룡대로'],
+  }),
 ];
 
 /** A district id this map mode can start in (work districts exist only in the open world) */
@@ -213,6 +240,9 @@ export const DISTRICT_SHORT_LABELS: Record<SuwonDistrictId, string> = {
   jangan: '장안',
   homaesil: '호매실',
   seryu: '세류',
+  mangpo: '망포',
+  hwaseo: '화서',
+  worldcup: '월드컵경기장',
 };
 
 /** District a world position belongs to (open world: the nearest district centre; legacy map: the active one) */

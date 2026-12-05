@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import {
   CHUNK_SIZE_M,
   DISTRICTS_BBOX,
+  EXTRA_LANDMARKS,
   LEGACY_DISTRICTS,
   WORK_DISTRICTS,
   M_PER_DEG_LAT,
@@ -754,6 +755,7 @@ async function main() {
     },
     project,
     workDistricts: WORK_DISTRICTS.map((w) => ({ ...w, ...project(w.lat, w.lon) })),
+    extraLandmarks: EXTRA_LANDMARKS.map((l) => ({ ...l, ...project(l.lat, l.lon) })),
   });
   stats.generatedSpots = generated.stats;
 
@@ -917,6 +919,7 @@ async function main() {
     crossings,
     legacyDistricts,
     workDistricts: generated.workDistricts,
+    extraLandmarks: generated.extraLandmarks,
     places,
     stations,
     generatedShops: generated.shops,

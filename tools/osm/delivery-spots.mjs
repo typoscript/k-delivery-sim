@@ -269,7 +269,7 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
  * Deterministic for the same input. Every spot is beside a drivable non-trunk road of the main graph,
  * off every road surface, away from junction centres, outside all buildings and spaced from other spots.
  */
-export function generateDeliverySpots({ elements, buildings, nodes, edges, busStops, legacyDistricts, chunkOf, project, outerRing, workDistricts = [] }) {
+export function generateDeliverySpots({ elements, buildings, nodes, edges, busStops, legacyDistricts, chunkOf, project, outerRing, workDistricts = [], extraLandmarks = [] }) {
   const stats = { shopCandidates: 0, residenceCandidates: 0, rejected: {} };
   const reject = (why) => {
     stats.rejected[why] = (stats.rejected[why] ?? 0) + 1;
@@ -735,7 +735,50 @@ export function generateDeliverySpots({ elements, buildings, nodes, edges, busSt
   }
   stats.workDistricts = districts.length;
 
-  return { shops, residences, fuelStations, workDistricts: districts, stats };
+  // Extra landmarks (remaining subway stations + 3 Hwaseong gates): placed on nearest clear sidewalk bay
+  const placedExtras = [];
+  for (const lm of extraLandmarks) {
+    const ax = lm.x;
+    const az = lm.z;
+    const closeEdges = edges
+      .map((e) => {
+        const ea = nodes[e.a];
+        const eb = nodes[e.b];
+        const p = projectOnSegment(ax, az, ea.x, ea.z, eb.x, eb.z);
+        return { e, d: Math.hypot(p.x - ax, p.z - az) };
+      })
+      .filter((x) => x.d < 350)
+      .sort((a, b) => a.d - b.d);
+    let bay = null;
+    for (const { e } of closeEdges) {
+      const ea = nodes[e.a];
+      const eb = nodes[e.b];
+      if (e.dist < 18 || e.highway === 'trunk') continue;
+      const l = Math.hypot(eb.x - ea.x, eb.z - ea.z) || 1;
+      for (const side of [1, -1]) {
+        const tx = (ea.x + eb.x) / 2 + (-(eb.z - ea.z) / l) * side * (e.width / 2 + 5);
+        const tz = (ea.z + eb.z) / 2 + ((eb.x - ea.x) / l) * side * (e.width / 2 + 5);
+        const s = place([[tx, tz]], null, false, LANDMARK_FOOTPRINT);
+        if (!s || near(fuelIdx, s.x, s.z, 25)) continue;
+        bay = s;
+        occupy(s.x, s.z);
+        break;
+      }
+      if (bay) break;
+    }
+    if (!bay) throw new Error(`extra landmark ${lm.id}: no clear sidewalk bay found`);
+    placedExtras.push({
+      id: lm.id,
+      kind: lm.kind,
+      name: lm.name,
+      sub: lm.sub,
+      ...(lm.line ? { line: lm.line } : {}),
+      spot: spotOf(bay),
+    });
+  }
+  stats.extraLandmarks = placedExtras.length;
+
+  return { shops, residences, fuelStations, workDistricts: districts, extraLandmarks: placedExtras, stats };
 }
 
 // ---------- riverside spots (하천 산책로 쉼터): customers waiting on a stream walkway bench

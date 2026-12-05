@@ -1,5 +1,5 @@
 /** Extruded OSM buildings (legacy maps) and the station / landmark sets */
-import { WORK_LANDMARKS, WORK_LANDMARK_HALF } from './landmarks/workDistricts';
+import { WORK_LANDMARKS, WORK_LANDMARK_HALF, buildExtraLandmarkGroup } from './landmarks/workDistricts';
 import * as THREE from 'three';
 import { createBuildingMaterials, createSignTexture } from './cityTextures';
 import { CityZoneMarker, LandmarkMarker } from '../types';
@@ -186,5 +186,43 @@ export function buildSuwonStationLandmark(host: CityWorld): void {
       pts,
     });
     host.addProp(group, x, z, 3);
+  }
+  // Extra open-world landmarks (remaining 6 subway entrances + 3 Hwaseong gates): built lazily when nearby
+  for (const lm of SUWON_OPEN_WORLD.extraLandmarks ?? []) {
+    const { x, z, facingHeading: h } = lm.spot;
+    if (lm.kind === 'gate') {
+      host.landmarks.push({ name: `${lm.name} (${lm.sub})`, shortLabel: lm.name, icon: '🏯', x, z, color: '#991b1b' });
+    }
+    const [hx, hz] = WORK_LANDMARK_HALF[lm.kind];
+    const c = Math.cos(h);
+    const sn = Math.sin(h);
+    const pts: Array<[number, number]> = [
+      [-hx, -hz],
+      [hx, -hz],
+      [hx, hz],
+      [-hx, hz],
+    ].map(([lx, lz]) => [x + lx * c + lz * sn, z - lx * sn + lz * c]);
+    host.obstacles.push({
+      minX: Math.min(...pts.map((p) => p[0])),
+      maxX: Math.max(...pts.map((p) => p[0])),
+      minZ: Math.min(...pts.map((p) => p[1])),
+      maxZ: Math.max(...pts.map((p) => p[1])),
+      pts,
+    });
+    if (host.culler) {
+      host.culler.registerLazy(
+        host.root,
+        x,
+        z,
+        () => {
+          const built = buildExtraLandmarkGroup(lm);
+          built.group.position.set(x, 0, z);
+          built.group.rotation.y = h;
+          return { object: built.group, dispose: built.dispose };
+        },
+        2,
+        3,
+      );
+    }
   }
 }

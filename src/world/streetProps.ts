@@ -17,8 +17,18 @@ import { chunkCoordOf, chunkKey } from './openworld/ChunkGrid';
 import type { OsmGraphEdge, OsmGraphNode } from '../data/suwonTypes';
 import type { MapDetail } from './openworld/ChunkMeshBuilder';
 
-export type StreetPropKind = 'tree' | 'pole' | 'lamp';
-const STREET_PROP_KINDS: readonly StreetPropKind[] = ['tree', 'pole', 'lamp'];
+export type StreetPropKind = 'tree' | 'pole' | 'lamp' | 'fence' | 'bollard' | 'hydrant' | 'utility_box' | 'bin' | 'sign_post';
+const STREET_PROP_KINDS: readonly StreetPropKind[] = [
+  'tree',
+  'pole',
+  'lamp',
+  'fence',
+  'bollard',
+  'hydrant',
+  'utility_box',
+  'bin',
+  'sign_post',
+];
 
 export interface StreetPropPlacement {
   kind: StreetPropKind;
@@ -109,6 +119,48 @@ export function planStreetProps(
         if (curbOffset(x, z) < 0.2) continue;
         out.push({ kind: 'lamp', x, z, heading, v: 0, toRoad: { x: -side * rx, z: -side * rz } });
       }
+      // Pedestrian safety guardrails, corner bollards & traffic sign posts near signalized junctions
+      for (const [isSig, tFence, tBollard, tSign] of [
+        [a.isSignal, trimA + 1.8, trimA - 0.8, trimA + 4.8],
+        [b.isSignal, len - trimB - 1.8, len - trimB + 0.8, len - trimB - 4.8],
+      ] as const) {
+        if (!isSig) continue;
+        for (const side of [-1, 1]) {
+          const fxPos = a.x + fx * tFence + rx * (side * (hw + 0.42));
+          const fzPos = a.z + fz * tFence + rz * (side * (hw + 0.42));
+          if (tFence > trimA && tFence < len - trimB && curbOffset(fxPos, fzPos) >= 0.3) {
+            out.push({ kind: 'fence', x: fxPos, z: fzPos, heading, v: 0 });
+          }
+          const bxPos = a.x + fx * tBollard + rx * (side * (hw + 0.55));
+          const bzPos = a.z + fz * tBollard + rz * (side * (hw + 0.55));
+          if (tBollard > 2 && tBollard < len - 2 && curbOffset(bxPos, bzPos) >= 0.35) {
+            out.push({ kind: 'bollard', x: bxPos, z: bzPos, heading, v: 0 });
+          }
+        }
+        // One traffic sign post on the right-hand entry/exit side (speed limit / one-way / school zone)
+        if (tSign > trimA && tSign < len - trimB) {
+          const side = tSign < len / 2 ? 1 : -1;
+          const sx = a.x + fx * tSign + rx * (side * (hw + 0.65));
+          const sz = a.z + fz * tSign + rz * (side * (hw + 0.65));
+          if (curbOffset(sx, sz) >= 0.35 && hash01(sx, sz, 11) < 0.65) {
+            // v encodes sign style: <0.35 blue one-way, <0.75 red speed-50, else yellow caution
+            const signStyle = e.oneway ? 0.15 : hash01(sx, sz, 13) < 0.7 ? 0.5 : 0.85;
+            out.push({ kind: 'sign_post', x: sx, z: sz, heading: side > 0 ? heading : heading + Math.PI, v: signStyle });
+          }
+        }
+      }
+      // Red fire hydrants & KEPCO street utility boxes spaced along major sidewalks
+      if (usable >= 22) {
+        const midT = trimA + usable * (0.28 + hash01(a.x, a.z, 17) * 0.44);
+        const side = hash01(a.x + b.x, a.z + b.z, 19) < 0.5 ? 1 : -1;
+        const hx = a.x + fx * midT + rx * (side * (hw + 1.05));
+        const hz = a.z + fz * midT + rz * (side * (hw + 1.05));
+        if (curbOffset(hx, hz) >= 0.45) {
+          const r = hash01(hx, hz, 23);
+          if (r < 0.42) out.push({ kind: 'hydrant', x: hx, z: hz, heading, v: r });
+          else if (r < 0.82) out.push({ kind: 'utility_box', x: hx, z: hz, heading, v: r });
+        }
+      }
     } else if (!e.isMajor && e.width < 8 && len >= POLE_SPACING_M) {
       // one side per alley (stable), wires from pole to pole
       const side = hash01(a.x + b.x, a.z + b.z, 2) < 0.5 ? -1 : 1;
@@ -126,6 +178,14 @@ export function planStreetProps(
         const pole: StreetPropPlacement = { kind: 'pole', x, z, heading, v: hash01(x, z, 3) };
         if (prev) prev.next = { x, z };
         out.push(pole);
+        // Alley clothing donation / recycling bin next to ~35% of utility poles
+        if (hash01(x, z, 29) < 0.35) {
+          const bx = x + fx * 1.15;
+          const bz = z + fz * 1.15;
+          if (curbOffset(bx, bz) >= 0.35) {
+            out.push({ kind: 'bin', x: bx, z: bz, heading, v: hash01(bx, bz, 31) });
+          }
+        }
         prev = pole;
       }
     }
@@ -149,6 +209,33 @@ const LAMP_ARM = new THREE.BoxGeometry(0.09, 0.09, LAMP_ARM_M);
 const LAMP_HEAD = new THREE.BoxGeometry(0.34, 0.12, 0.62);
 const LAMP_POOL = new THREE.PlaneGeometry(12, 12).rotateX(-Math.PI / 2);
 const WIRE_COLOR = new THREE.Color(0x1f2937);
+
+// Sidewalk & junction street-life props (shared low-poly unit geometries)
+const FENCE_POST = new THREE.BoxGeometry(0.07, 0.88, 0.07);
+const FENCE_RAIL = new THREE.BoxGeometry(0.06, 0.06, 2.5);
+const BOLLARD_BODY = new THREE.BoxGeometry(0.16, 0.78, 0.16);
+const BOLLARD_BAND = new THREE.BoxGeometry(0.17, 0.12, 0.17);
+const HYDRANT_BODY = new THREE.BoxGeometry(0.24, 0.68, 0.24);
+const HYDRANT_CAP = new THREE.BoxGeometry(0.32, 0.14, 0.16);
+const UBOX_BASE = new THREE.BoxGeometry(0.92, 0.18, 0.62);
+const UBOX_BODY = new THREE.BoxGeometry(0.84, 1.08, 0.54);
+const BIN_BODY = new THREE.BoxGeometry(0.62, 1.05, 0.52);
+const BIN_LID = new THREE.BoxGeometry(0.66, 0.16, 0.56);
+const SIGN_POLE = new THREE.BoxGeometry(0.07, 2.65, 0.07);
+const SIGN_RIM = new THREE.BoxGeometry(0.66, 0.66, 0.05);
+const SIGN_FACE = new THREE.BoxGeometry(0.5, 0.5, 0.06);
+
+const FENCE_COLOR = new THREE.Color(0xd1d5db);
+const BOLLARD_COLOR = new THREE.Color(0x334155);
+const REFLECT_YELLOW = new THREE.Color(0xfacc15);
+const HYDRANT_RED = new THREE.Color(0xdc2626);
+const UBOX_BASE_COLOR = new THREE.Color(0x94a3b8);
+const UBOX_COLOR = new THREE.Color(0x6b8273);
+const BIN_GREEN = new THREE.Color(0x4d7c0f);
+const BIN_BLUE = new THREE.Color(0x1d4ed8);
+const SIGN_RED = new THREE.Color(0xdc2626);
+const SIGN_BLUE = new THREE.Color(0x1d4ed8);
+const SIGN_WHITE = new THREE.Color(0xf8fafc);
 
 const m4 = (x: number, y: number, z: number, rotY = 0, sx = 1, sy = 1, sz = 1) =>
   new THREE.Matrix4().compose(
@@ -178,6 +265,33 @@ export function streetPropParts(props: readonly StreetPropPlacement[]): ColoredP
         matrix: m4(p.x + (tr.x * LAMP_ARM_M) / 2, LAMP_HEAD_Y + 0.15, p.z + (tr.z * LAMP_ARM_M) / 2, rot),
         color: LAMP_POLE_COLOR,
       });
+    } else if (p.kind === 'fence') {
+      const fx = Math.sin(p.heading);
+      const fz = Math.cos(p.heading);
+      for (const along of [-1.15, 1.15]) {
+        parts.push({ geometry: FENCE_POST, matrix: m4(p.x + fx * along, 0.44, p.z + fz * along, p.heading), color: FENCE_COLOR });
+      }
+      parts.push({ geometry: FENCE_RAIL, matrix: m4(p.x, 0.82, p.z, p.heading), color: FENCE_COLOR });
+      parts.push({ geometry: FENCE_RAIL, matrix: m4(p.x, 0.46, p.z, p.heading), color: FENCE_COLOR });
+    } else if (p.kind === 'bollard') {
+      parts.push({ geometry: BOLLARD_BODY, matrix: m4(p.x, 0.39, p.z, p.heading), color: BOLLARD_COLOR });
+      parts.push({ geometry: BOLLARD_BAND, matrix: m4(p.x, 0.62, p.z, p.heading), color: REFLECT_YELLOW });
+    } else if (p.kind === 'hydrant') {
+      parts.push({ geometry: HYDRANT_BODY, matrix: m4(p.x, 0.34, p.z, p.heading), color: HYDRANT_RED });
+      parts.push({ geometry: HYDRANT_CAP, matrix: m4(p.x, 0.62, p.z, p.heading), color: HYDRANT_RED });
+    } else if (p.kind === 'utility_box') {
+      parts.push({ geometry: UBOX_BASE, matrix: m4(p.x, 0.09, p.z, p.heading), color: UBOX_BASE_COLOR });
+      parts.push({ geometry: UBOX_BODY, matrix: m4(p.x, 0.72, p.z, p.heading), color: UBOX_COLOR });
+    } else if (p.kind === 'bin') {
+      const col = p.v < 0.6 ? BIN_GREEN : BIN_BLUE;
+      parts.push({ geometry: BIN_BODY, matrix: m4(p.x, 0.525, p.z, p.heading), color: col });
+      parts.push({ geometry: BIN_LID, matrix: m4(p.x, 1.12, p.z, p.heading), color: BOLLARD_COLOR });
+    } else if (p.kind === 'sign_post') {
+      parts.push({ geometry: SIGN_POLE, matrix: m4(p.x, 1.325, p.z, p.heading), color: POLE_COLOR });
+      const rimCol = p.v < 0.35 ? SIGN_BLUE : p.v < 0.75 ? SIGN_RED : REFLECT_YELLOW;
+      const faceCol = p.v < 0.35 ? SIGN_BLUE : p.v < 0.75 ? SIGN_WHITE : REFLECT_YELLOW;
+      parts.push({ geometry: SIGN_RIM, matrix: m4(p.x, 2.48, p.z, p.heading), color: rimCol });
+      parts.push({ geometry: SIGN_FACE, matrix: m4(p.x, 2.48, p.z, p.heading), color: faceCol });
     } else {
       parts.push({ geometry: POLE, matrix: m4(p.x, 4.5, p.z), color: POLE_COLOR });
       // cross arm across the alley
@@ -237,8 +351,8 @@ export function lampPoolGeometry(props: readonly StreetPropPlacement[]): THREE.B
 }
 
 /**
- * Which props a graphics map detail builds: 'high' everything, 'medium' (보통) trees and lamps without the alley
- * poles / wires, 'low' (낮음) nothing at all
+ * Which props a graphics map detail builds: 'high' everything, 'medium' (보통) trees, lamps, safety fences,
+ * bollards and sign posts without the alley poles / bins / utility boxes, 'low' (낮음) nothing at all
  */
 export function streetPropsForDetail(
   props: readonly StreetPropPlacement[],
@@ -246,7 +360,7 @@ export function streetPropsForDetail(
 ): readonly StreetPropPlacement[] {
   if (detail === 'high') return props;
   if (detail === 'low') return [];
-  return props.filter((p) => p.kind !== 'pole');
+  return props.filter((p) => p.kind !== 'pole' && p.kind !== 'bin' && p.kind !== 'utility_box' && p.kind !== 'hydrant');
 }
 
 /** Shared night lighting materials the lamps use (owned by CityWorld) */

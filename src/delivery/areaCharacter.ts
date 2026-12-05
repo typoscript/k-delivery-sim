@@ -19,6 +19,9 @@ export const AREA_OF_DISTRICT: Record<SuwonDistrictId, AreaKind> = {
   homaesil: 'newtown',
   yeongtong: 'campus',
   skku: 'campus',
+  mangpo: 'newtown',
+  hwaseo: 'office',
+  worldcup: 'office',
 };
 
 interface TimedWeights {

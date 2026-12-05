@@ -13,6 +13,7 @@ import { isWadingAt } from './streamPaths';
 import type { WaterLineData } from './openworld/OpenWorldTypes';
 import * as THREE from 'three';
 import { planStreetProps, registerStreetProps } from './streetProps';
+import { GuideTarget, planRoadGuideSigns, registerRoadGuideSigns } from './openworld/roadGuideSigns';
 import { activeRoadProximity } from './roadProximity';
 import { excludeFromMirrors, freezeStatic, makeStaticContainer } from './renderLayers';
 import { NEARBY_INSTANCES, mergeStaticByMaterial } from './instancing';
@@ -38,7 +39,7 @@ import {
   UpcomingCameraAlert,
   WeatherMode,
 } from '../types';
-import { ACTIVE_MAP_DATA } from '../data/suwonDistricts';
+import { ACTIVE_MAP_DATA, DISTRICT_SHORT_LABELS } from '../data/suwonDistricts';
 import { SUWON_OPEN_WORLD } from '../data/suwonUnified';
 import { OsmParkData, OsmPlazaData } from '../data/suwonTypes';
 import { ChunkStreamer, ChunkStreamerStats } from './openworld/ChunkStreamer';
@@ -329,8 +330,11 @@ export class CityWorld {
         nodeMaxWidth[e.b] = Math.max(nodeMaxWidth[e.b], e.width);
       }
       const roads = activeRoadProximity();
-      // no tree / pole through a work district landmark (subway canopy, civic sign, gateway)
-      const landmarkSpots = (SUWON_OPEN_WORLD.workDistricts ?? []).map((w) => w.landmark);
+      // no tree / pole through a work district or extra landmark (subway canopy, civic sign, fortress gate)
+      const landmarkSpots = [
+        ...(SUWON_OPEN_WORLD.workDistricts ?? []).map((w) => w.landmark),
+        ...(SUWON_OPEN_WORLD.extraLandmarks ?? []).map((l) => l.spot),
+      ];
       const props = planStreetProps(nodes, edges, nodeMaxWidth, (x, z) => roads.curbOffset(x, z)).filter(
         (p) => !landmarkSpots.some((l) => Math.hypot(p.x - l.x, p.z - l.z) < LANDMARK_PROP_CLEAR_M),
       );
@@ -349,6 +353,14 @@ export class CityWorld {
         },
         () => this.mapDetail
       );
+      // Korean green overhead intersection guide signs (방면 이정표) along major arterials
+      const guideTargets: GuideTarget[] = [
+        ...SUWON_OPEN_WORLD.legacyDistricts.map((d) => ({ name: DISTRICT_SHORT_LABELS[d.id as keyof typeof DISTRICT_SHORT_LABELS] ?? d.shortName, x: d.origin.x, z: d.origin.z })),
+        ...(SUWON_OPEN_WORLD.workDistricts ?? []).map((w) => ({ name: DISTRICT_SHORT_LABELS[w.id as keyof typeof DISTRICT_SHORT_LABELS] ?? w.shortName, x: w.station.x, z: w.station.z })),
+        ...(SUWON_OPEN_WORLD.extraLandmarks ?? []).filter((l) => l.kind === 'gate').map((l) => ({ name: l.name, x: l.spot.x, z: l.spot.z })),
+      ];
+      const guideSigns = planRoadGuideSigns(nodes, edges, guideTargets, (x, z) => roads.curbOffset(x, z));
+      registerRoadGuideSigns(this.culler, this.streetPropsGroup, guideSigns, () => this.mapDetail);
     }
 
     this.sky = new WorldSky({

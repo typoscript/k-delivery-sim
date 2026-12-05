@@ -64,6 +64,25 @@ export const WORK_DISTRICTS = [
   { id: 'jangan', shortName: '정자동 · 장안구청', badgeLabel: '🌳 북수원 장안 ▾', station: '장안구청', lat: 37.30333, lon: 127.00619 },
   { id: 'homaesil', shortName: '호매실 · 금곡동', badgeLabel: '🏘️ 수원 호매실 ▾', station: '호매실', lat: 37.27422, lon: 126.95408 },
   { id: 'seryu', shortName: '세류 · 권선', badgeLabel: '🚌 세류 · 권선 ▾', station: '세류역 (1호선)', lat: 37.24411, lon: 127.01372 },
+  { id: 'mangpo', shortName: '망포 · 망포역', badgeLabel: '🚉 수원 망포 ▾', station: '망포역 (수인분당선)', lat: 37.24561, lon: 127.05689 },
+  { id: 'hwaseo', shortName: '화서 · 스타필드 수원', badgeLabel: '⭐ 화서 · 스타필드 ▾', station: '화서역 (1호선)', lat: 37.28391, lon: 126.98961 },
+  { id: 'worldcup', shortName: '우만 · 수원월드컵경기장', badgeLabel: '⚽ 월드컵경기장 ▾', station: '수원월드컵경기장', lat: 37.28642, lon: 127.03688 },
+];
+
+/**
+ * Extra open-world 3D landmarks placed on clear sidewalk bays (remaining 6 Suwon subway stations + 3 Hwaseong
+ * Fortress gates beyond 팔달문). Every single operating Suwon station now has a 3D entrance.
+ */
+export const EXTRA_LANDMARKS = [
+  { id: 'st_cheongmyeong', kind: 'subway', name: '청명역', sub: '수인분당선 · K239', line: '수인분당', lat: 37.25996, lon: 127.07951 },
+  { id: 'st_maetan', kind: 'subway', name: '매탄권선역', sub: '수인분당선 · K242', line: '수인분당', lat: 37.25301, lon: 127.04038 },
+  { id: 'st_maegyo', kind: 'subway', name: '매교역', sub: '수인분당선 · K244', line: '수인분당', lat: 37.26548, lon: 127.01569 },
+  { id: 'st_gosaek', kind: 'subway', name: '고색역', sub: '수인분당선 · K246', line: '수인분당', lat: 37.24969, lon: 126.98046 },
+  { id: 'st_omokcheon', kind: 'subway', name: '오목천역', sub: '수인분당선 · K247', line: '수인분당', lat: 37.24331, lon: 126.96374 },
+  { id: 'st_gwanggyo', kind: 'subway', name: '광교역', sub: '신분당선 · D19', line: '신분당', lat: 37.30211, lon: 127.04428 },
+  { id: 'gate_janganmun', kind: 'gate', name: '장안문', sub: '長安門 · 수원화성 북문', lat: 37.29017, lon: 127.01341 },
+  { id: 'gate_hwaseomun', kind: 'gate', name: '화서문', sub: '華西門 · 수원화성 서문', lat: 37.28562, lon: 127.00912 },
+  { id: 'gate_changnyongmun', kind: 'gate', name: '창룡문', sub: '蒼龍門 · 수원화성 동문', lat: 37.28775, lon: 127.02495 },
 ];
 
 /** Streaming chunk edge length in metres */

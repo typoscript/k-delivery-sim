@@ -252,8 +252,37 @@ export class TrafficSystem {
       v.heading = wrapAngle(v.heading + dHead * Math.min(1, clampedDt * 8));
 
       v.wheelSpin += (v.speed * clampedDt) / 0.34;
-      if (v.isBus) this.fleet.setBus(v.renderIndex, v);
-      else this.fleet.setCar(v.renderIndex, v);
+      // Turn signal: blink left (+1) / right (-1) when approaching a >25 deg turn or pulling left around a scooter
+      v.turnSignal = 0;
+      if (v.passTarget > 0.3) {
+        v.turnSignal = 1;
+      } else if (v.nextEdge && v.edgeDist - v.progress < 32) {
+        const na = ACTIVE_MAP_DATA.nodes[v.fromNode];
+        const nb = ACTIVE_MAP_DATA.nodes[v.toNode];
+        const nc = ACTIVE_MAP_DATA.nodes[v.nextEdge.to];
+        const fl = Math.hypot(nb.x - na.x, nb.z - na.z) || 1;
+        const nl = Math.hypot(nc.x - nb.x, nc.z - nb.z) || 1;
+        const fx = (nb.x - na.x) / fl;
+        const fz = (nb.z - na.z) / fl;
+        const nx = (nc.x - nb.x) / nl;
+        const nz = (nc.z - nb.z) / nl;
+        // Three.js +Z forward, +X left -> fz*nx - fx*nz > 0 means left turn
+        const cross = fz * nx - fx * nz;
+        if (cross > 0.42) v.turnSignal = 1;
+        else if (cross < -0.42) v.turnSignal = -1;
+      }
+      const renderState = {
+        x: v.x,
+        z: v.z,
+        heading: v.heading,
+        braking: v.braking,
+        wheelSpin: v.wheelSpin,
+        hazardOn: v.hazardOn,
+        turnSignal: v.turnSignal,
+        blinkOn,
+      };
+      if (v.isBus) this.fleet.setBus(v.renderIndex, renderState);
+      else this.fleet.setCar(v.renderIndex, renderState);
     }
     this.fleet.commit();
 

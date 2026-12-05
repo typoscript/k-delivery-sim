@@ -8,13 +8,19 @@ export interface OsmAdjEdge {
   isMajor: boolean;
 }
 
+/** Korean traffic vehicle body styles (non-bus cars) */
+export type CarBodyStyle = 'sedan' | 'suv' | 'porter' | 'compact';
+
 export interface AiVehicle {
   /** Index into the instanced fleet renderer (car or bus list) */
   renderIndex: number;
   wheelSpin: number;
   hazardOn: boolean;
+  /** Turn signal indicator: 1 = left (+X), -1 = right (-X), 0 = off */
+  turnSignal: -1 | 0 | 1;
   isBus: boolean;
   isTaxi: boolean;
+  bodyStyle: CarBodyStyle;
   driveState: VehicleDriveState;
   fromNode: number;
   toNode: number;

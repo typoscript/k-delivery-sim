@@ -3,7 +3,7 @@ import { clamp } from '../../types';
 import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
 import { VehicleFleetRenderer } from '../VehicleFleetRenderer';
 import type { TrafficSystem } from '../TrafficSystem';
-import { ACTIVE_SPAWN_RADIUS, AiVehicle } from './trafficTypes';
+import { ACTIVE_SPAWN_RADIUS, AiVehicle, CarBodyStyle } from './trafficTypes';
 import { drivingLaneOffset, isOneWayAlong } from '../roadDirections';
 
 export function computeVehicleWorldPose(
@@ -34,15 +34,20 @@ export function computeVehicleWorldPose(
 }
 
 export function spawnTrafficVehicles(host: TrafficSystem): void {
-  const palette: Array<[number, string, boolean]> = [
-    [0xf8fafc, '#f8fafc', false],
-    [0x94a3b8, '#94a3b8', false],
-    [0x1e293b, '#1e293b', false],
-    [0x3b82f6, '#3b82f6', false],
-    [0xf97316, '#f97316', true], // Taxi!
-    [0xe2e8f0, '#e2e8f0', true], // Silver Suwon Taxi!
-    [0xef4444, '#ef4444', false],
-    [0x64748b, '#64748b', false],
+  // Korean street mix: white/silver/dark sedans, orange/silver Suwon taxis, SUVs, 1-ton Porter trucks & compact cars
+  const palette: Array<[number, string, boolean, CarBodyStyle]> = [
+    [0xf8fafc, '#f8fafc', false, 'sedan'],
+    [0x1d4ed8, '#1d4ed8', false, 'porter'], // Iconic Korean blue 1-ton Porter!
+    [0x1e293b, '#1e293b', false, 'suv'],
+    [0x94a3b8, '#94a3b8', false, 'sedan'],
+    [0xf97316, '#f97316', true, 'sedan'], // Orange Taxi
+    [0xf8fafc, '#f8fafc', false, 'porter'], // White 1-ton Bongo/Porter
+    [0xe2e8f0, '#e2e8f0', true, 'sedan'], // Silver Suwon Taxi
+    [0x475569, '#475569', false, 'suv'],
+    [0x6ee7b7, '#6ee7b7', false, 'compact'], // Mint compact Ray/Morning
+    [0x3b82f6, '#3b82f6', false, 'sedan'],
+    [0xfef3c7, '#fef3c7', false, 'compact'], // Cream compact
+    [0x64748b, '#64748b', false, 'suv'],
   ];
 
   let pool = host.majorNodeIds.length > 0 ? host.majorNodeIds : ACTIVE_MAP_DATA.nodes.map((n) => n.id);
@@ -60,16 +65,20 @@ export function spawnTrafficVehicles(host: TrafficSystem): void {
   const busCount = 4;
   const carColors: number[] = [];
   const carTaxi: boolean[] = [];
+  const carStyles: CarBodyStyle[] = [];
   for (let i = busCount; i < total; i++) {
-    const [hex, , isTaxi] = palette[i % palette.length];
+    const [hex, , isTaxi, style] = palette[(i - busCount) % palette.length];
     carColors.push(hex);
     carTaxi.push(isTaxi);
+    carStyles.push(style);
   }
-  host.fleet = new VehicleFleetRenderer(host.root, carColors, carTaxi, busCount);
+  host.fleet = new VehicleFleetRenderer(host.root, carColors, carTaxi, busCount, carStyles);
 
   for (let i = 0; i < total; i++) {
     const isBus = i < busCount;
-    const [, css, isTaxi] = isBus ? [0x059669, '#059669', false] : palette[i % palette.length];
+    const [, css, isTaxi, bodyStyle] = isBus
+      ? ([0x059669, '#059669', false, 'sedan'] as const)
+      : palette[(i - busCount) % palette.length];
 
     const startNode = pool[Math.floor((i * 7) % pool.length)];
     const outs = host.adj[startNode];
@@ -84,8 +93,10 @@ export function spawnTrafficVehicles(host: TrafficSystem): void {
       renderIndex: isBus ? i : i - busCount,
       wheelSpin: 0,
       hazardOn: false,
+      turnSignal: 0,
       isBus,
       isTaxi,
+      bodyStyle,
       driveState: 'CRUISING',
       fromNode: startNode,
       toNode: chosen.to,

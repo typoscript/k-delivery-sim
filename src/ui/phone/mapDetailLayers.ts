@@ -125,6 +125,60 @@ export function drawPlaceNames(f: MapFrame): void {
   }
 }
 
+/** Suwon's 4 administrative districts (구) for full-city overview zoom (WORLD_ORIGIN projected metres) */
+export const SUWON_GU_LABELS: ReadonlyArray<{ n: string; x: number; z: number }> = [
+  { n: '장안구', x: 1670, z: 3260 },
+  { n: '팔달구', x: 960, z: 33 },
+  { n: '권선구', x: 4500, z: -2080 },
+  { n: '영통구', x: -2935, z: -1080 },
+];
+
+/** Major Suwon streams (하천) labelled in blue italic on the navigation map */
+export const SUWON_STREAM_LABELS: ReadonlyArray<{ n: string; x: number; z: number }> = [
+  { n: '수원천', x: 1180, z: 200 },
+  { n: '원천리천', x: -2200, z: -550 },
+  { n: '서호천', x: 3450, z: 750 },
+  { n: '황구지천', x: 6100, z: -1700 },
+];
+
+/** Draws Suwon's 4 Gu names (at full-city overview zoom) and major stream names (at overview/mid zoom) */
+export function drawGuAndStreamNames(f: MapFrame): void {
+  if (!IS_UNIFIED_MAP) return;
+  const { ctx, toX, toY, inView, isNight, effectiveZoom } = f;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Stream names (수원천 · 원천리천 · 서호천 · 황구지천)
+  if (effectiveZoom <= PLACE_LABEL_MAX_ZOOM) {
+    for (const s of SUWON_STREAM_LABELS) {
+      if (!inView(s.x, s.x, s.z, s.z)) continue;
+      upright(f, toX(s.x), toY(s.z), () => {
+        ctx.font = 'italic 800 9.5px sans-serif';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = isNight ? 'rgba(15, 23, 42, 0.85)' : 'rgba(255, 255, 255, 0.9)';
+        ctx.strokeText(s.n, 0, 0);
+        ctx.fillStyle = isNight ? '#38bdf8' : '#0284c7';
+        ctx.fillText(s.n, 0, 0);
+      });
+    }
+  }
+
+  // 4 administrative district (구) watermarks on wide city overview
+  if (effectiveZoom < 0.24) {
+    for (const g of SUWON_GU_LABELS) {
+      if (!inView(g.x, g.x, g.z, g.z)) continue;
+      upright(f, toX(g.x), toY(g.z), () => {
+        ctx.font = '900 13px sans-serif';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = isNight ? 'rgba(15, 23, 42, 0.9)' : 'rgba(255, 255, 255, 0.92)';
+        ctx.strokeText(g.n, 0, 0);
+        ctx.fillStyle = isNight ? 'rgba(148, 163, 184, 0.95)' : 'rgba(51, 65, 85, 0.88)';
+        ctx.fillText(g.n, 0, 0);
+      });
+    }
+  }
+}
+
 /** Rail & subway stations (1호선 · 수인분당선 · 신분당선) with line badges and names at every zoom level */
 export function drawStations(f: MapFrame): void {
   const stations = IS_UNIFIED_MAP ? (SUWON_OPEN_WORLD.stations ?? []) : [];

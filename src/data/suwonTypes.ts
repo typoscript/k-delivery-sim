@@ -4,7 +4,7 @@
 /** The four hand-tuned districts (also the separate ?map=legacy maps) */
 export type LegacyDistrictId = 'ingye' | 'haenggung' | 'suwon_station' | 'gwanggyo';
 /** Work districts of the whole-city open world only (generated spawn / service bays, no legacy map) */
-export type WorkDistrictId = 'yeongtong' | 'skku' | 'jangan' | 'homaesil' | 'seryu';
+export type WorkDistrictId = 'yeongtong' | 'skku' | 'jangan' | 'homaesil' | 'seryu' | 'mangpo' | 'hwaseo' | 'worldcup';
 export type SuwonDistrictId = LegacyDistrictId | WorkDistrictId;
 
 export interface OsmGraphNode {

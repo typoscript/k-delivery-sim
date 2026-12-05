@@ -6,6 +6,7 @@ import {
   PLACE_LABEL_MAX_ZOOM,
   PLACE_SUBURB_ZOOM,
   SHOP_LABEL_ZOOM,
+  drawGuAndStreamNames,
   drawLongHaulTarget,
   drawOneWayArrows,
   drawParkingLots,
@@ -134,5 +135,12 @@ describe('phone map details', () => {
     const strokes = city.calls.filter((c) => c === 'stroke').length;
     expect(strokes).toBeGreaterThan(0);
     expect(strokes).toBeLessThanOrEqual(4);
+
+    drawGuAndStreamNames(city.f);
+    expect(city.texts).toContain('장안구');
+    expect(city.texts).toContain('팔달구');
+    expect(city.texts).toContain('권선구');
+    expect(city.texts).toContain('영통구');
+    expect(city.texts).toContain('수원천');
   });
 });

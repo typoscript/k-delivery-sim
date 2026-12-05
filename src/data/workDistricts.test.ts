@@ -40,14 +40,16 @@ describe('work districts (open world)', () => {
     }
   });
 
-  it('five more districts in the [P] list and the district goals, one of them nearest to its own station', () => {
-    expect(work.map((w) => w.id)).toEqual(['yeongtong', 'skku', 'jangan', 'homaesil', 'seryu']);
-    expect(SELECTABLE_DISTRICTS).toHaveLength(9);
-    expect(deliverableDistricts()).toHaveLength(9);
+  it('eight more districts in the [P] list and the district goals, each nearest to its own station', () => {
+    expect(work.map((w) => w.id)).toEqual(['yeongtong', 'skku', 'jangan', 'homaesil', 'seryu', 'mangpo', 'hwaseo', 'worldcup']);
+    expect(SELECTABLE_DISTRICTS).toHaveLength(12);
+    expect(deliverableDistricts()).toHaveLength(12);
     for (const w of work) {
       expect(nearestDistrictId(w.station.x, w.station.z)).toBe(w.id);
       expect(districtSpawnOf(w.id as never)?.playerSpawn).toEqual(w.playerSpawn);
     }
+    // Every extra landmark (6 remaining stations + 3 Hwaseong gates) also got a clear sidewalk bay
+    expect(SUWON_OPEN_WORLD.extraLandmarks).toHaveLength(9);
   });
 
   it('spawns on a road near the station; repair shop and store off the road and out of buildings', () => {

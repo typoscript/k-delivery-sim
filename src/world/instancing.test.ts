@@ -45,19 +45,30 @@ describe('mergeStaticByMaterial', () => {
 });
 
 describe('VehicleFleetRenderer', () => {
-  it('draws the whole fleet with a fixed number of instanced meshes', () => {
+  it('draws the whole fleet with a fixed number of instanced meshes (including turn signals and body styles)', () => {
     const root = new THREE.Group();
     const fleet = new VehicleFleetRenderer(root, [0xffffff, 0x111111, 0xf97316], [false, false, true], 2);
     const instanced = meshes(root).filter((m) => (m as THREE.InstancedMesh).isInstancedMesh);
     expect(instanced).toHaveLength(fleet.drawCalls);
-    expect(fleet.drawCalls).toBe(13);
+    expect(fleet.drawCalls).toBe(16);
+
+    const mixedRoot = new THREE.Group();
+    const mixed = new VehicleFleetRenderer(
+      mixedRoot,
+      [0xffffff, 0x1d4ed8, 0x1e293b, 0x6ee7b7],
+      [false, false, false, false],
+      1,
+      ['sedan', 'porter', 'suv', 'compact']
+    );
+    const mixedInst = meshes(mixedRoot).filter((m) => (m as THREE.InstancedMesh).isInstancedMesh);
+    expect(mixedInst).toHaveLength(mixed.drawCalls);
   });
 
-  it('places each vehicle and its 4 wheels, and lights brakes per car', () => {
+  it('places each vehicle and its 4 wheels, and lights brakes and turn signals per car', () => {
     const root = new THREE.Group();
     const fleet = new VehicleFleetRenderer(root, [0xffffff, 0x111111], [false, true], 0);
-    fleet.setCar(0, { x: 10, z: 20, heading: Math.PI / 2, braking: false, wheelSpin: 0 });
-    fleet.setCar(1, { x: -5, z: 3, heading: 0, braking: true, wheelSpin: 1.2 });
+    fleet.setCar(0, { x: 10, z: 20, heading: Math.PI / 2, braking: false, wheelSpin: 0, turnSignal: 1, blinkOn: true });
+    fleet.setCar(1, { x: -5, z: 3, heading: 0, braking: true, wheelSpin: 1.2, turnSignal: -1, blinkOn: true });
     fleet.commit();
     const all = meshes(root) as THREE.InstancedMesh[];
     const body = all[0];
@@ -75,6 +86,15 @@ describe('VehicleFleetRenderer', () => {
     const c1 = new THREE.Color();
     brake.getColorAt(0, c0);
     brake.getColorAt(1, c1);
+    expect(c1.r).toBeGreaterThan(c0.r * 2);
+    // car 0 blinking left signal, car 1 blinking right signal
+    const sigL = all[6];
+    const sigR = all[7];
+    sigL.getColorAt(0, c0);
+    sigL.getColorAt(1, c1);
+    expect(c0.r).toBeGreaterThan(c1.r * 2);
+    sigR.getColorAt(0, c0);
+    sigR.getColorAt(1, c1);
     expect(c1.r).toBeGreaterThan(c0.r * 2);
     // non-taxi car 0 has a collapsed (invisible) roof cap, taxi car 1 a real one
     const cap = all[4];

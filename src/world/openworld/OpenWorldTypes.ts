@@ -110,6 +110,15 @@ export interface LegacyDistrictData {
   serviceSpots: { gas: OsmServiceSpot; repair: OsmServiceSpot };
 }
 
+export interface ExtraLandmarkData {
+  id: string;
+  kind: 'subway' | 'gate';
+  name: string;
+  sub: string;
+  line?: StationLineId;
+  spot: OsmServiceSpot;
+}
+
 /** Always-loaded open-world data (public/map/suwon/world.json) */
 export interface OpenWorldData {
   meta: {
@@ -127,8 +136,10 @@ export interface OpenWorldData {
   /** Marked pedestrian crossings away from the signalized junctions (OSM), snapped onto their road */
   crossings?: CrossingData[];
   legacyDistricts: LegacyDistrictData[];
-  /** Work districts beyond the hand-tuned four (영통·성균관대·장안·호매실·세류): spawn, station and service bays */
+  /** Work districts beyond the hand-tuned four (영통·성균관대·장안·호매실·세류·망포·화서·월드컵경기장): spawn, station and service bays */
   workDistricts?: WorkDistrictData[];
+  /** Extra open-world 3D landmarks (remaining subway stations + 3 Hwaseong fortress gates) */
+  extraLandmarks?: ExtraLandmarkData[];
   /** Neighbourhood names (OSM place = quarter / neighbourhood: 동, suburb: 구) for area names outside the districts */
   places?: Array<{ n: string; x: number; z: number; k: 'q' | 's' }>;
   /** Rail & subway stations inside Suwon (OSM railway=station) for the navigation map */
