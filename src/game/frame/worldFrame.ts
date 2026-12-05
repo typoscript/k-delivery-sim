@@ -176,6 +176,7 @@ export function stepWorldFrame(ctx: GameContext, hooks: GameLoopHooks, loop: Loo
       const activeShopIds = new Set(delivery.activeMissions.map((m) => m.order.shop.id));
       world.updateStoreRiders(dt, rx, rz, false, activeShopIds);
       world.updateNightLandmarkLights(rx, rz, false);
+      world.updateSkyDome(elapsed, rx, rz, false);
       world.updateStreetStalls(dt, rx, rz, false);
       world.updateGroundSignalLeds(traffic.signalState, elapsed, ctx.weather.rainIntensity, rx, rz, false);
       world.updateWetSpray(dt, false, isRiding, ctx.weather.rainIntensity, scooterPhysics.state);

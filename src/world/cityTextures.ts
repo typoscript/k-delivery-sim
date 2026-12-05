@@ -715,17 +715,18 @@ export function createNightWindowEmissiveTexture(
   cols = 4,
   rows = 6,
   litChance = 0.52,
-  palette: string[] = ['#fde68a', '#fef3c7', '#bae6fd', '#fed7aa']
+  palette: string[] = ['#fde68a', '#fef3c7', '#e0f2fe', '#fed7aa', '#f1f5f9']
 ): THREE.CanvasTexture {
+  const S = 512;
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = S;
+  c.height = S;
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, S, S);
 
-  const cw = 256 / cols;
-  const rh = 256 / rows;
+  const cw = S / cols;
+  const rh = S / rows;
   let seed = cols * 37 + rows * 91;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -735,8 +736,29 @@ export function createNightWindowEmissiveTexture(
   for (let r = 0; r < rows; r++) {
     for (let col = 0; col < cols; col++) {
       if (rand() < litChance) {
-        ctx.fillStyle = palette[Math.floor(rand() * palette.length)];
-        ctx.fillRect(col * cw + 8, r * rh + 7, cw - 16, rh - 16);
+        const x = col * cw + 14;
+        const y = r * rh + 12;
+        const w = cw - 28;
+        const h = rh - 26;
+        const colHex = palette[Math.floor(rand() * palette.length)];
+        // Warm ceiling-to-floor interior lighting gradient inside each lit Korean room
+        const grad = ctx.createLinearGradient(x, y, x, y + h);
+        grad.addColorStop(0, colHex);
+        grad.addColorStop(0.75, colHex);
+        grad.addColorStop(1, 'rgba(30, 30, 35, 0.35)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, w, h);
+
+        // Occasional drawn curtains / window sash silhouette for real apartment depth
+        if (rand() < 0.42) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+          const curtainW = w * (0.24 + rand() * 0.24);
+          if (rand() < 0.5) ctx.fillRect(x, y, curtainW, h);
+          else ctx.fillRect(x + w - curtainW, y, curtainW, h);
+        }
+        // Subtle window mullion divider
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+        ctx.fillRect(x + w * 0.5 - 1.5, y, 3, h);
       }
     }
   }
@@ -777,7 +799,8 @@ export function createBuildingMaterials(): BuildingMaterialSet {
     map: apt.map,
     bumpMap: apt.bumpMap,
     bumpScale: 0.18,
-    emissiveMap: createNightWindowEmissiveTexture(5, 8, 0.46, ['#fde68a', '#fef3c7', '#ffedd5']),
+    // Realistic Korean apartment night mix: cool-white fluorescent living rooms + warm yellow bedrooms
+    emissiveMap: createNightWindowEmissiveTexture(5, 8, 0.48, ['#f1f5f9', '#e0f2fe', '#fde68a', '#fef3c7', '#fed7aa']),
     emissive: 0xffffff,
     emissiveIntensity: 0,
     roughness: 0.72,
@@ -786,7 +809,7 @@ export function createBuildingMaterials(): BuildingMaterialSet {
     map: villa.map,
     bumpMap: villa.bumpMap,
     bumpScale: 0.22,
-    emissiveMap: createNightWindowEmissiveTexture(3, 4, 0.54, ['#fde68a', '#fed7aa', '#fef9c3']),
+    emissiveMap: createNightWindowEmissiveTexture(3, 4, 0.56, ['#fde68a', '#fed7aa', '#f1f5f9', '#e0f2fe', '#fef9c3']),
     emissive: 0xffffff,
     emissiveIntensity: 0,
     roughness: 0.84,

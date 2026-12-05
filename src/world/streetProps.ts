@@ -17,7 +17,17 @@ import { chunkCoordOf, chunkKey } from './openworld/ChunkGrid';
 import type { OsmGraphEdge, OsmGraphNode } from '../data/suwonTypes';
 import type { MapDetail } from './openworld/ChunkMeshBuilder';
 
-export type StreetPropKind = 'tree' | 'pole' | 'lamp' | 'fence' | 'bollard' | 'hydrant' | 'utility_box' | 'bin' | 'sign_post';
+export type StreetPropKind =
+  | 'tree'
+  | 'pole'
+  | 'lamp'
+  | 'fence'
+  | 'bollard'
+  | 'hydrant'
+  | 'utility_box'
+  | 'bin'
+  | 'sign_post'
+  | 'mirror';
 const STREET_PROP_KINDS: readonly StreetPropKind[] = [
   'tree',
   'pole',
@@ -28,6 +38,7 @@ const STREET_PROP_KINDS: readonly StreetPropKind[] = [
   'utility_box',
   'bin',
   'sign_post',
+  'mirror',
 ];
 
 export interface StreetPropPlacement {
@@ -131,10 +142,19 @@ export function planStreetProps(
           if (tFence > trimA && tFence < len - trimB && curbOffset(fxPos, fzPos) >= 0.3) {
             out.push({ kind: 'fence', x: fxPos, z: fzPos, heading, v: 0 });
           }
+          // Second continuous guardrail section on widest bus-lane boulevards
+          const tFence2 = tFence < len / 2 ? tFence + 2.6 : tFence - 2.6;
+          if (e.width >= 14.5 && tFence2 > trimA && tFence2 < len - trimB) {
+            const f2x = a.x + fx * tFence2 + rx * (side * (hw + 0.42));
+            const f2z = a.z + fz * tFence2 + rz * (side * (hw + 0.42));
+            if (curbOffset(f2x, f2z) >= 0.3) {
+              out.push({ kind: 'fence', x: f2x, z: f2z, heading, v: 0 });
+            }
+          }
           const bxPos = a.x + fx * tBollard + rx * (side * (hw + 0.55));
           const bzPos = a.z + fz * tBollard + rz * (side * (hw + 0.55));
           if (tBollard > 2 && tBollard < len - 2 && curbOffset(bxPos, bzPos) >= 0.35) {
-            out.push({ kind: 'bollard', x: bxPos, z: bzPos, heading, v: 0 });
+            out.push({ kind: 'bollard', x: bxPos, z: bzPos, heading, v: side > 0 ? 1 : 0 });
           }
         }
         // One traffic sign post on the right-hand entry/exit side (speed limit / one-way / school zone)
@@ -188,6 +208,12 @@ export function planStreetProps(
         }
         prev = pole;
       }
+      // Iconic Korean orange convex blind-spot safety mirror (도로 반사경) at ~22% of alley corners
+      const mx = a.x + fx * (trimA + 1.2) + rx * (-side * (hw + 0.55));
+      const mz = a.z + fz * (trimA + 1.2) + rz * (-side * (hw + 0.55));
+      if (curbOffset(mx, mz) >= 0.35 && hash01(mx, mz, 37) < 0.22) {
+        out.push({ kind: 'mirror', x: mx, z: mz, heading: heading + (side > 0 ? 0.65 : -0.65), v: 0 });
+      }
     }
   }
   return out;
@@ -224,9 +250,17 @@ const BIN_LID = new THREE.BoxGeometry(0.66, 0.16, 0.56);
 const SIGN_POLE = new THREE.BoxGeometry(0.07, 2.65, 0.07);
 const SIGN_RIM = new THREE.BoxGeometry(0.66, 0.66, 0.05);
 const SIGN_FACE = new THREE.BoxGeometry(0.5, 0.5, 0.06);
+const MIRROR_POLE = new THREE.BoxGeometry(0.08, 2.75, 0.08);
+const MIRROR_HOOD = new THREE.BoxGeometry(0.76, 0.76, 0.14);
+const MIRROR_GLASS = new THREE.BoxGeometry(0.6, 0.6, 0.06);
 
-const FENCE_COLOR = new THREE.Color(0xd1d5db);
-const BOLLARD_COLOR = new THREE.Color(0x334155);
+const FENCE_COLOR = new THREE.Color(0xe2e8f0);
+const BOLLARD_COLOR = new THREE.Color(0x94a3b8);
+const BOLLARD_DARK = new THREE.Color(0x334155);
+const MIRROR_ORANGE = new THREE.Color(0xf97316);
+const MIRROR_CHROME = new THREE.Color(0xdbeafe);
+/** Sidewalk deck top height so street furniture stands right on the raised Korean sidewalk */
+const SIDEWALK_PROP_Y = 0.16;
 const REFLECT_YELLOW = new THREE.Color(0xfacc15);
 const HYDRANT_RED = new THREE.Color(0xdc2626);
 const UBOX_BASE_COLOR = new THREE.Color(0x94a3b8);
@@ -269,29 +303,40 @@ export function streetPropParts(props: readonly StreetPropPlacement[]): ColoredP
       const fx = Math.sin(p.heading);
       const fz = Math.cos(p.heading);
       for (const along of [-1.15, 1.15]) {
-        parts.push({ geometry: FENCE_POST, matrix: m4(p.x + fx * along, 0.44, p.z + fz * along, p.heading), color: FENCE_COLOR });
+        parts.push({ geometry: FENCE_POST, matrix: m4(p.x + fx * along, SIDEWALK_PROP_Y + 0.44, p.z + fz * along, p.heading), color: FENCE_COLOR });
       }
-      parts.push({ geometry: FENCE_RAIL, matrix: m4(p.x, 0.82, p.z, p.heading), color: FENCE_COLOR });
-      parts.push({ geometry: FENCE_RAIL, matrix: m4(p.x, 0.46, p.z, p.heading), color: FENCE_COLOR });
+      parts.push({ geometry: FENCE_RAIL, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.82, p.z, p.heading), color: FENCE_COLOR });
+      parts.push({ geometry: FENCE_RAIL, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.46, p.z, p.heading), color: FENCE_COLOR });
     } else if (p.kind === 'bollard') {
-      parts.push({ geometry: BOLLARD_BODY, matrix: m4(p.x, 0.39, p.z, p.heading), color: BOLLARD_COLOR });
-      parts.push({ geometry: BOLLARD_BAND, matrix: m4(p.x, 0.62, p.z, p.heading), color: REFLECT_YELLOW });
+      parts.push({
+        geometry: BOLLARD_BODY,
+        matrix: m4(p.x, SIDEWALK_PROP_Y + 0.39, p.z, p.heading),
+        color: p.v > 0.5 ? BOLLARD_COLOR : BOLLARD_DARK,
+      });
+      parts.push({ geometry: BOLLARD_BAND, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.62, p.z, p.heading), color: REFLECT_YELLOW });
     } else if (p.kind === 'hydrant') {
-      parts.push({ geometry: HYDRANT_BODY, matrix: m4(p.x, 0.34, p.z, p.heading), color: HYDRANT_RED });
-      parts.push({ geometry: HYDRANT_CAP, matrix: m4(p.x, 0.62, p.z, p.heading), color: HYDRANT_RED });
+      parts.push({ geometry: HYDRANT_BODY, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.34, p.z, p.heading), color: HYDRANT_RED });
+      parts.push({ geometry: HYDRANT_CAP, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.62, p.z, p.heading), color: HYDRANT_RED });
     } else if (p.kind === 'utility_box') {
-      parts.push({ geometry: UBOX_BASE, matrix: m4(p.x, 0.09, p.z, p.heading), color: UBOX_BASE_COLOR });
-      parts.push({ geometry: UBOX_BODY, matrix: m4(p.x, 0.72, p.z, p.heading), color: UBOX_COLOR });
+      parts.push({ geometry: UBOX_BASE, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.09, p.z, p.heading), color: UBOX_BASE_COLOR });
+      parts.push({ geometry: UBOX_BODY, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.72, p.z, p.heading), color: UBOX_COLOR });
     } else if (p.kind === 'bin') {
       const col = p.v < 0.6 ? BIN_GREEN : BIN_BLUE;
-      parts.push({ geometry: BIN_BODY, matrix: m4(p.x, 0.525, p.z, p.heading), color: col });
-      parts.push({ geometry: BIN_LID, matrix: m4(p.x, 1.12, p.z, p.heading), color: BOLLARD_COLOR });
+      parts.push({ geometry: BIN_BODY, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.525, p.z, p.heading), color: col });
+      parts.push({ geometry: BIN_LID, matrix: m4(p.x, SIDEWALK_PROP_Y + 1.12, p.z, p.heading), color: BOLLARD_DARK });
     } else if (p.kind === 'sign_post') {
-      parts.push({ geometry: SIGN_POLE, matrix: m4(p.x, 1.325, p.z, p.heading), color: POLE_COLOR });
+      parts.push({ geometry: SIGN_POLE, matrix: m4(p.x, SIDEWALK_PROP_Y + 1.325, p.z, p.heading), color: POLE_COLOR });
       const rimCol = p.v < 0.35 ? SIGN_BLUE : p.v < 0.75 ? SIGN_RED : REFLECT_YELLOW;
       const faceCol = p.v < 0.35 ? SIGN_BLUE : p.v < 0.75 ? SIGN_WHITE : REFLECT_YELLOW;
-      parts.push({ geometry: SIGN_RIM, matrix: m4(p.x, 2.48, p.z, p.heading), color: rimCol });
-      parts.push({ geometry: SIGN_FACE, matrix: m4(p.x, 2.48, p.z, p.heading), color: faceCol });
+      parts.push({ geometry: SIGN_RIM, matrix: m4(p.x, SIDEWALK_PROP_Y + 2.48, p.z, p.heading), color: rimCol });
+      parts.push({ geometry: SIGN_FACE, matrix: m4(p.x, SIDEWALK_PROP_Y + 2.48, p.z, p.heading), color: faceCol });
+    } else if (p.kind === 'mirror') {
+      // Korean orange convex alley traffic mirror (도로 반사경)
+      parts.push({ geometry: MIRROR_POLE, matrix: m4(p.x, SIDEWALK_PROP_Y + 1.375, p.z), color: MIRROR_ORANGE });
+      parts.push({ geometry: MIRROR_HOOD, matrix: m4(p.x, SIDEWALK_PROP_Y + 2.75, p.z, p.heading), color: MIRROR_ORANGE });
+      const mfX = Math.sin(p.heading) * 0.06;
+      const mfZ = Math.cos(p.heading) * 0.06;
+      parts.push({ geometry: MIRROR_GLASS, matrix: m4(p.x + mfX, SIDEWALK_PROP_Y + 2.75, p.z + mfZ, p.heading), color: MIRROR_CHROME });
     } else {
       parts.push({ geometry: POLE, matrix: m4(p.x, 4.5, p.z), color: POLE_COLOR });
       // cross arm across the alley

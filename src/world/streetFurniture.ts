@@ -4,9 +4,54 @@ import { excludeFromMirrors, freezeStatic } from './renderLayers';
 import { buildInstanced, mergeStaticByMaterial, placeMatrix, NEARBY_INSTANCES } from './instancing';
 import { ACTIVE_MAP_DATA } from '../data/suwonDistricts';
 import { createSignTexture, createLampPoolTexture } from './cityTextures';
+import { activeRoadProximity } from './roadProximity';
 import type { CityWorld } from './CityWorld';
 
-/** Builds 8 real Suwon City Hall Station / NewCore / Ingye bus stops from OSM */
+function createBitDisplayTexture(stopName: string): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 192;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(0, 0, 192, 256);
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillRect(0, 0, 192, 46);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('수원 버스 도착안내', 96, 22);
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillStyle = '#bfdbfe';
+  ctx.fillText(stopName.slice(0, 11), 96, 40);
+
+  // Classic Korean amber/green LED bus arrival lines
+  const rows = [
+    { num: '13-1', eta: '곧 도착', col: '#ef4444' },
+    { num: '92', eta: '3분 (2정거장)', col: '#facc15' },
+    { num: '7-2', eta: '6분 (4정거장)', col: '#4ade80' },
+    { num: '3000', eta: '9분 · 여유', col: '#38bdf8' },
+  ];
+  rows.forEach((r, idx) => {
+    const y = 78 + idx * 42;
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(8, y - 20, 176, 34);
+    ctx.fillStyle = r.col;
+    ctx.font = 'bold 20px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(r.num, 16, y + 3);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(r.eta, 178, y + 2);
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Builds real Suwon bus stop shelters with glowing Korean BIT arrival displays */
 export function buildBusStops(host: CityWorld): void {
   const steelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35 });
   const glassMat = new THREE.MeshStandardMaterial({
@@ -16,6 +61,7 @@ export function buildBusStops(host: CityWorld): void {
     roughness: 0.15,
   });
   const benchMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.65 });
+  const bitFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.35 });
 
   for (const bs of ACTIVE_MAP_DATA.busStops) {
     host.busStops.push({
@@ -30,7 +76,7 @@ export function buildBusStops(host: CityWorld): void {
 
     const buildShelter = () => {
     const g = new THREE.Group();
-    g.position.set(bs.shelterX, 0.05, bs.shelterZ);
+    g.position.set(bs.shelterX, 0.16, bs.shelterZ);
     g.rotation.y = bs.facingHeading;
 
     const roof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.14, 1.6), steelMat);
@@ -45,13 +91,30 @@ export function buildBusStops(host: CityWorld): void {
     });
     const signBoard = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.55, 0.12), signMat);
     signBoard.position.set(0, 2.95, 0.65);
-    g.add(roof, backGlass, bench, signBoard);
+
+    // Korean Bus Information Terminal (BIT LED arrival screen) standing beside the shelter
+    const bitPole = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.35, 0.16), bitFrameMat);
+    bitPole.position.set(2.45, 1.175, 0.2);
+    const bitCabinet = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 0.2), bitFrameMat);
+    bitCabinet.position.set(2.45, 1.92, 0.2);
+    const bitTex = createBitDisplayTexture(bs.name);
+    const bitScreenMat = bitTex ? new THREE.MeshBasicMaterial({ map: bitTex }) : null;
+    const bitScreen = bitScreenMat
+      ? new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.78), bitScreenMat)
+      : null;
+    if (bitScreen) bitScreen.position.set(2.45, 1.92, 0.31);
+
+    g.add(roof, backGlass, bench, signBoard, bitPole, bitCabinet);
+    if (bitScreen) g.add(bitScreen);
     const dispose = () => {
-      for (const m of [roof, backGlass, bench, signBoard]) m.geometry.dispose();
+      for (const m of [roof, backGlass, bench, signBoard, bitPole, bitCabinet]) m.geometry.dispose();
+      bitScreen?.geometry.dispose();
       // geometries created by the per-material merge
       g.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose());
       signMat.map?.dispose();
       signMat.dispose();
+      bitScreenMat?.map?.dispose();
+      bitScreenMat?.dispose();
     };
     return { object: g, dispose };
     };
@@ -76,9 +139,20 @@ export function buildStreetLamps(host: CityWorld): void {
   const lampGeo = new THREE.BoxGeometry(0.52, 0.14, 0.26);
 
   const lampPositions: Array<[number, number]> = [];
+  const prox = activeRoadProximity();
   for (const n of ACTIVE_MAP_DATA.nodes) {
     if (!n.isSignal) continue;
-    lampPositions.push([n.x + 8.0, n.z + 8.0], [n.x - 8.0, n.z - 8.0]);
+    for (const sign of [1, -1]) {
+      for (let step = 0; step < 7; step++) {
+        const d = 8.0 + step * 1.4;
+        const lx = n.x + sign * d;
+        const lz = n.z + sign * d;
+        if (prox.curbOffset(lx, lz) >= 0.45) {
+          lampPositions.push([lx, lz]);
+          break;
+        }
+      }
+    }
   }
   const poolMat = new THREE.MeshBasicMaterial({
     map: createLampPoolTexture(),

@@ -7,6 +7,7 @@ import { buildInstanced, placeMatrix, NEARBY_INSTANCES } from '../instancing';
 const SIGNAL_DRAW_RADIUS_M = 320;
 import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
 import { getSignalAxis, signalNodesNear } from '../TrafficRules';
+import { activeRoadProximity } from '../roadProximity';
 import type { SignalColor, SignalStateSnapshot, TrafficSystem } from '../TrafficSystem';
 import { CYCLE_DURATION } from './trafficTypes';
 import { MID_BLOCK_CROSSINGS, midBlockPhaseNow } from './midBlockSignals';
@@ -85,6 +86,94 @@ export function checkPlayerRedLight(
   host.prevPlayerZ = playerZ;
 }
 
+export interface SignalCornerPlacement {
+  x: number;
+  z: number;
+  rotY: number;
+  isNS: boolean;
+}
+
+/**
+ * Computes sidewalk-safe corner spots for traffic signal gantries around a signalized intersection:
+ * places up to 1 NS-axis and 1 EW-axis pole strictly outside all road edges (`curbOffset >= 0.45m`),
+ * with the cantilever arm extending over the oncoming lane. Never plants a pole on asphalt.
+ */
+export function computeSignalCorners(
+  nodes: readonly { id: number; x: number; z: number; isSignal: boolean }[],
+  edges: readonly { a: number; b: number; width: number }[],
+  curbOffset: (x: number, z: number) => number,
+): SignalCornerPlacement[] {
+  const incident: Array<Array<{ fx: number; fz: number; width: number }>> = Array.from({ length: nodes.length }, () => []);
+  const maxW = new Float32Array(nodes.length);
+  for (const e of edges) {
+    const na = nodes[e.a];
+    const nb = nodes[e.b];
+    if (!na || !nb) continue;
+    const dx = nb.x - na.x;
+    const dz = nb.z - na.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 2) continue;
+    const fx = dx / len;
+    const fz = dz / len;
+    if (na.isSignal) {
+      incident[e.a].push({ fx, fz, width: e.width });
+      if (e.width > maxW[e.a]) maxW[e.a] = e.width;
+    }
+    if (nb.isSignal) {
+      incident[e.b].push({ fx: -fx, fz: -fz, width: e.width });
+      if (e.width > maxW[e.b]) maxW[e.b] = e.width;
+    }
+  }
+
+  const out: SignalCornerPlacement[] = [];
+  for (const n of nodes) {
+    if (!n.isSignal) continue;
+    const branches = incident[n.id];
+    const doneAxis = { ns: false, ew: false };
+    const backBase = Math.max(6.8, maxW[n.id] * 0.58 + 1.2);
+
+    // Prefer wider branches first so the gantry stands beside the primary road approach
+    const sorted = [...branches].sort((a, b) => b.width - a.width);
+    for (const br of sorted) {
+      const axis = getSignalAxis(n.id, br.fx, br.fz);
+      if (doneAxis[axis]) continue;
+      // Right-hand side when looking outward along branch (fx, fz): right = (-fz, fx)
+      const rx = -br.fz;
+      const rz = br.fx;
+      let placed: SignalCornerPlacement | null = null;
+
+      // Try both sides of the branch, stepping outward onto the sidewalk until clear of EVERY road edge
+      for (const side of [1, -1]) {
+        for (let step = 0; step < 9; step++) {
+          const back = backBase + step * 1.1;
+          const off = br.width * 0.5 + 0.85 + step * 0.9;
+          const cx = n.x + br.fx * back + rx * side * off;
+          const cz = n.z + br.fz * back + rz * side * off;
+          if (curbOffset(cx, cz) >= 0.45) {
+            // Local arm extends along -Z (z = -1.7..-3.1): point -Z toward the road centerline beside (cx, cz)
+            const roadX = n.x + br.fx * back;
+            const roadZ = n.z + br.fz * back;
+            const toRoadX = roadX - cx;
+            const toRoadZ = roadZ - cz;
+            // Local -Z in world space is (-sin(rotY), -cos(rotY)) -> rotY = atan2(-toRoadX, -toRoadZ)
+            const rotY = Math.atan2(-toRoadX, -toRoadZ);
+            placed = { x: cx, z: cz, rotY, isNS: axis === 'ns' };
+            break;
+          }
+        }
+        if (placed) break;
+      }
+
+      if (placed) {
+        doneAxis[axis] = true;
+        out.push(placed);
+      }
+      if (doneAxis.ns && doneAxis.ew) break;
+    }
+  }
+  return out;
+}
+
 export function buildTrafficSignals(host: TrafficSystem): void {
   const poleMat = new THREE.MeshStandardMaterial({
     color: 0x334155,
@@ -100,8 +189,7 @@ export function buildTrafficSignals(host: TrafficSystem): void {
   const boxGeo = new THREE.BoxGeometry(1.5, 0.48, 0.26);
   const lampGeo = new THREE.CircleGeometry(0.14, 10);
 
-  // Every gantry part is ONE InstancedMesh for the whole city (was ~11 meshes per gantry,
-  // 940 gantries): pole, arm, housing and the 3 lamp colours per signal phase.
+  // Every gantry part is ONE InstancedMesh for the whole city: pole, arm, housing and the 3 lamp colours per phase.
   const poleM: THREE.Matrix4[] = [];
   const armM: THREE.Matrix4[] = [];
   const boxM: THREE.Matrix4[] = [];
@@ -110,27 +198,22 @@ export function buildTrafficSignals(host: TrafficSystem): void {
     ew: [[], [], []] as THREE.Matrix4[][],
   };
   const flip = new THREE.Matrix4().makeRotationY(Math.PI);
-  for (const n of ACTIVE_MAP_DATA.nodes) {
-    if (!n.isSignal) continue;
-    // Place 2 diagonal corner signal gantries at each signalized Suwon intersection
-    const corners: Array<[number, number, number, boolean]> = [
-      [n.x + 7.2, n.z + 7.2, 0, true],
-      [n.x - 7.2, n.z - 7.2, Math.PI / 2, false],
-    ];
-    for (const [cx, cz, rotY, isNS] of corners) {
-      const base = placeMatrix(cx, 0, cz, rotY);
-      poleM.push(base.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.7, 0)));
-      armM.push(base.clone().multiply(new THREE.Matrix4().makeTranslation(0, 5.2, -1.7)));
-      boxM.push(base.clone().multiply(new THREE.Matrix4().makeTranslation(0, 5.15, -3.1)));
-      const lamps = isNS ? lampM.ns : lampM.ew;
-      for (const faceDir of [-1, 1]) {
-        const zOff = -3.1 + faceDir * 0.14;
-        [-0.46, 0, 0.46].forEach((lx, ci) => {
-          const local = new THREE.Matrix4().makeTranslation(lx, 5.15, zOff);
-          if (faceDir < 0) local.multiply(flip);
-          lamps[ci].push(base.clone().multiply(local));
-        });
-      }
+  const prox = activeRoadProximity();
+  const corners = computeSignalCorners(ACTIVE_MAP_DATA.nodes, ACTIVE_MAP_DATA.edges, (x, z) => prox.curbOffset(x, z));
+
+  for (const { x: cx, z: cz, rotY, isNS } of corners) {
+    const base = placeMatrix(cx, 0, cz, rotY);
+    poleM.push(base.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.7, 0)));
+    armM.push(base.clone().multiply(new THREE.Matrix4().makeTranslation(0, 5.2, -1.7)));
+    boxM.push(base.clone().multiply(new THREE.Matrix4().makeTranslation(0, 5.15, -3.1)));
+    const lamps = isNS ? lampM.ns : lampM.ew;
+    for (const faceDir of [-1, 1]) {
+      const zOff = -3.1 + faceDir * 0.14;
+      [-0.46, 0, 0.46].forEach((lx, ci) => {
+        const local = new THREE.Matrix4().makeTranslation(lx, 5.15, zOff);
+        if (faceDir < 0) local.multiply(flip);
+        lamps[ci].push(base.clone().multiply(local));
+      });
     }
   }
   const parts: THREE.InstancedMesh[] = [

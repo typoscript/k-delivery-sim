@@ -16,6 +16,7 @@ import { NightLandmarkLights } from './nightLighting';
 import { StreetFoodStalls } from './streetStalls';
 import { WetSprayParticles } from './wetSpray';
 import { GroundSignalLeds } from './traffic/groundSignalLeds';
+import { SkyDome } from './skyDome';
 import type { SignalStateSnapshot } from './TrafficSystem';
 import { isWadingAt } from './streamPaths';
 import type { WaterLineData } from './openworld/OpenWorldTypes';
@@ -527,6 +528,15 @@ export class CityWorld {
 
   /** Korean evening/night street food stalls (포장마차 · 붕어빵 노점, lazy pool) */
   private streetStalls: StreetFoodStalls | null = null;
+
+  /** Procedural atmospheric gradient sky dome with clouds, sun/moon glow & stars (lazy 1 draw call) */
+  private skyDome: SkyDome | null = null;
+
+  /** Updates the sky dome to match current time-of-day, weather, season, and player position */
+  public updateSkyDome(elapsed: number, playerX: number, playerZ: number, inCorridor: boolean): void {
+    if (!this.skyDome) this.skyDome = new SkyDome(this.root);
+    this.skyDome.update(elapsed, this.sky.currentNightness, this.weatherMode, this.sky.season, playerX, playerZ, inCorridor);
+  }
 
   /** Updates evening/night pojangmacha & bungeoppang stalls along nearby commercial streets */
   public updateStreetStalls(dt: number, playerX: number, playerZ: number, inCorridor: boolean): void {

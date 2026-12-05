@@ -2,9 +2,9 @@
 
 exports[`CityWorld build (legacy district map) > builds the same scene every time 1`] = `
 {
-  "hash": 1291773158,
-  "instances": 1080,
-  "meshes": 1295,
-  "vertices": 30601,
+  "hash": 1397209453,
+  "instances": 1071,
+  "meshes": 1319,
+  "vertices": 31017,
 }
 `;

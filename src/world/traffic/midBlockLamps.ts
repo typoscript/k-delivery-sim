@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { MID_BLOCK_CROSSINGS, midBlockPhaseNow } from './midBlockSignals';
 import { excludeFromMirrors } from '../renderLayers';
+import { activeRoadProximity } from '../roadProximity';
 
 const LAMP_COLORS = {
   red: new THREE.Color(0xef4444),
@@ -49,14 +50,30 @@ export class MidBlockLamps {
     const e = new THREE.Euler();
     const one = new THREE.Vector3(1, 1, 1);
     const p = new THREE.Vector3();
+    const zero = new THREE.Vector3(0, 0, 0);
+    const prox = activeRoadProximity();
     MID_BLOCK_CROSSINGS.forEach((c, i) => {
       const ux = Math.sin(c.h);
       const uz = Math.cos(c.h);
       for (const side of [1, -1]) {
         const k = i * 2 + (side > 0 ? 0 : 1);
-        // right of travel along side*u is side*r = side * (-uz, ux): traffic on this side approaches from -side*u
-        const bx = c.x + -uz * side * (c.w / 2 + 0.7);
-        const bz = c.z + ux * side * (c.w / 2 + 0.7);
+        // Step outward onto the sidewalk until clear of any intersecting road edge
+        let bx = c.x + -uz * side * (c.w / 2 + 0.75);
+        let bz = c.z + ux * side * (c.w / 2 + 0.75);
+        let ok = prox.curbOffset(bx, bz) >= 0.35;
+        for (let step = 1; !ok && step <= 6; step++) {
+          bx = c.x + -uz * side * (c.w / 2 + 0.75 + step * 0.85);
+          bz = c.z + ux * side * (c.w / 2 + 0.75 + step * 0.85);
+          ok = prox.curbOffset(bx, bz) >= 0.35;
+        }
+        if (!ok) {
+          const hidden = m.compose(p.set(0, -50, 0), q.identity(), zero);
+          pole.setMatrixAt(k, hidden);
+          carBox.setMatrixAt(k, hidden);
+          walkBox.setMatrixAt(k, hidden);
+          for (const key of Object.keys(this.lamps) as LampKey[]) this.lamps[key].setMatrixAt(k, hidden);
+          continue;
+        }
         pole.setMatrixAt(k, m.compose(p.set(bx, 2.3, bz), q.identity(), one));
         // car signal faces the approaching cars (toward -side*u), walk signal faces across the road
         const faceCars = Math.atan2(-side * ux, -side * uz);

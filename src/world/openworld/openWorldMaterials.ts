@@ -77,20 +77,39 @@ export function createStorefrontMaterials(): { storefront: THREE.Material } {
   mat.userData.nightGlow = uniforms;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vShopPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShopPos = position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uSignGlow;\nuniform vec3 uInteriorLight;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uSignGlow;\nuniform vec3 uInteriorLight;\nvarying vec3 vShopPos;',
+      )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         #ifdef USE_COLOR
           // Saturated commercial signboards (1F/2F/3F & projecting vertical signs) glow with vibrant Korean neon LED light at night;
-          // low-chroma stone plinths stay grounded, and dark shopfront glass glows warmly with interior light.
+          // 1st-floor dark shopfront glass shows aluminum door/window mullions, ceiling lamp bands & varied cafe/mart interior glow.
           float shopLum = dot(vColor.rgb, vec3(0.2126, 0.7152, 0.0722));
           float maxC = max(vColor.r, max(vColor.g, vColor.b));
           float minC = min(vColor.r, min(vColor.g, vColor.b));
           float chroma = maxC - minC;
           float neonBoost = 0.65 + 1.45 * smoothstep(0.06, 0.35, chroma);
-          totalEmissiveRadiance += vColor.rgb * uSignGlow * neonBoost + uInteriorLight * (1.0 - smoothstep(0.02, 0.08, shopLum));
+          float isGlass = 1.0 - smoothstep(0.02, 0.08, shopLum);
+          float uAlong = vShopPos.x + vShopPos.z;
+          float mullionV = step(0.93, fract(uAlong * 0.68));
+          float transomH = step(abs(vShopPos.y - 2.28), 0.045);
+          float frameMask = max(mullionV, transomH);
+          float shopSeed = fract(sin(floor(uAlong * 0.18) * 12.9898) * 43758.5453);
+          float ceilBand = smoothstep(2.45, 2.72, vShopPos.y) * (1.0 - smoothstep(2.86, 3.05, vShopPos.y));
+          float counterBand = smoothstep(0.65, 1.05, vShopPos.y) * (1.0 - smoothstep(1.45, 1.9, vShopPos.y));
+          vec3 interiorTint = mix(vec3(1.0, 0.78, 0.48), vec3(0.84, 0.94, 1.0), step(0.55, shopSeed));
+          float interiorPattern = (0.55 + 0.75 * ceilBand + 0.35 * counterBand) * (1.0 - 0.78 * frameMask);
+          // Subtle daytime showroom reflection & mullion depth
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.37, 0.44), isGlass * frameMask * 0.55);
+          diffuseColor.rgb += isGlass * (1.0 - frameMask) * interiorTint * (0.045 + 0.06 * ceilBand);
+          totalEmissiveRadiance += vColor.rgb * uSignGlow * neonBoost + uInteriorLight * interiorTint * interiorPattern * isGlass;
         #endif`
       );
   };
