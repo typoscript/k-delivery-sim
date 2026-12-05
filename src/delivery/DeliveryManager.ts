@@ -716,6 +716,7 @@ export class DeliveryManager {
         if (m.cookingRemainingSec <= 0) {
           m.phase = 'pickup_ready';
           m.cookingRemainingSec = 0;
+          m.readyWaitSec = 0;
           this.invalidateNavCache();
           this.messenger.post(
             `s:${m.order.shop.id}`,
@@ -725,6 +726,24 @@ export class DeliveryManager {
           if (onCookingReady) {
             onCookingReady(m);
           }
+        }
+      } else if (m.phase === 'pickup_ready') {
+        // Food sitting uncollected on the outdoor pickup tray starts slowly cooling after 15s
+        m.readyWaitSec = (m.readyWaitSec ?? 0) + dt;
+        if (m.readyWaitSec > 15) {
+          m.foodTemp = Math.max(0, m.foodTemp - 0.22 * dt);
+        }
+        if (m.readyWaitSec >= 25 && !m.readyCoolWarned) {
+          m.readyCoolWarned = true;
+          this.messenger.post(
+            `s:${m.order.shop.id}`,
+            { kind: 'shop', title: m.order.shop.name, icon: m.order.shop.emoji },
+            {
+              from: 'them',
+              text: `♨️ [#${m.order.orderNumber}] 음식이 픽업대에서 식고 있어요! 어서 수령해 가세요`,
+              time: this.clockLabel(),
+            },
+          );
         }
       }
     }
@@ -962,6 +981,23 @@ export class DeliveryManager {
   /** Fine paid from the wallet; `kind` sorts it on the daily statement (untyped fines show as 기타) */
   public applyFine(amount: number, kind?: FineKind): number {
     return applyFineFn(this, amount, kind);
+  }
+
+  /** Credits a special bonus (e.g. 119 ambulance yield, Suwon landmark stamp) directly to today's bonus ledger & wallet */
+  public awardBonus(amount: number): number {
+    const rounded = Math.max(0, Math.round(amount / 100) * 100);
+    if (rounded <= 0) return 0;
+    this.missionBonusTotal += rounded;
+    this.totalEarnings += rounded;
+    this.persistCareer();
+    return rounded;
+  }
+
+  /** Adjusts rider trust rating clamped within [0.0, 5.0] */
+  public adjustRiderRating(delta: number): number {
+    this.riderRating = Math.max(0, Math.min(5, Math.round((this.riderRating + delta) * 10) / 10));
+    this.persistCareer();
+    return this.riderRating;
   }
 
   /**

@@ -37,6 +37,8 @@ export interface DriveFrame {
   isRiding: boolean;
   onVehicleCollision: (carX: number, carZ: number) => void;
   onAiCarHorn?: () => void;
+  /** Fired when a taxi or 1-ton Porter abruptly pulls over with hazard lights ahead of the rider */
+  onCurbStopWarning?: (label: string) => void;
   pedestrians?: ReadonlyArray<{
     x: number;
     z: number;
@@ -64,17 +66,56 @@ export function driveVehicle(host: TrafficSystem, v: AiVehicle, i: number, f: Dr
     isRiding,
     onVehicleCollision,
     onAiCarHorn,
+    onCurbStopWarning,
     pedestrians,
     parkedScooter,
   } = f;
-  // Bus stop dwell check
+  // Bus stop dwell check or taxi/Porter curbside sudden stop with hazard flashers
   if (v.isBus && v.busStopWaitTimer > 0) {
     v.busStopWaitTimer = Math.max(0, v.busStopWaitTimer - clampedDt);
     v.speed = Math.max(0, v.speed - 14 * clampedDt);
     v.braking = true;
     v.hazardOn = blinkOn;
+  } else if (v.curbStopTimer > 0) {
+    v.curbStopTimer = Math.max(0, v.curbStopTimer - clampedDt);
+    v.speed = Math.max(0, v.speed - 14 * clampedDt);
+    v.braking = true;
+    v.hazardOn = blinkOn;
   } else {
     v.hazardOn = false;
+
+    // Korean urban hazard: outer-lane taxi / 1-ton Porter abruptly stops with hazard lights ahead of the rider
+    if (
+      onCurbStopWarning &&
+      (v.isTaxi || v.bodyStyle === 'porter') &&
+      v.curbStopCooldown <= 0 &&
+      isRiding &&
+      playerSpeedMps > 3.5 &&
+      v.speed > 5.0 &&
+      v.progress > 14 &&
+      v.edgeDist - v.progress > 18
+    ) {
+      const fx0 = Math.sin(v.heading);
+      const fz0 = Math.cos(v.heading);
+      const dxP = v.x - playerX;
+      const dzP = v.z - playerZ;
+      const distP = Math.hypot(dxP, dzP);
+      // Vehicle is 14..32m ahead of the rider along the same heading
+      const aheadOfPlayer = dxP * fx0 + dzP * fz0;
+      const latFromPlayer = Math.abs(dxP * -fz0 + dzP * fx0);
+      if (distP >= 14 && distP <= 32 && aheadOfPlayer > 10 && latFromPlayer < 4.5) {
+        // Deterministic cadence by vehicle index + edge progress band so it feels natural without RNG drift
+        const band = Math.floor(v.progress / 28) + i * 3 + v.fromNode;
+        if (band % 7 === 0) {
+          v.curbStopTimer = 3.2;
+          v.curbStopCooldown = 42.0;
+          v.braking = true;
+          v.hazardOn = blinkOn;
+          onCurbStopWarning(v.isTaxi ? '택시' : '1톤 포터');
+          return;
+        }
+      }
+    }
 
     if (v.isBus && v.busStopCooldown <= 0) {
       for (const bs of host.busStops) {

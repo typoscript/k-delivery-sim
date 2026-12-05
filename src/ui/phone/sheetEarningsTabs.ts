@@ -1,6 +1,7 @@
 import { DeliveryManager } from '../../delivery/DeliveryManager';
 import { WeekSummary, bestDay, safeDayStreak } from '../../delivery/careerHistory';
 import { seasonOfDay } from '../../game/seasons';
+import { landmarkStampBook } from '../../game/landmarkStampBook';
 import { weeklyStatementHtml } from '../modals/modalViews';
 import { weekGoalProgressPct, weekGoalProgressText } from '../../delivery/weeklyGoals';
 import { PHONE_RECEIPT_GROUPS, compactLines, ledgerExpenseLines, ledgerIncomeLines, lineValue } from '../receiptLines';
@@ -225,6 +226,18 @@ export function renderCareerTab(delivery: DeliveryManager): string {
     )
     .join('');
 
+  const stamps = landmarkStampBook.getStatuses();
+  const stampCount = landmarkStampBook.count;
+  const stampsHtml = stamps
+    .map(
+      (s) => `<div class="career-ach ${s.stamped ? 'on' : ''}" title="${s.area} · ${s.title}">
+        <div class="ca-icon">${s.icon}</div>
+        <div class="ca-title">${s.title}</div>
+        <div class="ca-sub">${s.stamped ? '✓ 방문 완료' : s.area}</div>
+      </div>`,
+    )
+    .join('');
+
   return `
     <div class="career-summary">
       <div><b>${history.length}</b><span>근무일</span></div>
@@ -237,6 +250,8 @@ export function renderCareerTab(delivery: DeliveryManager): string {
     <div class="career-section-title">📈 최근 7일 순수익</div>
     ${chartHtml}
     ${rowsHtml ? `<div class="career-day-list">${rowsHtml}</div>` : ''}
+    <div class="career-section-title">🗺️ 수원 명소 라이더 도감 (${stampCount}/${stamps.length})</div>
+    <div class="career-ach-grid">${stampsHtml}</div>
     <div class="career-section-title">🏆 업적 (${unlockedCnt}/${achievements.length})</div>
     <div class="career-ach-grid">${achHtml}</div>
   `;

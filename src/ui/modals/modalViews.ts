@@ -421,7 +421,9 @@ export function settlementPhotoBadge(instruction: DeliveryInstruction): string {
     ? '✓ 고객 직접 대면 전달 완료'
     : instruction === 'KNOCK_DOOR'
       ? '✓ 노크 후 문 앞 전달 완료'
-      : '✓ 문 앞 배달 인증 완료';
+      : instruction === 'QUIET_DOOR'
+        ? '✓ 무음 배려 배달 완료 (+₩500)'
+        : '✓ 문 앞 배달 인증 완료';
 }
 
 export function settlementReviewHtml(review: CustomerReview): string {

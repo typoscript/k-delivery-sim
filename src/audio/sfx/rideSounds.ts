@@ -269,6 +269,30 @@ export function playLowBatteryBeep(s: Sfx): void {
   );
 }
 
+/** Korean 119 ambulance dual-tone European hi-lo siren ("삐뽀-삐뽀!") */
+export function playAmbulanceSiren(s: Sfx, vol = 1): void {
+  const k = Math.max(0.15, Math.min(1, vol));
+  const seq = [
+    { at: 0, freq: 775 },
+    { at: 0.34, freq: 585 },
+    { at: 0.68, freq: 775 },
+    { at: 1.02, freq: 585 },
+  ];
+  for (const n of seq) {
+    s.tone({
+      type: 'triangle',
+      freq: n.freq,
+      filter: { type: 'bandpass', freq: n.freq * 1.15, Q: 1.8 },
+      at: n.at,
+      attack: 0.02,
+      hold: [0.28, 0.14 * k],
+      peak: 0.16 * k,
+      decay: 0.33,
+      stop: 0.34,
+    });
+  }
+}
+
 /** Subtle tactile capacitive glass tap click when touching the smartphone screen */
 export function playPhoneScreenTap(s: Sfx): void {
   s.tone({ type: 'sine', freq: 1150, sweep: [[0.026, 380]], attack: 0.004, peak: 0.14, decay: 0.03, stop: 0.034 });

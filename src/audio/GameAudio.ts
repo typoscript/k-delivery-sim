@@ -2,6 +2,7 @@ import { ScooterState } from '../vehicle/ScooterPhysics';
 import { NoiseSpec, Sfx, ToneSpec, synthNoise, synthTone } from './soundSynth';
 import {
   playAiCarHorn,
+  playAmbulanceSiren,
   playBridgeJointClunk,
   playCameraApproachBeep,
   playCameraShutter,
@@ -245,6 +246,12 @@ export class GameAudio {
   public playPoliceSiren(): void {
     this.onCue?.('🚨 사이렌');
     playPoliceSiren(this.sfx);
+  }
+
+  /** Korean 119 ambulance hi-lo siren ("삐뽀-삐뽀") attenuated by distance */
+  public playAmbulanceSiren(vol = 1): void {
+    if (vol >= 0.45) this.onCue?.('🚑 119 구급차 사이렌');
+    playAmbulanceSiren(this.sfx, vol);
   }
 
   /** Sharp roadside speed/red-light enforcement camera strobe click + penalty warning beep */

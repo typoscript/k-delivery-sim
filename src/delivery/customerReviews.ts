@@ -37,7 +37,7 @@ export interface ReviewGenerationInput {
   isWalkupVilla: boolean;
   isRain: boolean;
   isNight: boolean;
-  deliveryInstruction: 'PHOTO_DOOR' | 'KNOCK_DOOR' | 'MEET_FACE';
+  deliveryInstruction: 'PHOTO_DOOR' | 'KNOCK_DOOR' | 'MEET_FACE' | 'QUIET_DOOR';
   createdAt: string;
 }
 
@@ -88,6 +88,9 @@ export function generateCustomerReview(input: ReviewGenerationInput): CustomerRe
     } else if (input.deliveryInstruction === 'MEET_FACE') {
       comment = '직접 받아보니 기사님이 너무 친절하셔서 기분 좋았어요! 별 다섯 개 드립니다 ⭐';
       tags.push('#친절응대', '#안전배달');
+    } else if (input.deliveryInstruction === 'QUIET_DOOR') {
+      comment = '아기가 자고 있었는데 벨 안 누르고 조용히 문 앞에 놓아주셔서 정말 감사해요 🍼 최고의 기사님!';
+      tags.push('#아기배려', '#무음배달');
     } else if (input.deliveryInstruction === 'KNOCK_DOOR') {
       comment = '요청대로 똑똑 노크해주시고 깔끔하게 두고 가셨어요! 감사합니다 😊';
       tags.push('#요청사항준수', '#깔끔배달');

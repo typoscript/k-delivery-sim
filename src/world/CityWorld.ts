@@ -10,6 +10,8 @@ import { IceSheen } from './iceSheen';
 import { StreamWater } from './streamWater';
 import { StreamStrollers } from './pedestrians/streamStrollers';
 import { BusStopPassengers, DwellingBusSample } from './pedestrians/busStopPassengers';
+import { AmbulanceEvent, AmbulanceSystem } from './hazards/ambulance';
+import { StoreRiders } from './storeRiders';
 import { isWadingAt } from './streamPaths';
 import type { WaterLineData } from './openworld/OpenWorldTypes';
 import * as THREE from 'three';
@@ -485,9 +487,45 @@ export class CityWorld {
     this.busStopPassengers.update(dt, playerX, playerZ, inCorridor, dwellingBuses);
   }
 
-  /** Syncs weather onto outdoor NPCs (bus stop commuter umbrellas) */
+  /** Syncs weather onto outdoor NPCs (bus stop commuters & fellow store riders umbrellas) */
   public syncPassengerWeather(mode: WeatherMode): void {
     this.busStopPassengers?.setWeather(mode);
+    this.storeRiders?.setWeather(mode);
+  }
+
+  /** Fellow delivery riders & parked scooters waiting outside busy pickup shops (lazy pool) */
+  private storeRiders: StoreRiders | null = null;
+
+  /** Updates fellow delivery riders outside nearby pickup restaurants */
+  public updateStoreRiders(
+    dt: number,
+    playerX: number,
+    playerZ: number,
+    inCorridor: boolean,
+    priorityShopIds: ReadonlySet<string>,
+  ): void {
+    if (!this.storeRiders) {
+      this.storeRiders = new StoreRiders(
+        this.root,
+        this.locations.filter((l) => l.type === 'shop'),
+      );
+      this.storeRiders.setWeather(this.weatherMode);
+    }
+    this.storeRiders.update(dt, playerX, playerZ, inCorridor, priorityShopIds);
+  }
+
+  /** Korean 119 ambulance patrolling major Suwon roads (created lazily on first outdoor update) */
+  private ambulance: AmbulanceSystem | null = null;
+
+  /** Steps the 119 ambulance (siren audio + model-rider yield bonus) */
+  public updateAmbulance(
+    dt: number,
+    elapsed: number,
+    inCorridor: boolean,
+    rider: { x: number; z: number; heading: number; speedMps: number; isRiding: boolean },
+  ): AmbulanceEvent {
+    if (!this.ambulance) this.ambulance = new AmbulanceSystem(this.root);
+    return this.ambulance.step(dt, elapsed, inCorridor, rider);
   }
 
   /** Real shop names on the storefronts around the player (open world only) */

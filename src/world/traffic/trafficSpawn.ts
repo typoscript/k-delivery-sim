@@ -121,6 +121,8 @@ export function spawnTrafficVehicles(host: TrafficSystem): void {
       braking: false,
       busStopWaitTimer: 0,
       busStopCooldown: 0,
+      curbStopTimer: 0,
+      curbStopCooldown: 0,
       playerCutInActive: false,
       hornCooldown: 0,
       colorHex: css,

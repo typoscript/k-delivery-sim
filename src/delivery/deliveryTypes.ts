@@ -18,6 +18,7 @@ export const NIGHT_SURCHARGE_BONUS = 1200; // 심야(야간) 배달 할증 +₩1
 export const VILLA_STAIR_BONUS = 500; // 엘리베이터 없는 구축 빌라 계단 수고비 +₩500
 export const OPTIMAL_TEMP_BONUS = 300; // 보온/보냉 최적 온도 유지 보너스 +₩300
 export const PROMISED_CAREFUL_TIP = 1000; // 고객 채팅 조심배달 약속 팁 +₩1,000
+export const QUIET_DELIVERY_TIP = 500; // 아기 수면 무음 배려 배달 팁 +₩500
 export const BASE_FLAT_FEE = 3200;
 export const SINGLE_FLAT_FEE = 4500; // 한집배달 기본 4,500원 + 거리할증
 export const SINGLE_TIME_LIMIT_SEC = 300; // 한집배달 제한시간 300초
@@ -118,7 +119,7 @@ export const SPECIAL_ORDERS: Record<SpecialOrderKind, SpecialOrderSpec> = {
 export const REGULAR_CUSTOMER_THRESHOLD = 2;
 /** Regular customers tip this much when the food arrives in good shape (integrity >= 80%) */
 export const REGULAR_CUSTOMER_TIP = 800;
-export type DeliveryInstruction = 'PHOTO_DOOR' | 'KNOCK_DOOR' | 'MEET_FACE';
+export type DeliveryInstruction = 'PHOTO_DOOR' | 'KNOCK_DOOR' | 'MEET_FACE' | 'QUIET_DOOR';
 
 export interface InstructionMeta {
   type: DeliveryInstruction;
@@ -143,6 +144,13 @@ export function getInstructionMeta(type: DeliveryInstruction): InstructionMeta {
         shortLabel: '직접 대면 수령',
         detailText: '인터폰 벨 누르고 직접 전달해주세요',
       };
+    case 'QUIET_DOOR':
+      return {
+        type,
+        badge: '🍼 벨 금지 · 무음 문 앞',
+        shortLabel: '벨 금지 · 무음',
+        detailText: '아기가 자고 있어요! 벨·노크 금지, 조용히 문 앞에 두고 사진 (+₩500)',
+      };
     default:
       return {
         type: 'PHOTO_DOOR',
@@ -154,7 +162,7 @@ export function getInstructionMeta(type: DeliveryInstruction): InstructionMeta {
 }
 
 export function generateRandomInstruction(): DeliveryInstruction {
-  const list: DeliveryInstruction[] = ['PHOTO_DOOR', 'KNOCK_DOOR', 'MEET_FACE'];
+  const list: DeliveryInstruction[] = ['PHOTO_DOOR', 'KNOCK_DOOR', 'MEET_FACE', 'QUIET_DOOR'];
   return list[Math.floor(Math.random() * list.length)];
 }
 
@@ -377,6 +385,10 @@ export interface ActiveMission {
   remainingTimeSec: number; // counts down from order.timeLimitSec (300s / 500s)
   cookingDurationSec: number; // total cooking delay assigned (5..10s, 0 if instant)
   cookingRemainingSec: number; // live countdown while in 'cooking_wait'
+  /** Seconds sitting uncollected on the shop pickup tray after cooking finished */
+  readyWaitSec?: number;
+  /** One-time reminder posted when cooked food starts cooling on the pickup tray */
+  readyCoolWarned?: boolean;
   cargoSlot: number | null; // 0 | 1 | 2 when inside top-box
   pickedUp: boolean;
   chatEventTriggered: boolean;
@@ -443,6 +455,8 @@ export interface SettlementResult {
   /** 빠른 답장 tip (answered the customer's message in the messenger) */
   replyTip: number;
   promisedTipBonus: number;
+  /** Silent doorstep delivery care tip for QUIET_DOOR (아기 수면 벨 금지) */
+  quietTip?: number;
   tip: number;
   tipPenalty: number;
   earned: number;

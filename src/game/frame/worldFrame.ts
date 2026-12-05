@@ -12,8 +12,10 @@ import { pushOutOfBodies } from '../../world/vehicleBodies';
 import { NO_GROUND_WALK_BONUS } from '../../delivery/apartmentRules';
 import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
 import { StreetAudioTracker } from '../streetAudio';
+import { landmarkStampBook } from '../landmarkStampBook';
 
 const streetAudioTrackers = new WeakMap<LoopState, StreetAudioTracker>();
+const stampCheckTimers = new WeakMap<LoopState, number>();
 let cachedSignalIds: number[] | null = null;
 function nearestSignalDist(x: number, z: number): number {
   const nodes = ACTIVE_MAP_DATA.nodes;
@@ -102,6 +104,10 @@ export function stepWorldFrame(ctx: GameContext, hooks: GameLoopHooks, loop: Loo
       },
       pedestrians.agents,
       isRiding ? null : { x: scooterPhysics.state.x, z: scooterPhysics.state.z },
+      (vehicleLabel) => {
+        audio.playCameraApproachBeep(true);
+        hud.showToast(`⚠️ 전방 ${vehicleLabel} 비상등 갓길 급정차 주의! 감속하거나 차로를 변경하세요`, 2800);
+      },
     );
     // Cars never end up inside the scooter or the walking player: anything a car moved into is pushed out
     const carBodies = traffic.getCarBodies();
@@ -164,6 +170,31 @@ export function stepWorldFrame(ctx: GameContext, hooks: GameLoopHooks, loop: Loo
       );
       if (startled > 0) audio.playPedestrianStartle();
       world.updateBusStopPassengers(dt, rx, rz, false, traffic.getDwellingBuses());
+      const activeShopIds = new Set(delivery.activeMissions.map((m) => m.order.shop.id));
+      world.updateStoreRiders(dt, rx, rz, false, activeShopIds);
+
+      // Korean 119 ambulance: siren audio + yield-to-emergency bonus
+      const amb = world.updateAmbulance(dt, elapsed, false, {
+        x: rx,
+        z: rz,
+        heading: isRiding ? scooterPhysics.state.heading : playerCtrl.state.heading,
+        speedMps: isRiding ? scooterPhysics.state.speed : 0,
+        isRiding,
+      });
+      if (amb.sirenVol !== null) audio.playAmbulanceSiren(amb.sirenVol);
+      if (amb.approachingWarning) {
+        hud.showToast('🚑 119 구급차 접근 중! 감속하거나 갓길로 양보해 주세요', 3200);
+      }
+      if (amb.yieldedBonus > 0) {
+        delivery.awardBonus(amb.yieldedBonus);
+        const safe = delivery.recordSafeStop();
+        audio.playGoalSparkle();
+        hud.showToast(
+          `🚑 119 구급차 양보 완료! 모범 라이더 보너스 +₩${amb.yieldedBonus.toLocaleString()} (★ ${safe.newRating.toFixed(1)})`,
+          4000,
+        );
+        hud.phoneMap.notify('🚑', '뱅크', `119 구급차 양보 보너스 +₩${amb.yieldedBonus.toLocaleString()}`);
+      }
 
       // Street & riding audio realism: bridge joint clunk, heavy vehicle Doppler pass-by, crosswalk acoustic chirp
       let tracker = streetAudioTrackers.get(loop);
@@ -186,6 +217,33 @@ export function stepWorldFrame(ctx: GameContext, hooks: GameLoopHooks, loop: Loo
       if (ev.bridgeJointSpeed !== null) audio.playBridgeJointClunk(ev.bridgeJointSpeed);
       if (ev.heavyPassIntensity !== null) audio.playHeavyPassBy(ev.heavyPassIntensity);
       if (ev.crosswalkChirp) audio.playCrosswalkChirp(ev.crosswalkChirp.variant, ev.crosswalkChirp.vol);
+
+      // Suwon Landmark Rider Stamp Book auto-discovery (throttled ~0.4s)
+      const nextCheck = (stampCheckTimers.get(loop) ?? 0) - dt;
+      if (nextCheck <= 0) {
+        stampCheckTimers.set(loop, 0.4);
+        const found = landmarkStampBook.checkVisit(rx, rz, world.landmarks);
+        if (found) {
+          const totalBonus = found.bonus + found.completedAllBonus;
+          delivery.awardBonus(totalBonus);
+          audio.playGoalSparkle();
+          const completeNote =
+            found.completedAllBonus > 0
+              ? ` 🎉 수원 12대 명소 완주 보너스 +₩${found.completedAllBonus.toLocaleString()}!`
+              : '';
+          hud.showToast(
+            `🗺️ 수원 명소 도감 스탬프! [${found.spot.icon} ${found.spot.title}] (${found.collected}/${found.total}) +₩${found.bonus.toLocaleString()}${completeNote}`,
+            4800,
+          );
+          hud.phoneMap.notify(
+            '🗺️',
+            '뱅크',
+            `명소 스탬프 획득 · ${found.spot.title} (${found.collected}/${found.total}) +₩${totalBonus.toLocaleString()}`,
+          );
+        }
+      } else {
+        stampCheckTimers.set(loop, nextCheck);
+      }
     }
     perf.lap('pedestrians');
     roadHazards.step(

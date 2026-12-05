@@ -56,6 +56,9 @@ export function computePrompt(
       if (inst === 'MEET_FACE') {
         return `<kbd>E</kbd> 🔔 ${targetM.order.unitNumber} 인터폰 벨 누르기 (직접 대면 전달: [#${corridorM.order.orderNumber}])`;
       }
+      if (inst === 'QUIET_DOOR') {
+        return `<kbd>E</kbd> 🍼 ${targetM.order.unitNumber} 아기 수면 중! 벨 없이 조용히 [#${corridorM.order.orderNumber}] 내려놓기 (+₩500)`;
+      }
       return `<kbd>E</kbd> 📸 ${targetM.order.unitNumber} 문 앞 발매트에 [#${corridorM.order.orderNumber}] 내려놓기`;
     }
     if (corridorM.phase === 'knock_waiting') {

@@ -40,6 +40,9 @@ export interface AiVehicle {
   braking: boolean;
   busStopWaitTimer: number;
   busStopCooldown: number;
+  /** Taxi / 1-ton Porter curbside sudden pull-over with blinking hazard lights */
+  curbStopTimer: number;
+  curbStopCooldown: number;
   playerCutInActive: boolean;
   hornCooldown: number;
   colorHex: string;

@@ -7,6 +7,9 @@ import { getSignalAxis, signalNodesNear } from '../../world/TrafficRules';
 import { SIDEWALK_MIN_KMH, SIDEWALK_TICKET_FINE, WRONG_WAY_MIN_KMH, WRONG_WAY_TICKET_FINE, isSidewalkOffset } from '../trafficViolations';
 import { wrongWayEdgeAt } from '../../world/roadDirections';
 import { stepSpecialLanes } from './specialLanesFrame';
+import { RightTurnWatch } from '../rightTurnWatch';
+
+const rightTurnWatches = new WeakMap<LoopState, RightTurnWatch>();
 
 /** A stream walkway is judged like a sidewalk this far from the curb (inside the sidewalk band) */
 const WALKWAY_AS_SIDEWALK_OFFSET = 2;
@@ -114,5 +117,39 @@ export function stepRiderWatch(ctx: GameContext, loop: LoopState, f: FrameState)
         : `🚦 전방 ${Math.round(alert.distance)}m 빨간불 · 정지하세요`,
       2200,
     );
+  }
+
+  // Korean right-turn crosswalk pedestrian yield rule (교차로 우회전 일시정지)
+  let rtw = rightTurnWatches.get(loop);
+  if (!rtw) rightTurnWatches.set(loop, (rtw = new RightTurnWatch()));
+  const rtOutcome = rtw.step({
+    dt,
+    isRiding,
+    crashed: scooterPhysics.state.crashed,
+    x: sx,
+    z: sz,
+    heading: scooterPhysics.state.heading,
+    speedKmh,
+    pedestrians: isRiding ? pedestrians.agents : [],
+  });
+  if (rtOutcome === 'yielded') {
+    const res = delivery.recordSafeStop();
+    audio.playGoalSparkle();
+    hud.showToast(
+      `👍 우회전 횡단보도 보행자 일시정지 준수! (★ ${res.newRating.toFixed(1)} · 오늘 안전정지 ${res.count}회)`,
+      3200,
+    );
+  } else if (rtOutcome === 'violation') {
+    const ticket = roadHazards.witnessTicket('patrol_red_light', sx, sz, speedKmh);
+    if (ticket) {
+      issuePatrolTicket(ticket, '우회전 횡단보도 보행자 보호 의무 위반');
+    } else {
+      const fine = delivery.applyFine(1000, 'signal');
+      audio.playKeypadBeep(false);
+      hud.showToast(
+        `🚨 우회전 횡단보도 보행자 보호 의무 위반! (-₩${fine.toLocaleString()}) · 보행자 횡단 시 일시정지하세요`,
+        3800,
+      );
+    }
   }
 }

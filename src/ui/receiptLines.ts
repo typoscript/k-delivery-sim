@@ -151,6 +151,7 @@ export function settlementLines(r: SettlementResult): ReceiptLine[] {
   );
   add('replyTip', '💬 빠른 답장 팁 (메신저)', r.replyTip ?? 0);
   add('chatTip', '💬 고객 약속 조심배달 팁', r.promisedTipBonus);
+  add('quietTip', '🍼 무음 배려 배달 팁 (아기 수면)', r.quietTip ?? 0);
 
   const spillNote = r.spillDamageAccum > 0 ? ` · 국물/방지턱 -${r.spillDamageAccum}%` : '';
   if (r.tipPenalty === 0) {

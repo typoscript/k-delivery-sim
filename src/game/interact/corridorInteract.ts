@@ -41,16 +41,18 @@ export function interactInCorridor(env: InteractEnv): void {
     const inst = tm.order.deliveryInstruction;
     hud.stowPhoneToPocket();
 
-    if (inst === 'PHOTO_DOOR') {
-      // Branch 1: PHOTO_DOOR -> place on mat -> camera viewfinder -> Space shutter (catches wrong bag slip!)
+    if (inst === 'PHOTO_DOOR' || inst === 'QUIET_DOOR') {
+      // Branch 1 / 4: PHOTO_DOOR or QUIET_DOOR (아기 수면 벨 금지 -> silent placement + camera viewfinder)
       corridorRoom.placeFoodOnTargetMat();
       delivery.placeFoodAtDoor();
-      audio.playCargoBoxSound();
+      if (inst === 'PHOTO_DOOR') audio.playCargoBoxSound();
       modalUi.openCameraViewfinder(tm.order);
       hud.showToast(
         isWrongBag
           ? `🚨 어라?! 발매트에 놓은 봉투 전표가 [#${cm.order.orderNumber}]입니다! 뷰파인더를 확인하고 [E]/[Esc]로 다시 챙기세요!`
-          : '📸 음식을 발매트에 내려놓았습니다! [Space]로 인증 사진을 찍으세요',
+          : inst === 'QUIET_DOOR'
+            ? '🍼 아기가 깨지 않게 살며시 내려놓았습니다! [Space]로 무음 인증 사진을 찍으세요 (+₩500 배려 팁)'
+            : '📸 음식을 발매트에 내려놓았습니다! [Space]로 인증 사진을 찍으세요',
         3600,
       );
       return;

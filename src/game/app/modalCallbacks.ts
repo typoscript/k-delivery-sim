@@ -22,15 +22,21 @@ export function modalCallbacks(r: AppRefs): ModalCallbacks {
         : '';
       if (res.status === 'cooking') {
         r.audio.playKeypadBeep(true);
+        const hasOtherStop = r.delivery.activeMissions.some(
+          (other) => other.order.id !== res.mission.order.id && (other.phase === 'to_pickup' || other.phase === 'cargo_loaded'),
+        );
+        const bundleHint = hasOtherStop
+          ? ' · 💡 기다리지 않고 다른 묶음 픽업/배달을 먼저 다녀올 수 있어요!'
+          : ' — 대기 중 탑승·휴대폰 조작 가능!';
         if (res.isRegularPerk && res.savedWaitSec > 0) {
           r.hud.showToast(
-            `⭐ 단골 매장 우대! ${res.mission.order.shop.name} 사장님이 먼저 챙겨주셨어요 (대기 -${res.savedWaitSec}초 → ${res.waitSec}초 남음)`,
+            `⭐ 단골 매장 우대! ${res.mission.order.shop.name} 사장님이 먼저 챙겨주셨어요 (대기 -${res.savedWaitSec}초 → ${res.waitSec}초 남음)${hasOtherStop ? ' · 💡 다른 묶음 먼저 다녀오기 가능' : ''}`,
             4400,
           );
         } else {
           r.hud.showToast(
-            `🍳 ${res.mission.order.shop.name} [#${res.mission.order.orderNumber}] 조리 중 (남은 시간: ${res.waitSec}초) — 대기 중 탑승·휴대폰 조작 가능!${regularUnlockSuffix}`,
-            4400,
+            `🍳 ${res.mission.order.shop.name} [#${res.mission.order.orderNumber}] 조리 중 (남은 시간: ${res.waitSec}초)${bundleHint}${regularUnlockSuffix}`,
+            4600,
           );
         }
       } else {

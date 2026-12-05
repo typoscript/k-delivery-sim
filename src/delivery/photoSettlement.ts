@@ -25,6 +25,7 @@ export function completePhotoSettlement(host: DeliveryManager): SettlementResult
     walkInBonus,
     replyTip,
     promisedTipBonus,
+    quietTip,
     rainBonus,
     nightBonus,
     peakBonus,
@@ -46,7 +47,7 @@ export function completePhotoSettlement(host: DeliveryManager): SettlementResult
   host.tierBonusTotal += tierBonus;
   // 단골 고객: count completed deliveries per customer location
   host.records.recordCustomerDelivery(m.order.customer.id);
-  host.tipTotal += tip + tempBonus + villaStairBonus + walkInBonus + replyTip + promisedTipBonus;
+  host.tipTotal += tip + tempBonus + villaStairBonus + walkInBonus + replyTip + promisedTipBonus + quietTip;
   host.damageDeductionTotal += pay.damageDed + pay.mixupDeduction;
 
   host.totalEarnings += earned;
@@ -109,6 +110,7 @@ export function completePhotoSettlement(host: DeliveryManager): SettlementResult
     walkInBonus,
     replyTip,
     promisedTipBonus,
+    ...(quietTip > 0 ? { quietTip } : {}),
     tip,
     tipPenalty,
     earned,

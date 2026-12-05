@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { WeatherMode } from '../types';
+import type { SeasonId } from '../game/seasons';
 
 const RAIN_DROP_COUNT = 760;
 const RAIN_AREA_XZ = 34; // meters wide box centered around camera/player
@@ -7,6 +8,8 @@ const RAIN_HEIGHT_Y = 18;
 const RAIN_HALF_XZ = RAIN_AREA_XZ * 0.5;
 const SNOW_FLAKE_COUNT = 900;
 const SNOW_HEIGHT_Y = 12;
+const SEASON_PARTICLE_COUNT = 220;
+const SEASON_HEIGHT_Y = 11;
 
 export interface WeatherLabelInfo {
   mode: WeatherMode;
@@ -40,6 +43,16 @@ export class WeatherManager {
   private readonly flakeSpeed = new Float32Array(SNOW_FLAKE_COUNT);
   private readonly flakePhase = new Float32Array(SNOW_FLAKE_COUNT);
   private snowTime = 0;
+
+  /** Seasonal street ambiance (spring cherry petals / autumn leaves / winter night festive sparkles) */
+  private readonly seasonMesh: THREE.InstancedMesh;
+  private readonly seasonMat: THREE.MeshBasicMaterial;
+  private readonly seasonX = new Float32Array(SEASON_PARTICLE_COUNT);
+  private readonly seasonY = new Float32Array(SEASON_PARTICLE_COUNT);
+  private readonly seasonZ = new Float32Array(SEASON_PARTICLE_COUNT);
+  private readonly seasonSpeed = new Float32Array(SEASON_PARTICLE_COUNT);
+  private readonly seasonPhase = new Float32Array(SEASON_PARTICLE_COUNT);
+  private seasonTime = 0;
 
   constructor(scene: THREE.Scene) {
     // Thin slender 3-sided prism streaks -> 1 DrawCall for all 760 raindrops!
@@ -102,6 +115,97 @@ export class WeatherManager {
     this.snowMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.snowMesh.instanceMatrix.needsUpdate = true;
     scene.add(this.snowMesh);
+
+    // Seasonal drifting petals / autumn leaves / winter night festive sparkles (1 draw call)
+    const petalGeo = new THREE.PlaneGeometry(0.11, 0.075);
+    this.seasonMat = new THREE.MeshBasicMaterial({
+      color: 0xfbcfe8,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.seasonMesh = new THREE.InstancedMesh(petalGeo, this.seasonMat, SEASON_PARTICLE_COUNT);
+    this.seasonMesh.frustumCulled = false;
+    this.seasonMesh.renderOrder = 6;
+    this.seasonMesh.visible = false;
+    for (let i = 0; i < SEASON_PARTICLE_COUNT; i++) {
+      this.seasonX[i] = (Math.random() - 0.5) * RAIN_AREA_XZ;
+      this.seasonY[i] = Math.random() * SEASON_HEIGHT_Y;
+      this.seasonZ[i] = (Math.random() - 0.5) * RAIN_AREA_XZ;
+      this.seasonSpeed[i] = 0.55 + Math.random() * 0.65;
+      this.seasonPhase[i] = Math.random() * Math.PI * 2;
+      dummy.position.set(this.seasonX[i], this.seasonY[i], this.seasonZ[i]);
+      dummy.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      const sc = 0.75 + Math.random() * 0.6;
+      dummy.scale.set(sc, sc, sc);
+      dummy.updateMatrix();
+      this.seasonMesh.setMatrixAt(i, dummy.matrix);
+    }
+    this.seasonMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.seasonMesh.instanceMatrix.needsUpdate = true;
+    scene.add(this.seasonMesh);
+  }
+
+  /** Spring cherry-blossom petals, autumn falling leaves, or winter night festive sparkles when dry */
+  private updateSeasonAmbiance(
+    dt: number,
+    camX: number,
+    camY: number,
+    camZ: number,
+    isNight: boolean,
+    season?: SeasonId,
+  ): void {
+    const active =
+      this.mode !== 'rain' &&
+      this.mode !== 'snow' &&
+      (season === 'spring' || season === 'autumn' || (season === 'winter' && isNight));
+    if (!active) {
+      this.seasonMesh.visible = false;
+      return;
+    }
+    this.seasonMesh.visible = true;
+    if (season === 'spring') {
+      this.seasonMat.color.setHex(isNight ? 0xf472b6 : 0xfbcfe8);
+      this.seasonMat.opacity = isNight ? 0.65 : 0.88;
+    } else if (season === 'autumn') {
+      this.seasonMat.color.setHex(isNight ? 0xc2410c : 0xea580c);
+      this.seasonMat.opacity = isNight ? 0.62 : 0.86;
+    } else {
+      // Winter dry night: warm festive street sparkles
+      this.seasonMat.color.setHex(0xfde68a);
+      this.seasonMat.opacity = 0.72;
+    }
+    this.seasonTime += dt;
+    const arr = this.seasonMesh.instanceMatrix.array as Float32Array;
+    const minY = Math.max(0.15, camY - 1.8);
+    const maxY = camY + SEASON_HEIGHT_Y - 1.5;
+    const driftMul = season === 'winter' ? 0.35 : 1.0;
+    for (let i = 0; i < SEASON_PARTICLE_COUNT; i++) {
+      let x = this.seasonX[i] + (Math.sin(this.seasonTime * 1.1 + this.seasonPhase[i]) * 0.9 - 0.45) * dt * driftMul;
+      let y = this.seasonY[i] - this.seasonSpeed[i] * dt * (season === 'winter' ? 0.35 : 1.0);
+      let z = this.seasonZ[i] + Math.cos(this.seasonTime * 0.85 + this.seasonPhase[i]) * 0.75 * dt * driftMul;
+      if (y < minY) {
+        y = maxY - Math.random() * 1.6;
+        x = camX + (Math.random() - 0.5) * RAIN_AREA_XZ;
+        z = camZ + (Math.random() - 0.5) * RAIN_AREA_XZ;
+      } else {
+        const dx = x - camX;
+        if (dx > RAIN_HALF_XZ) x -= RAIN_AREA_XZ;
+        else if (dx < -RAIN_HALF_XZ) x += RAIN_AREA_XZ;
+        const dz = z - camZ;
+        if (dz > RAIN_HALF_XZ) z -= RAIN_AREA_XZ;
+        else if (dz < -RAIN_HALF_XZ) z += RAIN_AREA_XZ;
+      }
+      this.seasonX[i] = x;
+      this.seasonY[i] = y;
+      this.seasonZ[i] = z;
+      const base = i * 16;
+      arr[base + 12] = x;
+      arr[base + 13] = y;
+      arr[base + 14] = z;
+    }
+    this.seasonMesh.instanceMatrix.needsUpdate = true;
   }
 
   /** Snowflakes fall slowly, sway sideways and wrap around the camera like the rain does */
@@ -196,7 +300,8 @@ export class WeatherManager {
     camY: number,
     camZ: number,
     inCorridor: boolean,
-    isNight: boolean
+    isNight: boolean,
+    season?: SeasonId,
   ): void {
     const targetIntensity = !inCorridor && this.mode === 'rain' ? 1 : 0;
 
@@ -206,9 +311,11 @@ export class WeatherManager {
       this.rainMesh.visible = false;
       this.snowIntensity = 0;
       this.snowMesh.visible = false;
+      this.seasonMesh.visible = false;
       return;
     }
     this.updateSnow(dt, camX, camY, camZ, isNight);
+    this.updateSeasonAmbiance(dt, camX, camY, camZ, isNight, season);
 
     this.rainIntensity += (targetIntensity - this.rainIntensity) * Math.min(1, dt * 3.8);
     if (this.rainIntensity < 0.02 && this.mode !== 'rain') {

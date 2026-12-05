@@ -2,7 +2,14 @@ import { eventBonusEarned } from './demandEvents';
 import { MIXUP_CLAIM_DEDUCTION } from './bagMixup';
 import { QUICK_REPLY_TIP } from './messenger';
 import { NO_GROUND_WALK_BONUS, RIVERSIDE_WALK_BONUS, isNoGroundVehicleComplex } from './apartmentRules';
-import { ActiveMission, BASE_FLAT_FEE, OPTIMAL_TEMP_BONUS, REGULAR_CUSTOMER_TIP, VILLA_STAIR_BONUS } from './deliveryTypes';
+import {
+  ActiveMission,
+  BASE_FLAT_FEE,
+  OPTIMAL_TEMP_BONUS,
+  QUIET_DELIVERY_TIP,
+  REGULAR_CUSTOMER_TIP,
+  VILLA_STAIR_BONUS,
+} from './deliveryTypes';
 
 /** Itemized pay for one delivered order (all parts already rounded; `earned` is their exact sum) */
 export interface SettlementPay {
@@ -23,6 +30,8 @@ export interface SettlementPay {
   /** Answered the customer's mid-ride message (messenger quick reply) */
   replyTip: number;
   promisedTipBonus: number;
+  /** Silent doorstep care tip for QUIET_DOOR (아기 수면 벨 금지) */
+  quietTip: number;
   rainBonus: number;
   nightBonus: number;
   peakBonus: number;
@@ -57,6 +66,7 @@ export function computeSettlementPay(m: ActiveMission, tierBonus: number): Settl
         : 0;
   const replyTip = m.chatReplied ? QUICK_REPLY_TIP : 0;
   const promisedTipBonus = m.promisedExtraTip > 0 && m.foodIntegrity >= 85 ? m.promisedExtraTip : 0;
+  const quietTip = o.deliveryInstruction === 'QUIET_DOOR' ? QUIET_DELIVERY_TIP : 0;
   const peakBonus = o.peakBonus ?? 0;
   const onTime = m.remainingTimeSec > 0;
   // urgent deliveries and cross-district long hauls pay their bonus only on time
@@ -70,7 +80,7 @@ export function computeSettlementPay(m: ActiveMission, tierBonus: number): Settl
   const distPart = Math.max(0, o.baseFee - basePart);
   const earned =
     o.baseFee - damageDed - mixupDeduction + tip + o.rainBonus + o.nightBonus + peakBonus + specialBonus + regularCustomerTip +
-    eventBonus + tierBonus + tempBonus + villaStairBonus + walkInBonus + replyTip + promisedTipBonus;
+    eventBonus + tierBonus + tempBonus + villaStairBonus + walkInBonus + replyTip + promisedTipBonus + quietTip;
   return {
     basePart,
     distPart,
@@ -83,6 +93,7 @@ export function computeSettlementPay(m: ActiveMission, tierBonus: number): Settl
     walkInBonus,
     replyTip,
     promisedTipBonus,
+    quietTip,
     rainBonus: o.rainBonus,
     nightBonus: o.nightBonus,
     peakBonus,

@@ -1,13 +1,15 @@
 /** Weather and sound each frame: rain particles, visor droplets, wet roads, flowing streams, snow cover, rain / water / engine audio */
 import { streamSoundLevel } from '../../world/streamWater';
+import { seasonOfDay } from '../seasons';
 import type { GameContext } from '../GameContext';
 import type { FrameState } from '../gameLoop';
 
 export function stepWeatherVisuals(ctx: GameContext, f: FrameState): void {
   const { camera, world, weather, visorRain, scooterPhysics, audio } = ctx;
   const { dt, elapsed, inCorridor, isRiding } = f;
-  // Weather local rain particles (InstancedMesh), 1st-person helmet visor droplets, wet asphalt & audio!
-  weather.update(dt, camera.position.x, camera.position.y, camera.position.z, inCorridor, world.isNight);
+  // Weather local rain/snow/seasonal particles (InstancedMesh), 1st-person helmet visor droplets, wet asphalt & audio!
+  const seasonId = seasonOfDay(ctx.delivery.shiftDay).id;
+  weather.update(dt, camera.position.x, camera.position.y, camera.position.z, inCorridor, world.isNight, seasonId);
   // a raincoat's hood keeps most drops off the visor
   const visorRainMul = ctx.delivery.hasUpgrade('raincoat') ? 0.35 : 1;
   visorRain.update(dt, weather.rainIntensity * visorRainMul, inCorridor, scooterPhysics.state.speed, isRiding);

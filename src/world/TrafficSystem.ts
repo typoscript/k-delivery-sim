@@ -229,6 +229,8 @@ export class TrafficSystem {
     }>,
     /** Scooter standing on its own (player on foot): cars must stop for it instead of driving through */
     parkedScooter?: { x: number; z: number } | null,
+    /** Fired when a taxi / 1-ton Porter abruptly stops at the curb with hazard lights ahead of the rider */
+    onCurbStopWarning?: (label: string) => void,
   ): void {
     const clampedDt = Math.min(dt, 0.05);
 
@@ -257,6 +259,7 @@ export class TrafficSystem {
       isRiding,
       onVehicleCollision,
       onAiCarHorn,
+      onCurbStopWarning,
       pedestrians,
       parkedScooter,
     };
@@ -264,6 +267,7 @@ export class TrafficSystem {
       const v = this.vehicles[i];
       if (v.hornCooldown > 0) v.hornCooldown = Math.max(0, v.hornCooldown - clampedDt);
       if (v.busStopCooldown > 0) v.busStopCooldown = Math.max(0, v.busStopCooldown - clampedDt);
+      if (v.curbStopCooldown > 0) v.curbStopCooldown = Math.max(0, v.curbStopCooldown - clampedDt);
 
       // Recycle vehicles that wandered far from player back onto nearby Suwon major roads
       if (this.recycleTimer > 2.5) recycleVehicle(this, v, playerX, playerZ);
