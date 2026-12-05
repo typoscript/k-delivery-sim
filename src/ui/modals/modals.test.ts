@@ -240,7 +240,10 @@ describe('daily statement', () => {
 
   it('the statement card fits the screen and its body scrolls (long weekly statements)', () => {
     // Regression: the 7th day's statement was taller than the viewport and cut off its OK button
-    const css = readFileSync(new URL('../../style.css', import.meta.url), 'utf8');
+    const entry = new URL('../../style.css', import.meta.url);
+    const css = readFileSync(entry, 'utf8').replace(/@import\s+["'](.+?)["'];/g, (_, p) =>
+      readFileSync(new URL(p, entry), 'utf8'),
+    );
     const rule = (sel: string) => css.match(new RegExp(`\\n${sel.replace('.', '\\.')} \\{([^}]*)\\}`))?.[1] ?? '';
     expect(rule('.report-card')).toMatch(/max-height:\s*calc\(100vh/);
     expect(rule('.report-body')).toMatch(/overflow-y:\s*auto/);

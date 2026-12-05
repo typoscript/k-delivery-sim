@@ -1,0 +1,1075 @@
+/* Dispatch 20s call card & banner, PIN tooltip, Baemin Connect tabs/missions/receipts, reviews and career tab */
+
+/* ======================== Dispatch Call Card (20s Timer Popup & Single vs Alttle Badges) ======================== */
+.pocket-pill.incoming {
+  border-color: #2dd4bf;
+  background: linear-gradient(135deg, rgba(13, 148, 136, 0.94) 0%, rgba(15, 23, 42, 0.94) 100%);
+  color: #ffffff;
+  animation: callPillPulse 0.9s ease-in-out infinite;
+}
+
+@keyframes callPillPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.55), 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(45, 212, 191, 0), 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+}
+
+.dispatch-popup-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(9, 15, 28, 0.62);
+  backdrop-filter: blur(4px);
+}
+
+.dispatch-popup-card {
+  width: 100%;
+  border-radius: 20px;
+  padding: 14px;
+  background: #0f172a;
+  border: 2px solid #2dd4bf;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.dispatch-popup-card.alttle {
+  border-color: #a78bfa;
+}
+
+.dispatch-popup-card.vibrate {
+  animation: callCardVibrate 0.42s ease-in-out;
+}
+
+@keyframes callCardVibrate {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px) rotate(-0.8deg); }
+  40% { transform: translateX(5px) rotate(0.8deg); }
+  60% { transform: translateX(-4px) rotate(-0.5deg); }
+  80% { transform: translateX(4px) rotate(0.5deg); }
+}
+
+.dp-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dp-type-badge {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: #ffffff;
+}
+
+.dp-type-badge.single {
+  background: linear-gradient(135deg, #0d9488 0%, #14b8a6 100%);
+}
+
+.dp-type-badge.alttle {
+  background: linear-gradient(135deg, #7c3aed 0%, #9333ea 100%);
+}
+
+.dp-timer-wrap {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dp-ring-svg {
+  width: 44px;
+  height: 44px;
+  transform: rotate(-90deg);
+}
+
+.dp-ring-bg {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.25);
+  stroke-width: 4;
+}
+
+.dp-ring-fg {
+  fill: none;
+  stroke: #2dd4bf;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 113.1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.1s linear, stroke 0.2s ease;
+}
+
+.dp-ring-fg.warn {
+  stroke: #f59e0b;
+}
+
+.dp-ring-fg.urgent {
+  stroke: #ef4444;
+}
+
+.dp-timer-text {
+  position: absolute;
+  font-size: 13px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.dp-fee {
+  font-size: 26px;
+  font-weight: 900;
+  color: #34d399;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-sub-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.dp-stops {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 11.5px;
+}
+
+.dp-stop-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dp-stop-item + .dp-stop-item {
+  border-top: 1px dashed rgba(255, 255, 255, 0.14);
+  padding-top: 6px;
+}
+
+.dp-stop-shop {
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.dp-stop-cust {
+  font-size: 10.5px;
+  color: #cbd5e1;
+}
+
+.dp-actions {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.dp-btn {
+  border: none;
+  border-radius: 11px;
+  padding: 10px 8px;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.dp-btn.reject {
+  background: rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+}
+
+.dp-btn.reject:hover {
+  background: rgba(239, 68, 68, 0.28);
+  color: #fecaca;
+}
+
+.dp-btn.accept {
+  background: linear-gradient(135deg, #0d9488 0%, #10b981 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+}
+
+.dp-btn.accept:hover {
+  filter: brightness(1.08);
+}
+
+.dispatch-type-pill {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  color: #ffffff;
+}
+
+.dispatch-type-pill.single {
+  background: #0d9488;
+}
+
+.dispatch-type-pill.alttle {
+  background: #7c3aed;
+}
+
+.mission-timer-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.1);
+  color: #334155;
+  font-variant-numeric: tabular-nums;
+}
+
+.phone-device.night .mission-timer-pill {
+  background: rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+}
+
+.mission-timer-pill.warn {
+  background: rgba(245, 158, 11, 0.22);
+  color: #d97706;
+}
+
+.mission-timer-pill.urgent {
+  background: rgba(239, 68, 68, 0.26);
+  color: #ef4444;
+}
+
+/* ======================== Customer Instructions & Korean Lobby PIN Tooltip ======================== */
+.phone-pin-tooltip {
+  margin-top: 5px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(15, 118, 110, 0.96) 0%, rgba(15, 23, 42, 0.96) 100%);
+  border: 1.5px solid rgba(94, 234, 212, 0.72);
+  color: #f0fdfa;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.32);
+}
+
+.phone-pin-tooltip b {
+  color: #fde047;
+}
+
+.pin-special-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.kp-btn.special {
+  height: 36px;
+  font-size: 11.5px;
+  background: #1e3a5f;
+  color: #e0f2fe;
+  padding: 0 2px;
+}
+
+.kp-btn.special:hover {
+  background: #2563eb;
+}
+
+.inst-badge {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #0284c7;
+}
+
+.phone-device.night .inst-badge {
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+}
+
+/* ======================== Baemin Connect Style Top Tabs, Receipt & Daily Mission Widget ======================== */
+.bc-top-nav {
+  margin-top: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.07);
+}
+
+.phone-device.night .bc-top-nav {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.bc-nav-btn {
+  border: none;
+  border-radius: 8px;
+  padding: 5px 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #475569;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.phone-device.night .bc-nav-btn {
+  color: #94a3b8;
+}
+
+.bc-nav-btn.active {
+  background: #2ac1bc;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(42, 193, 188, 0.42);
+}
+
+.app-bottom-sheet.earnings-expanded {
+  max-height: 67%;
+}
+
+.bc-sub-pills {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.bc-sub-pills.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.bc-sub-btn {
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 8px;
+  padding: 5px 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.05);
+  color: #475569;
+  cursor: pointer;
+}
+
+.phone-device.night .bc-sub-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+
+.bc-sub-btn.active {
+  background: rgba(42, 193, 188, 0.16);
+  border-color: #2ac1bc;
+  color: #0f766e;
+}
+
+.phone-device.night .bc-sub-btn.active {
+  background: rgba(42, 193, 188, 0.24);
+  color: #5eead4;
+}
+
+/* Daily Delivery Mission Widget */
+.bc-goals-title.week {
+  margin-top: 10px;
+}
+
+.bc-goals-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.bc-goals-title {
+  font-size: 11px;
+  font-weight: 900;
+  margin: 2px 2px 0;
+}
+
+.fin-open-btn.clock-out {
+  margin-top: 6px;
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  color: #ffffff;
+  border-color: #ea580c;
+}
+
+.bc-mission-card {
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: linear-gradient(135deg, rgba(42, 193, 188, 0.14) 0%, rgba(16, 185, 129, 0.1) 100%);
+  border: 1.5px solid rgba(42, 193, 188, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bc-mission-card.done {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(250, 204, 21, 0.14) 100%);
+  border-color: #10b981;
+}
+
+.bc-mission-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.8px;
+  font-weight: 800;
+}
+
+.bc-mission-reward {
+  font-size: 9.8px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #2ac1bc;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.bc-mission-card.done .bc-mission-reward {
+  background: #059669;
+}
+
+/* Can no longer be met (accident / traffic violation today, too few days left this week) */
+.bc-mission-card.failed {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.45);
+  opacity: 0.72;
+}
+
+.bc-mission-card.failed .bc-mission-reward {
+  background: #94a3b8;
+}
+
+.bc-mission-card.failed .bc-mission-fill {
+  background: #94a3b8;
+}
+
+.bc-mission-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.12);
+  overflow: hidden;
+}
+
+.phone-device.night .bc-mission-track {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.bc-mission-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2ac1bc 0%, #10b981 100%);
+  transition: width 0.25s ease;
+}
+
+.bc-mission-sub {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.8px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.phone-device.night .bc-mission-sub {
+  color: #cbd5e1;
+}
+
+/* Baemin Connect Receipt Card inside [수익] Tab */
+.bc-receipt {
+  border-radius: 13px;
+  padding: 10px 11px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.phone-device.night .bc-receipt {
+  background: #172033;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+}
+
+.bc-receipt-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 6px;
+  border-bottom: 1.5px dashed rgba(100, 116, 139, 0.35);
+}
+
+.bc-receipt-brand {
+  font-size: 11px;
+  font-weight: 900;
+  color: #0f766e;
+  letter-spacing: -0.02em;
+}
+
+.phone-device.night .bc-receipt-brand {
+  color: #2ac1bc;
+}
+
+.bc-receipt-date {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.bc-rcpt-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bc-rcpt-row.inc span:last-child {
+  color: #059669;
+  font-weight: 800;
+}
+
+.phone-device.night .bc-rcpt-row.inc span:last-child {
+  color: #34d399;
+}
+
+.bc-rcpt-row.ded span:last-child {
+  color: #dc2626;
+  font-weight: 800;
+}
+
+.phone-device.night .bc-rcpt-row.ded span:last-child {
+  color: #f87171;
+}
+
+.bc-rcpt-divider {
+  border-top: 1px dashed rgba(100, 116, 139, 0.32);
+  margin: 2px 0;
+}
+
+.bc-rcpt-total {
+  border-top: 2px solid #2ac1bc;
+  padding-top: 6px;
+  margin-top: 2px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11.5px;
+  font-weight: 900;
+}
+
+.bc-rcpt-net {
+  font-size: 17px;
+  font-weight: 900;
+  color: #0d9488;
+  font-variant-numeric: tabular-nums;
+}
+
+.phone-device.night .bc-rcpt-net {
+  color: #2dd4bf;
+}
+
+.bc-rcpt-net.neg {
+  color: #ef4444;
+}
+
+/* ======================== Customer Star-Rating Reviews & Regular Store Perk ======================== */
+.regular-shop-tag {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b 0%, #eab308 100%);
+  color: #1e293b;
+  vertical-align: middle;
+  margin-left: 2px;
+}
+
+.settlement-review-box {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: rgba(250, 204, 21, 0.11);
+  border: 1px solid rgba(250, 204, 21, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.st-rev-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.st-rev-stars {
+  color: #facc15;
+  letter-spacing: 0.5px;
+}
+
+.st-rev-comment {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.4;
+}
+
+.st-rev-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.st-rev-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+
+.review-summary-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(15, 23, 42, 0.08) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  margin-bottom: 7px;
+}
+
+.phone-device.night .review-summary-card {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(15, 23, 42, 0.6) 100%);
+}
+
+.rev-sum-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #b45309;
+}
+
+.phone-device.night .rev-sum-label {
+  color: #fde68a;
+}
+
+.rev-sum-score {
+  font-size: 18px;
+  font-weight: 900;
+  color: #d97706;
+  line-height: 1.15;
+}
+
+.phone-device.night .rev-sum-score {
+  color: #facc15;
+}
+
+.rev-sum-score span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.rev-sum-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 10.5px;
+  color: #475569;
+}
+
+.phone-device.night .rev-sum-right {
+  color: #cbd5e1;
+}
+
+.regular-shops-strip {
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.05);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  margin-bottom: 7px;
+}
+
+.phone-device.night .regular-shops-strip {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.reg-strip-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #334155;
+  margin-bottom: 5px;
+}
+
+.phone-device.night .reg-strip-title {
+  color: #f1f5f9;
+}
+
+.reg-perk-note {
+  font-size: 9px;
+  font-weight: 700;
+  color: #d97706;
+}
+
+.phone-device.night .reg-perk-note {
+  color: #fbbf24;
+}
+
+.reg-strip-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.regular-shop-chip {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #92400e;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.phone-device.night .regular-shop-chip {
+  color: #fde68a;
+}
+
+.regular-shop-empty {
+  font-size: 9.5px;
+  color: #64748b;
+  line-height: 1.35;
+}
+
+.review-card {
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.phone-device.night .review-card {
+  background: rgba(30, 41, 59, 0.78);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+.review-card.perfect {
+  border-left: 3px solid #f59e0b;
+}
+
+.review-card.low {
+  border-left: 3px solid #ef4444;
+}
+
+.review-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.review-stars {
+  font-size: 11px;
+  color: #f59e0b;
+  letter-spacing: 0.4px;
+}
+
+.review-meta {
+  font-size: 9.5px;
+  color: #64748b;
+}
+
+.phone-device.night .review-meta {
+  color: #94a3b8;
+}
+
+.review-shop {
+  font-size: 10px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.phone-device.night .review-shop {
+  color: #cbd5e1;
+}
+
+.review-comment {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.38;
+}
+
+.phone-device.night .review-comment {
+  color: #f8fafc;
+}
+
+.review-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.review-tag {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.phone-device.night .review-tag {
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+}
+
+/* [수익] → 🏆 커리어 tab */
+.career-summary,
+.career-day-list,
+.career-ach-grid,
+.career-section-title {
+  flex-shrink: 0;
+}
+.career-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.career-summary > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 2px;
+  border-radius: 9px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+.career-summary b {
+  font-size: 12px;
+  font-weight: 900;
+}
+.career-summary span {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #64748b;
+  text-align: center;
+}
+.career-section-title {
+  font-size: 10.5px;
+  font-weight: 900;
+  margin: 7px 0 4px;
+}
+.career-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 70px;
+  flex-shrink: 0;
+  padding: 4px 6px;
+  border-radius: 9px;
+  background: rgba(148, 163, 184, 0.12);
+}
+.career-bar-col {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+.career-bar-col span {
+  font-size: 8px;
+  font-weight: 700;
+  color: #64748b;
+}
+.career-bar {
+  width: 100%;
+  max-width: 22px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, #34d399, #10b981);
+}
+.career-bar.neg {
+  background: linear-gradient(180deg, #f87171, #ef4444);
+}
+.career-day-list {
+  margin-top: 5px;
+}
+.career-day-row {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 0.9fr 0.8fr 1.3fr;
+  gap: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 4px 2px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+}
+.career-day-row .cd-day {
+  font-weight: 900;
+}
+.career-day-row .cd-net {
+  text-align: right;
+  color: #059669;
+}
+.career-day-row .cd-net.neg {
+  color: #dc2626;
+}
+.career-ach-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.career-ach {
+  padding: 6px 3px;
+  border-radius: 9px;
+  text-align: center;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+.career-ach.on {
+  opacity: 1;
+  filter: none;
+  background: rgba(250, 204, 21, 0.16);
+  border-color: rgba(234, 179, 8, 0.55);
+}
+.career-ach .ca-icon {
+  font-size: 16px;
+}
+.career-ach .ca-title {
+  font-size: 9.5px;
+  font-weight: 900;
+}
+.career-ach .ca-sub {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #64748b;
+}
+.phone-device.night .career-summary span,
+.phone-device.night .career-bar-col span,
+.phone-device.night .career-ach .ca-sub {
+  color: #94a3b8;
+}
+
+/* Compact incoming call banner inside the zoomed phone (tap to open the full card) */
+.dispatch-banner {
+  position: absolute;
+  top: 58px;
+  left: 10px;
+  right: 10px;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px 9px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 2px solid #2dd4bf;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  color: #f8fafc;
+  overflow: hidden;
+}
+.dispatch-banner.alttle {
+  border-color: #a78bfa;
+}
+.dispatch-banner.urgent {
+  border-color: #ef4444;
+}
+.dispatch-banner.vibrate {
+  animation: callCardVibrate 0.42s ease-in-out;
+}
+.dispatch-banner .db-main {
+  all: unset;
+  cursor: pointer;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.dispatch-banner .db-title {
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dispatch-banner .db-meta {
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dispatch-banner .db-btn {
+  border: none;
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.dispatch-banner .db-btn.accept {
+  background: #0d9488;
+  color: #fff;
+}
+.dispatch-banner.alttle .db-btn.accept {
+  background: #7c3aed;
+}
+.dispatch-banner .db-btn.reject {
+  background: rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+  padding: 7px 9px;
+}
+.dispatch-banner .db-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(148, 163, 184, 0.25);
+}
+.dispatch-banner .db-progress-fill {
+  height: 100%;
+  background: #2dd4bf;
+}
+.dispatch-banner.urgent .db-progress-fill {
+  background: #ef4444;
+}

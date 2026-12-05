@@ -1,0 +1,341 @@
+/* First-shift onboarding card, settings modal, Suwon district selector and key bindings */
+
+/* First-Shift 1-Minute Interactive Onboarding Card */
+.onboarding-card {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: 274px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid rgba(45, 212, 191, 0.55);
+  color: #f8fafc;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+  z-index: 30;
+  pointer-events: auto;
+}
+
+.onboarding-card.hidden {
+  display: none;
+}
+
+.ob-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 900;
+  color: #5eead4;
+}
+
+.ob-skip-btn {
+  background: rgba(148, 163, 184, 0.2);
+  border: none;
+  border-radius: 6px;
+  color: #cbd5e1;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+
+.ob-skip-btn:hover {
+  background: rgba(148, 163, 184, 0.35);
+  color: #ffffff;
+}
+
+.ob-track {
+  margin-top: 7px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.ob-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #14b8a6, #34d399);
+  transition: width 0.28s ease;
+}
+
+.ob-steps {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ob-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+
+.ob-step.active {
+  color: #fef08a;
+  font-weight: 800;
+}
+
+.ob-step.done {
+  color: #34d399;
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+
+/* Settings Modal Card */
+.settings-card {
+  width: min(410px, calc(100vw - 28px));
+  background: linear-gradient(160deg, #0f172a, #1e293b);
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  border-radius: 18px;
+  padding: 16px 18px;
+  color: #f8fafc;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.6);
+}
+
+.settings-body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.set-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.set-row.toggle-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.set-row.toggle-row input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: #14b8a6;
+  cursor: pointer;
+}
+
+.set-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.set-title {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.set-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.set-row input[type='range'] {
+  width: 100%;
+  accent-color: #2dd4bf;
+  cursor: pointer;
+}
+
+.set-select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.set-footer-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.set-secondary-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(45, 212, 191, 0.5);
+  background: rgba(20, 184, 166, 0.16);
+  color: #5eead4;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.set-secondary-btn:hover {
+  background: rgba(20, 184, 166, 0.28);
+}
+
+/* Suwon Multi-District Selector Button & Modal */
+.badge.district-btn {
+  border: 1px solid rgba(45, 212, 191, 0.55);
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.badge.district-btn:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+.district-card {
+  width: min(460px, calc(100vw - 28px));
+  background: linear-gradient(160deg, #0f172a, #1e293b);
+  border: 1.5px solid rgba(45, 212, 191, 0.45);
+  border-radius: 18px;
+  padding: 16px 18px;
+  color: #f8fafc;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.62);
+}
+
+.district-sub {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+.district-list {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.district-item {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(30, 41, 59, 0.78);
+  border: 1.5px solid rgba(148, 163, 184, 0.26);
+  color: #f8fafc;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.14s ease;
+}
+
+.district-item:hover {
+  border-color: #2dd4bf;
+  background: rgba(30, 41, 59, 0.98);
+  transform: translateY(-1px);
+}
+
+.district-item.active {
+  border-color: #34d399;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(15, 23, 42, 0.92));
+}
+
+.di-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.di-name {
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.di-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(45, 212, 191, 0.2);
+  color: #5eead4;
+}
+
+.district-item.active .di-badge {
+  background: #10b981;
+  color: #022c22;
+}
+
+.di-desc {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  line-height: 1.38;
+}
+
+.di-stats {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.di-stat-chip {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.7);
+  color: #e2e8f0;
+}
+
+/* Settings: a small heading above a group of rows (🔔 휴대폰 알림) */
+.set-group-title {
+  margin: 6px 2px -2px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #cbd5e1;
+}
+
+/* ⌨️ 키 설정 list */
+.set-keys-rows {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+.set-key-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+.set-key-btn {
+  min-width: 92px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.8);
+  color: #e2e8f0;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.set-key-btn.changed {
+  border-color: #38bdf8;
+  color: #7dd3fc;
+}
+.set-key-btn.waiting {
+  border-color: #facc15;
+  color: #fde68a;
+}
