@@ -27,11 +27,37 @@ export function wireModalClicks(host: ModalUi): void {
     }
   });
 
-  // Camera shutter button
+  // Store Pickup Counter Multi-Bag modal clicks
+  host.trayBackdrop.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    if (target === host.trayBackdrop) {
+      host.closeAll();
+      return;
+    }
+    const btn = target.closest('button') as HTMLButtonElement | null;
+    if (!btn) return;
+    if (btn.dataset.action === 'close') {
+      host.closeAll();
+      return;
+    }
+    if (btn.dataset.trayIdx !== undefined) {
+      const idx = Number(btn.dataset.trayIdx);
+      const bag = host.trayBags[idx];
+      if (bag) host.callbacks.onSelectTrayBag(bag);
+    }
+  });
+
+  // Camera shutter & wrong-bag pickup buttons
   document.getElementById('camera-shutter-btn')!.addEventListener('click', (e) => {
     e.stopPropagation();
     if (host.activeModal === 'camera') {
       host.callbacks.onTakePhoto();
+    }
+  });
+  host.cameraPickupWrongBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (host.activeModal === 'camera') {
+      host.callbacks.onPickupWrongDoorBag();
     }
   });
 

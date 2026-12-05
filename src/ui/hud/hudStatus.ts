@@ -44,7 +44,7 @@ export function syncStatusPills(
 
   // (the weather is only shown in the phone's weather app)
   const carrying = delivery.getCarryingMission();
-  const corridorM = delivery.getCorridorMission();
+  const corridorM = delivery.getCorridorTargetMission() ?? delivery.getCorridorMission();
   const loadedCount = delivery.getLoadedCargoCount();
   const activeCount = delivery.activeMissions.length;
 
@@ -92,6 +92,7 @@ export function syncMissionHud(
   ctx: InteractionContext,
 ): void {
   const corridorM = delivery.getCorridorMission();
+  const targetM = delivery.getCorridorTargetMission() ?? corridorM;
   // Top HUD Yellow Cooking Delay Countdown Gauge (visible outdoors & non-blocking!)
   const cookM = !player.inCorridor ? delivery.getPrimaryCookingMission() : null;
   if (cookM) {
@@ -117,13 +118,13 @@ export function syncMissionHud(
   }
 
   // Walk-up Villa Stairwell Floor & Stamina HUD
-  if (player.inCorridor && ctx.isVillaCorridor && corridorM) {
+  if (player.inCorridor && ctx.isVillaCorridor && corridorM && targetM) {
     host.villaStairHud.classList.remove('hidden');
     const stPct = Math.round(player.stamina);
     host.vsFloorText.textContent =
       corridorM.phase === 'corridor_exit'
         ? `🏠 원룸·빌라 ${ctx.villaCurrentFloor}F · 1F 출구로 하강`
-        : `🏠 원룸·빌라 ${ctx.villaCurrentFloor}F · 목표 ${corridorM.order.unitNumber}`;
+        : `🏠 원룸·빌라 ${ctx.villaCurrentFloor}F · 목표 ${targetM.order.unitNumber}`;
     host.vsStaminaVal.textContent = stPct < 20 ? `😮‍💨 숨참 (${stPct}%)` : `체력 ${stPct}%`;
     host.vsStaminaFill.style.width = `${stPct}%`;
     host.vsStaminaFill.className = stPct < 25 ? 'vs-fill danger' : stPct < 55 ? 'vs-fill warn' : 'vs-fill';

@@ -73,7 +73,7 @@ export function fineLines(l: DailyFinanceLedger): ReceiptLine[] {
 export function ledgerExpenseLines(l: DailyFinanceLedger): ReceiptLine[] {
   return [
     ...fineLines(l),
-    { key: 'damage', label: '📦 음식 파손 페널티 차감', amount: -l.damageDeductionTotal, tone: 'expense' },
+    { key: 'damage', label: '📦 음식 파손 · 오배달 차감', amount: -l.damageDeductionTotal, tone: 'expense' },
     { key: 'fuel', label: '⛽ 유류비 지출', amount: -l.fuelExpense, tone: 'expense' },
     { key: 'repair', label: '🔧 오토바이 수리·소모품·기종·도색', amount: -l.repairExpense, tone: 'expense' },
     { key: 'upgrade', label: '⚙️ 성능 장비 업그레이드', amount: -l.upgradeExpense, tone: 'expense' },
@@ -166,6 +166,9 @@ export function settlementLines(r: SettlementResult): ReceiptLine[] {
   }
   if (r.damageDeduction > 0) {
     lines.push({ key: 'damage', label: '음식 파손 배상 차감', amount: -r.damageDeduction, tone: 'warn' });
+  }
+  if (r.mixupDeduction && r.mixupDeduction > 0) {
+    lines.push({ key: 'mixup', label: '🚨 오배달 봉투 혼동 클레임 차감', amount: -r.mixupDeduction, tone: 'warn' });
   }
   return lines;
 }

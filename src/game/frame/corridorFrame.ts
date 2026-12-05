@@ -19,7 +19,7 @@ export function stepCorridorFrame(ctx: GameContext, hooks: GameLoopHooks, f: Fra
       audio.setElevatorHum(false);
       audio.playElevatorDing();
       voiceNav.speak(`${floor}층입니다. 문이 열립니다.`);
-      const cm = delivery.getCorridorMission();
+      const cm = delivery.getCorridorTargetMission() ?? delivery.getCorridorMission();
       const inst = cm ? getInstructionMeta(cm.order.deliveryInstruction) : null;
       const unit = cm?.order.unitNumber ?? `${floor}층`;
       hud.showToast(

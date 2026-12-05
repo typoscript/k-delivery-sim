@@ -80,6 +80,15 @@ import {
 } from './missionQueries';
 
 import {
+  LobbyVisitMatch,
+  TrayBagOption,
+  buildPickupTrayBags,
+  getCorridorTargetMission as getCorridorTargetMissionFn,
+  getCustomerLobbyVisit as getCustomerLobbyVisitFn,
+  multiBagReadyShopIds as multiBagReadyShopIdsFn,
+  recordMixupClaim as recordMixupClaimFn,
+} from './bagMixup';
+import {
   cancelMission,
   collectReadyPickup,
   completePosPickup,
@@ -87,6 +96,7 @@ import {
   finishAfterCorridorExit,
   loadFoodIntoCargoSlot,
   placeFoodAtDoor,
+  returnWrongBagFromCorridor,
   startKnockDelivery,
   startMeetFaceDelivery,
   unloadFoodFromCargoSlot,
@@ -490,6 +500,31 @@ export class DeliveryManager {
 
   public getCorridorMission(): ActiveMission | null {
     return getCorridorMission(this);
+  }
+
+  /** Mission whose building/unit the rider is currently visiting inside the corridor (handles wrong-bag mix-ups) */
+  public getCorridorTargetMission(): ActiveMission | null {
+    return getCorridorTargetMissionFn(this);
+  }
+
+  public getPickupTrayBags(shopId: string): TrayBagOption[] {
+    return buildPickupTrayBags(this, shopId);
+  }
+
+  public getMultiBagReadyShopIds(): Set<string> {
+    return multiBagReadyShopIdsFn(this);
+  }
+
+  public getCustomerLobbyVisit(x: number, z: number): LobbyVisitMatch | null {
+    return getCustomerLobbyVisitFn(this, x, z);
+  }
+
+  public returnWrongBagFromCorridor(): ActiveMission | null {
+    return returnWrongBagFromCorridor(this);
+  }
+
+  public recordMixupClaim(targetMission: ActiveMission, wrongCarriedMission: ActiveMission): boolean {
+    return recordMixupClaimFn(this, targetMission, wrongCarriedMission);
   }
 
   public getCarryingMission(): ActiveMission | null {

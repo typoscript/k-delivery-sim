@@ -41,7 +41,8 @@ export function getCarryingMission(host: DeliveryManager): ActiveMission | null 
         m.phase === 'carrying_to_box' ||
         m.phase === 'carrying_to_lobby' ||
         m.phase === 'lobby_unlocked' ||
-        m.phase === 'in_corridor',
+        m.phase === 'in_corridor' ||
+        (m.phase === 'corridor_exit' && !!m.wrongBagReturning),
     ) ?? null
   );
 }

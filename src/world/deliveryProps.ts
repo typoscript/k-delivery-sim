@@ -65,7 +65,7 @@ export class DeliveryLocationProps {
   private openLobbyId: string | null = null;
   private readonly shopTrays = new Map<
     string,
-    { bag: THREE.Group; ledMat: THREE.MeshStandardMaterial }
+    { bag: THREE.Group; extraBag?: THREE.Group; ledMat: THREE.MeshStandardMaterial }
   >();
 
 
@@ -387,13 +387,39 @@ export class DeliveryLocationProps {
   public syncShopPickupTrays(
     cookingShopIds: Set<string>,
     readyShopIds: Set<string>,
-    elapsedTime: number
+    elapsedTime: number,
+    multiBagShopIds?: ReadonlySet<string>,
   ): void {
     const pulse = 0.5 + 0.5 * Math.sin(elapsedTime * 5.5);
     for (const [shopId, entry] of this.shopTrays.entries()) {
       const isReady = readyShopIds.has(shopId);
       const isCooking = cookingShopIds.has(shopId);
+      const isMulti = isReady && !!multiBagShopIds?.has(shopId);
+      if (isMulti && !entry.extraBag && entry.bag.parent) {
+        // Lazily spawn a 2nd 3D takeout bag on the counter tray only when a multi-bag pickup is active
+        const extra = HandheldFoodBag3D.createFoodBagMesh();
+        extra.position.copy(entry.bag.position);
+        extra.position.x += 0.22;
+        extra.rotation.y = -0.24;
+        extra.scale.set(1.05, 1.05, 1.05);
+        excludeFromMirrors(extra);
+        entry.bag.parent.add(extra);
+        extra.updateMatrix();
+        extra.updateMatrixWorld(true);
+        entry.extraBag = extra;
+      }
+      const targetBagX = isMulti ? entry.bag.position.x : -0.35;
+      if (isMulti && Math.abs(entry.bag.position.x - -0.46) > 1e-3) {
+        entry.bag.position.x = -0.46;
+        entry.bag.updateMatrix();
+        entry.bag.updateMatrixWorld(true);
+      } else if (!isMulti && Math.abs(targetBagX - -0.35) > 1e-3) {
+        entry.bag.position.x = -0.35;
+        entry.bag.updateMatrix();
+        entry.bag.updateMatrixWorld(true);
+      }
       entry.bag.visible = isReady;
+      if (entry.extraBag) entry.extraBag.visible = isMulti;
       if (isReady) {
         entry.ledMat.emissive.setHex(0x22c55e);
         entry.ledMat.emissiveIntensity = 1.6 + pulse * 1.4;

@@ -17,7 +17,7 @@ export function stepDeliveryVisuals(ctx: GameContext, f: FrameState, navPlan: Na
       if (m.phase === 'cooking_wait') cookingShopIds.add(m.order.shop.id);
       else if (m.phase === 'pickup_ready') readyShopIds.add(m.order.shop.id);
     }
-    world.syncShopPickupTrays(cookingShopIds, readyShopIds, elapsed);
+    world.syncShopPickupTrays(cookingShopIds, readyShopIds, elapsed, delivery.getMultiBagReadyShopIds());
     // 산책로 쉼터: the customer of a riverside order waits on the bench, stands to take the food, waves goodbye
     const benchWaiting = [];
     let carryingTo: string | null = null;

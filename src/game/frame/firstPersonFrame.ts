@@ -40,7 +40,13 @@ export function stepFirstPerson(ctx: GameContext, hooks: GameLoopHooks, f: Frame
   // Live viewfinder framing validation (Bounding Box + vector.project(camera)) when in PHOTO_DOOR camera mode!
   if (inCorridor && modalUi.activeModal === 'camera') {
     const { foodBagMesh, doorPlateMesh } = corridorRoom.getProofTargets();
-    const proofStatus = validateDeliveryPhotoFrame(camera, foodBagMesh, doorPlateMesh);
+    const cm = delivery.getCorridorMission();
+    const tm = delivery.getCorridorTargetMission();
+    const mismatch =
+      cm && tm && cm.order.id !== tm.order.id
+        ? { placedOrderNumber: cm.order.orderNumber, expectedOrderNumber: tm.order.orderNumber }
+        : undefined;
+    const proofStatus = validateDeliveryPhotoFrame(camera, foodBagMesh, doorPlateMesh, mismatch);
     modalUi.updateCameraProofStatus(proofStatus);
   }
 }

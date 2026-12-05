@@ -3,6 +3,7 @@
  * ModalUi puts them into its elements, tests can check them without a DOM.
  */
 import { noGroundTagHtml } from '../../delivery/apartmentRules';
+import type { TrayBagOption } from '../../delivery/bagMixup';
 import {
   ActiveMission,
   CARGO_SLOT_COUNT,
@@ -129,6 +130,27 @@ export function cargoSlotCardsHtml(
     cards.push(m ? loadedSlotCard(i, m, carrying, playerX, playerZ) : emptySlotCard(i, carrying));
   }
   return cards.join('');
+}
+
+/** Multi-bag store pickup counter: receipt cards on the tray (order slip + menu, no spoilers on decoys) */
+export function pickupTrayBagsHtml(bags: readonly TrayBagOption[]): string {
+  return bags
+    .map(
+      (b, i) => `
+          <div class="cargo-slot-card occupied actionable">
+            <div class="cs-main">
+              <div class="cs-top-row">
+                <span class="cs-slot-badge filled"><kbd>${i + 1}</kbd> 봉투 ${i + 1}</span>
+                <span class="cs-ord-num">전표 #${b.orderNumber}</span>
+              </div>
+              <div class="cs-dest">🛍️ ${b.menuName}</div>
+              <div class="cs-meta"><span>픽업 전 영수증 주문번호를 꼭 확인하세요</span></div>
+            </div>
+            <button class="cs-btn load" data-tray-idx="${i}">수령</button>
+          </div>
+        `,
+    )
+    .join('');
 }
 
 // ---------------------------------------------------------------- repair & custom garage

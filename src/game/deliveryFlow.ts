@@ -110,6 +110,7 @@ export function createDeliveryFlow(ctx: GameContext, deps: DeliveryFlowDeps) {
 
   const exitCorridorToStreet = () => {
     const wasVilla = corridorRoom.isVillaMode;
+    const wasWrongBagReturn = !!delivery.getCorridorMission()?.wrongBagReturning;
     audio.setElevatorHum(false);
     if (!wasVilla) audio.playElevatorDoorSlide();
     hud.stowPhoneToPocket();
@@ -141,6 +142,13 @@ export function createDeliveryFlow(ctx: GameContext, deps: DeliveryFlowDeps) {
         delivery.finishAfterCorridorExit();
       },
       () => {
+        if (wasWrongBagReturn) {
+          hud.showToast(
+            '🛍️ 1층 복귀 완료! 오토바이 뒤편 배달통 [E]에서 들고 있는 봉투를 넣고 해당 집 주문을 꺼내오세요',
+            4400
+          );
+          return;
+        }
         const rem = delivery.activeMissions.length;
         hud.showToast(
           rem > 0
@@ -234,16 +242,26 @@ export function createDeliveryFlow(ctx: GameContext, deps: DeliveryFlowDeps) {
 
   const handleTakeDeliveryPhoto = () => {
     const m = delivery.getCorridorMission();
-    if (!m || m.phase !== 'photo_mode') return;
+    const tm = delivery.getCorridorTargetMission();
+    if (!m || !tm || m.phase !== 'photo_mode') return;
 
-    // Validate that BOTH the floor food bag AND door unit plaque are framed in central 60% viewfinder!
+    // Validate that BOTH the floor food bag AND door unit plaque are framed in central 60% viewfinder (and order slip matches!)
     const { foodBagMesh, doorPlateMesh } = corridorRoom.getProofTargets();
-    const check = validateDeliveryPhotoFrame(camera, foodBagMesh, doorPlateMesh);
+    const mismatch =
+      m.order.id !== tm.order.id
+        ? { placedOrderNumber: m.order.orderNumber, expectedOrderNumber: tm.order.orderNumber }
+        : undefined;
+    const check = validateDeliveryPhotoFrame(camera, foodBagMesh, doorPlateMesh, mismatch);
 
     if (!check.valid) {
       audio.playKeypadBeep(false);
       modalUi.showCameraValidationWarning(check);
-      hud.showToast('⚠️ 현관문 호수와 음식 봉투가 모두 보이도록 찍어주세요!', 3400);
+      hud.showToast(
+        check.wrongBag
+          ? `🚨 오배달 봉투 감지! [#${check.wrongBag.placedOrderNumber}]은 다른 집 주문입니다 — [E] 또는 [Esc]로 다시 챙기세요!`
+          : '⚠️ 현관문 호수와 음식 봉투가 모두 보이도록 찍어주세요!',
+        3800
+      );
       return;
     }
 
@@ -251,6 +269,39 @@ export function createDeliveryFlow(ctx: GameContext, deps: DeliveryFlowDeps) {
     modalUi.triggerCameraFlash();
     hud.showToast('✅ 인증 사진 확인 완료 — 배달 완료 승인!', 2600);
     finalizeCorridorSettlement();
+  };
+
+  const handlePickupWrongDoorBag = () => {
+    const m = delivery.getCorridorMission();
+    const tm = delivery.getCorridorTargetMission();
+    if (!m || !tm || !m.wrongTargetId) return;
+    corridorRoom.pickupFoodFromTargetMat();
+    delivery.returnWrongBagFromCorridor();
+    modalUi.closeAll();
+    audio.playCargoBoxSound();
+    hud.showToast(
+      `🛍️ 잘못 놓은 [#${m.order.orderNumber}] 봉투를 다시 챙겼습니다! 1층으로 내려가 배달통에서 [#${tm.order.orderNumber}]로 바꿔 오세요`,
+      4400
+    );
+  };
+
+  const handleSelectTrayBag = (bag: { orderNumber: string; menuName: string; isMine: boolean; missionId: string | null }) => {
+    if (!bag.isMine || !bag.missionId) {
+      audio.playKeypadBeep(false);
+      modalUi.showPickupTrayError(
+        `🚨 사장님: "잠깐만요 기사님! #${bag.orderNumber} (${bag.menuName}) 봉투는 다른 기사님 콜이에요! 전표 번호 다시 확인해 주세요!"`,
+      );
+      return;
+    }
+    const collected = delivery.collectReadyPickup(bag.missionId);
+    if (collected) {
+      modalUi.closeAll();
+      audio.playChime('pickup');
+      hud.showToast(
+        `🛍️ 영수증 확인 완료! [#${collected.order.orderNumber}] 수령 완료 — 오토바이 뒤편 배달통 [E]로 적재하세요`,
+        3800,
+      );
+    }
   };
 
   const handleCargoSlotAction = (slotIndex: number) => {
@@ -428,6 +479,8 @@ export function createDeliveryFlow(ctx: GameContext, deps: DeliveryFlowDeps) {
     exitCorridorToStreet,
     finalizeCorridorSettlement,
     handleTakeDeliveryPhoto,
+    handlePickupWrongDoorBag,
+    handleSelectTrayBag,
     handleCargoSlotAction,
     handleContextInteract,
     tryAcceptIncomingOffer,

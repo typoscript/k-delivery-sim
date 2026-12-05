@@ -20,7 +20,8 @@ export function computePrompt(
 
   // --- Inside Underground Corridor (Apartment Real 3D Elevator OR 원룸·빌라 Stairwell) ---
   const corridorM = delivery.getCorridorMission();
-  if (player.inCorridor && corridorM) {
+  const targetM = delivery.getCorridorTargetMission() ?? corridorM;
+  if (player.inCorridor && corridorM && targetM) {
     // Real 3D Apartment Elevator Cabin Prompts!
     if (!ctx.isVillaCorridor) {
       if (ctx.elevatorPhase === 'moving_up') {
@@ -30,10 +31,10 @@ export function computePrompt(
         return `🛗 엘리베이터 하강 중... ▼ ${ctx.elevatorCurrentFloor}F → 1F 로비`;
       }
       if (ctx.insideElevatorCabin && ctx.elevatorPhase === 'idle_1f') {
-        return `<kbd>E</kbd> 🛗 엘리베이터 [${ctx.elevatorTargetFloor}층] 버튼 누르기 (${corridorM.order.unitNumber})`;
+        return `<kbd>E</kbd> 🛗 엘리베이터 [${ctx.elevatorTargetFloor}층] 버튼 누르기 (${targetM.order.unitNumber})`;
       }
       if (ctx.insideElevatorCabin && corridorM.phase === 'in_corridor' && ctx.elevatorDoorsOpen) {
-        return `🚶 ${ctx.elevatorCurrentFloor}층 도착! 앞으로 걸어 나가 ${corridorM.order.unitNumber}로 이동하세요`;
+        return `🚶 ${ctx.elevatorCurrentFloor}층 도착! 앞으로 걸어 나가 ${targetM.order.unitNumber}로 이동하세요`;
       }
       if (corridorM.phase === 'corridor_exit') {
         if (ctx.insideElevatorCabin) {
@@ -48,14 +49,14 @@ export function computePrompt(
     }
 
     if (corridorM.phase === 'in_corridor' && ctx.nearCorridorTargetDoor) {
-      const inst = corridorM.order.deliveryInstruction;
+      const inst = targetM.order.deliveryInstruction;
       if (inst === 'KNOCK_DOOR') {
-        return `<kbd>E</kbd> ✊ ${corridorM.order.unitNumber} 문 노크(똑똑똑) 후 음식 내려놓기`;
+        return `<kbd>E</kbd> ✊ ${targetM.order.unitNumber} 문 노크(똑똑똑) 후 [#${corridorM.order.orderNumber}] 내려놓기`;
       }
       if (inst === 'MEET_FACE') {
-        return `<kbd>E</kbd> 🔔 ${corridorM.order.unitNumber} 인터폰 벨 누르기 (직접 대면 수령)`;
+        return `<kbd>E</kbd> 🔔 ${targetM.order.unitNumber} 인터폰 벨 누르기 (직접 대면 전달: [#${corridorM.order.orderNumber}])`;
       }
-      return `<kbd>E</kbd> 📸 ${corridorM.order.unitNumber} 문 앞 발매트에 [#${corridorM.order.orderNumber}] 내려놓기`;
+      return `<kbd>E</kbd> 📸 ${targetM.order.unitNumber} 문 앞 발매트에 [#${corridorM.order.orderNumber}] 내려놓기`;
     }
     if (corridorM.phase === 'knock_waiting') {
       return '✊ 똑똑똑! 문 앞에 내려놓았습니다 — 배달 완료 처리 중...';
@@ -103,7 +104,10 @@ export function computePrompt(
         return `🛍️ [#${carrying.order.orderNumber}] 휴대 중 — 먼저 오토바이 배달통에 <kbd>E</kbd> 적재`;
       }
       if (shopM.phase === 'pickup_ready') {
-        return `<kbd>E</kbd> 🛍️ 픽업대 트레이에서 [#${shopM.order.orderNumber}] 음식 수령하기`;
+        const bags = delivery.getPickupTrayBags(shopM.order.shop.id);
+        return bags.length >= 2
+          ? `<kbd>E</kbd> 🛍️ 픽업대 전표 확인 후 수령 (${bags.length}개 봉투 대기 · 내 주문 #${shopM.order.orderNumber})`
+          : `<kbd>E</kbd> 🛍️ 픽업대 트레이에서 [#${shopM.order.orderNumber}] 음식 수령하기`;
       }
       return `<kbd>E</kbd> ${shopM.order.shop.emoji} 야외 픽업 POS 열기 (주문번호: ${shopM.order.orderNumber})`;
     }
@@ -116,20 +120,23 @@ export function computePrompt(
       return `<kbd>E</kbd> 📦 배달통 슬롯 열기 (적재 ${loadedCount}/${CARGO_SLOT_COUNT}칸 · 꺼내기)`;
     }
 
-    // 3. Customer Lobby Entrance PIN / Elevator
-    const lobbyM = delivery.getMissionNearCustomerLobby(player.x, player.z);
-    if (lobbyM) {
-      if (isBenchHandoff(lobbyM)) {
-        return `<kbd>E</kbd> 🌿 ${lobbyM.order.customer.name} 벤치의 손님에게 음식 전달 ([#${lobbyM.order.orderNumber}])`;
-      }
-      if (lobbyM.phase === 'carrying_to_lobby') {
-        return `<kbd>E</kbd> 🔑 ${lobbyM.order.customer.name} 공동현관 PIN 입력 ([#${lobbyM.order.orderNumber}])`;
-      }
-      if (lobbyM.phase === 'lobby_unlocked') {
-        if (lobbyM.order.customer.residenceKind === 'walkup_villa') {
-          return `<kbd>E</kbd> 🪜 원룸·빌라 1층 진입 → 계단 오르기 (${lobbyM.order.unitNumber} · 수고비 +₩500)`;
+    // 3. Customer Lobby Entrance PIN / Elevator (supports multi-order bag mix-ups)
+    const visit = delivery.getCustomerLobbyVisit(player.x, player.z);
+    if (visit) {
+      const { carried, target } = visit;
+      if (target.order.customer.residenceKind === 'riverside') {
+        if (isBenchHandoff(target) || visit.kind === 'wrong_bag') {
+          return `<kbd>E</kbd> 🌿 ${target.order.customer.name} 벤치의 손님에게 음식 전달 (손에 든 봉투: [#${carried.order.orderNumber}])`;
         }
-        return `<kbd>E</kbd> 🛗 아파트 1층 엘리베이터 탑승 (${lobbyM.order.unitNumber})`;
+      }
+      if (carried.phase === 'carrying_to_lobby') {
+        return `<kbd>E</kbd> 🔑 ${target.order.customer.name} 공동현관 PIN 입력 (손에 든 봉투: [#${carried.order.orderNumber}])`;
+      }
+      if (carried.phase === 'lobby_unlocked') {
+        if (target.order.customer.residenceKind === 'walkup_villa') {
+          return `<kbd>E</kbd> 🪜 원룸·빌라 1층 진입 → 계단 오르기 (${target.order.unitNumber} · 수고비 +₩500)`;
+        }
+        return `<kbd>E</kbd> 🛗 아파트 1층 엘리베이터 탑승 (${target.order.unitNumber})`;
       }
     }
   }

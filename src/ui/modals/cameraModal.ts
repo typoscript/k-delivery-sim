@@ -11,18 +11,26 @@ export function openCameraViewfinder(host: ModalUi, order: DeliveryOrder): void 
   const ts = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   host.cameraStamp.textContent = `#${order.orderNumber} · ${order.customer.name} ${order.unitNumber} · ${ts}`;
   host.vfFailPopup.classList.add('hidden');
+  host.cameraPickupWrongBtn.classList.add('hidden');
   host.vfFrame.classList.remove('valid', 'fail-shake');
   host.cameraOverlay.classList.remove('hidden');
 }
 
-/** Live-updates the central 60% viewfinder detection chips (호수 팻말 + 음식 봉투) */
+/** Live-updates the central 60% viewfinder detection chips (호수 팻말 + 음식 봉투 + 전표 일치 여부) */
 export function updateCameraProofStatus(host: ModalUi, res: PhotoProofResult): void {
   if (host.activeModal !== 'camera') return;
   host.vfChkPlate.textContent = res.plate.valid ? '✓ 호수 팻말' : '✕ 호수 팻말';
   host.vfChkPlate.className = `vf-chk-pill ${res.plate.valid ? 'ok' : 'miss'}`;
 
-  host.vfChkFood.textContent = res.food.valid ? '✓ 음식 봉투' : '✕ 음식 봉투';
-  host.vfChkFood.className = `vf-chk-pill ${res.food.valid ? 'ok' : 'miss'}`;
+  if (res.wrongBag) {
+    host.vfChkFood.textContent = `✕ 다른 집 봉투 (#${res.wrongBag.placedOrderNumber})`;
+    host.vfChkFood.className = 'vf-chk-pill miss';
+    host.cameraPickupWrongBtn.classList.remove('hidden');
+  } else {
+    host.vfChkFood.textContent = res.food.valid ? '✓ 음식 봉투' : '✕ 음식 봉투';
+    host.vfChkFood.className = `vf-chk-pill ${res.food.valid ? 'ok' : 'miss'}`;
+    host.cameraPickupWrongBtn.classList.add('hidden');
+  }
 
   host.vfFrame.classList.toggle('valid', res.valid);
   host.vfGuideText.textContent = res.valid
@@ -33,7 +41,10 @@ export function updateCameraProofStatus(host: ModalUi, res: PhotoProofResult): v
 /** Displays a prominent failure warning popup inside the viewfinder and prompts re-shooting */
 export function showCameraValidationWarning(host: ModalUi, res: PhotoProofResult): void {
   if (host.activeModal !== 'camera') return;
-  host.vfFailPopup.innerHTML = `⚠️ 현관문 호수와 음식 봉투가 모두 보이도록 찍어주세요!<div style="font-size:11.5px;margin-top:4px;font-weight:600;color:#fecaca">${res.reason}</div>`;
+  const header = res.wrongBag
+    ? `🚨 오배달 봉투 감지! (#${res.wrongBag.placedOrderNumber} ≠ 이 집 #${res.wrongBag.expectedOrderNumber})`
+    : '⚠️ 현관문 호수와 음식 봉투가 모두 보이도록 찍어주세요!';
+  host.vfFailPopup.innerHTML = `${header}<div style="font-size:11.5px;margin-top:4px;font-weight:600;color:#fecaca">${res.reason}</div>`;
   host.vfFailPopup.classList.remove('hidden');
   host.vfFrame.classList.remove('fail-shake');
   void host.vfFrame.offsetWidth;

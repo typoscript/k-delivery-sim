@@ -39,6 +39,7 @@ export function reviewInputFor(m: ActiveMission, isRain: boolean, isNight: boole
     remainingRatio: m.order.timeLimitSec > 0 ? m.remainingTimeSec / m.order.timeLimitSec : 0.5,
     late: m.remainingTimeSec <= 0,
     apologized: !!m.lateApologized,
+    hadMixupClaim: !!m.mixupClaim,
     isWalkupVilla: m.order.customer.residenceKind === 'walkup_villa',
     isRain,
     isNight,

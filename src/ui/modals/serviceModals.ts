@@ -5,6 +5,7 @@ import { drawDayRouteMap } from './dayRouteMap';
 import { DISTRICT_SHORT_LABELS } from '../../data/suwonDistricts';
 import type { ModalUi } from '../ModalUi';
 import { CARGO_SLOT_COUNT, ClockOutResult, DailyFinanceLedger, DeliveryManager } from '../../delivery/DeliveryManager';
+import type { TrayBagOption } from '../../delivery/bagMixup';
 import { BikeGarageSave, SCOOTER_MODELS } from '../../vehicle/ScooterModels';
 import { getBikeWear } from '../../vehicle/bikeMaintenance';
 import { RiderCareerSave } from '../../delivery/RiderCareer';
@@ -16,6 +17,7 @@ import {
   garageConsumableListHtml,
   garagePaintGridHtml,
   garageUpgradeListHtml,
+  pickupTrayBagsHtml,
   repairCostFor,
   repairDiagHtml,
 } from './modalViews';
@@ -42,6 +44,35 @@ export function renderCargoBoxSlots(host: ModalUi, delivery: DeliveryManager, pl
     playerX,
     playerZ,
   );
+}
+
+export function openPickupTrayModal(
+  host: ModalUi,
+  shopName: string,
+  shopEmoji: string,
+  myOrderNumbers: string[],
+  bags: TrayBagOption[],
+  hasPhone: boolean,
+): void {
+  host.closeAll();
+  host.activeModal = 'tray';
+  host.trayBags = [...bags];
+  host.trayTitle.textContent = `${shopEmoji} ${shopName} 픽업대 (${bags.length}개 봉투 대기)`;
+  host.trayOrderHint.className = hasPhone ? 'cargo-hand-banner free' : 'cargo-hand-banner carrying';
+  host.trayOrderHint.innerHTML = hasPhone
+    ? `<div class="chb-top"><span>📱 내 주문번호: <b>${myOrderNumbers.map((n) => `#${n}`).join(', ')}</b></span><span class="chb-tag">전표 대조 필수</span></div>`
+    : `<div class="chb-top"><span>📵 휴대폰 거치대 장착 중</span><span class="chb-tag">기억한 주문번호 선택</span></div>`;
+  host.trayError.classList.add('hidden');
+  host.trayBagsList.innerHTML = pickupTrayBagsHtml(bags);
+  host.trayBackdrop.classList.remove('hidden');
+}
+
+export function showPickupTrayError(host: ModalUi, message: string): void {
+  host.trayError.textContent = message;
+  host.trayError.classList.remove('hidden');
+  host.trayCard.classList.remove('fail-shake');
+  void host.trayCard.offsetWidth;
+  host.trayCard.classList.add('fail-shake');
 }
 
 export function openRepairModal(

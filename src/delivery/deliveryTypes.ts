@@ -391,6 +391,12 @@ export interface ActiveMission {
   /** The customer asked where the late order is / the rider apologized in the messenger */
   lateAsked?: boolean;
   lateApologized?: boolean;
+  /** Multi-order bag mix-up: carrying this order's bag into another active mission's customer building */
+  wrongTargetId?: string;
+  /** Carrying an un-delivered wrong bag back down the elevator/stairs to swap at the cargo box */
+  wrongBagReturning?: boolean;
+  /** Customer saw a wrong order bag handed/left at their door or bench (-₩1,000 claim deduction) */
+  mixupClaim?: boolean;
 }
 
 export interface PosPickupResult {
@@ -423,6 +429,8 @@ export interface SettlementResult {
   eventBonus: number;
   /** Deducted from the base fee for damaged food */
   damageDeduction: number;
+  /** Deducted when a wrong order bag was previously shown/left to this customer (오배달 혼동 클레임) */
+  mixupDeduction?: number;
   tierBonus: number;
   tierPromotedTo: RiderTierSpec | null;
   foodIntegrity: number;

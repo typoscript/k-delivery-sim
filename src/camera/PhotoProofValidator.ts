@@ -8,11 +8,18 @@ export interface ObjectFrameCheck {
   ndcY: number;
 }
 
+export interface BagOrderMismatch {
+  placedOrderNumber: string;
+  expectedOrderNumber: string;
+}
+
 export interface PhotoProofResult {
   valid: boolean;
   food: ObjectFrameCheck;
   plate: ObjectFrameCheck;
   reason: string;
+  /** Set when the placed food bag's order slip belongs to a different order in the rider's bundle */
+  wrongBag?: BagOrderMismatch;
 }
 
 // Central 60% of the [-1, +1] NDC viewport = [-0.6, +0.6] on both axes
@@ -110,15 +117,20 @@ function checkObjectInViewfinder(
 export function validateDeliveryPhotoFrame(
   camera: THREE.Camera,
   foodBagMesh: THREE.Object3D,
-  doorPlateMesh: THREE.Object3D
+  doorPlateMesh: THREE.Object3D,
+  bagMismatch?: BagOrderMismatch,
 ): PhotoProofResult {
   camera.updateMatrixWorld(true);
   const food = checkObjectInViewfinder(camera, foodBagMesh);
   const plate = checkObjectInViewfinder(camera, doorPlateMesh);
-  const valid = food.valid && plate.valid;
+  const hasMismatch =
+    !!bagMismatch && bagMismatch.placedOrderNumber !== bagMismatch.expectedOrderNumber;
+  const valid = food.valid && plate.valid && !hasMismatch;
 
   let reason = '촬영 가능 (호수 팻말 + 음식 봉투 확인)';
-  if (!food.valid && !plate.valid) {
+  if (hasMismatch) {
+    reason = `🚨 오배달 봉투 감지! 바닥 봉투 전표(#${bagMismatch.placedOrderNumber})가 이 집 주문(#${bagMismatch.expectedOrderNumber})과 다릅니다! [E] 또는 [Esc]로 봉투를 다시 챙겨 배달통에서 바꿔 오세요`;
+  } else if (!food.valid && !plate.valid) {
     reason = '현관문 호수와 음식 봉투가 모두 중앙 프레임에 들어오도록 한 걸음 뒤로 물러나세요!';
   } else if (!plate.valid) {
     reason = '현관문 상단 호수 팻말이 잘렸습니다! 카메라를 살짝 올리거나 뒤로 물러나세요.';
@@ -126,5 +138,5 @@ export function validateDeliveryPhotoFrame(
     reason = '바닥의 음식 봉투가 화각 밖에 있습니다! 카메라를 살짝 내리거나 뒤로 물러나세요.';
   }
 
-  return { valid, food, plate, reason };
+  return { valid, food, plate, reason, ...(hasMismatch ? { wrongBag: bagMismatch } : {}) };
 }

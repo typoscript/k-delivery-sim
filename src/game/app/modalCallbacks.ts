@@ -68,6 +68,8 @@ export function modalCallbacks(r: AppRefs): ModalCallbacks {
       }
     },
     onCargoSlotAction: (slot: number) => r.flow.handleCargoSlotAction(slot),
+    onSelectTrayBag: (bag) => r.flow.handleSelectTrayBag(bag),
+    onPickupWrongDoorBag: () => r.flow.handlePickupWrongDoorBag(),
     onFuelTick: () => r.audio.playFuelPumpTick(),
     onFuelComplete: (addedPercent, cost) => {
       r.scooterPhysics.addFuel(addedPercent);

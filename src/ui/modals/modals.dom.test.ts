@@ -156,6 +156,47 @@ describe('service modals (DOM)', () => {
     ui.handleKeyDown(key('Enter'));
     expect(log).toEqual([['onSettlementClose'], ['onSettlementClose']]);
   });
+
+  it('pickup tray & camera wrong-bag UI: selects receipt bags by key/click and recovers wrong doorstep bag', () => {
+    const bags = [
+      { bagId: 'decoy:0', orderNumber: 'K-48', menuName: '김치찌개', isMine: false, missionId: null },
+      { bagId: 'ord-1', orderNumber: 'A-12', menuName: '제육볶음', isMine: true, missionId: 'ord-1' },
+    ];
+    ui.openPickupTrayModal('황금식당', '🍱', ['A-12'], bags, true);
+    expect(ui.activeModal).toBe('tray');
+    expect(ui.trayOrderHint.textContent).toContain('#A-12');
+    ui.handleKeyDown(key('1'));
+    expect(log.pop()).toEqual(['onSelectTrayBag', bags[0]]);
+    ui.showPickupTrayError('다른 기사님 봉투입니다!');
+    expect(ui.trayError.classList.contains('hidden')).toBe(false);
+
+    ui.trayBagsList.querySelectorAll<HTMLButtonElement>('button[data-tray-idx]')[1].click();
+    expect(log.pop()).toEqual(['onSelectTrayBag', bags[1]]);
+
+    // Camera viewfinder wrong-bag chip & recovery button / key
+    const loc = (id: string, x: number, type: 'shop' | 'residential'): DeliveryLocation => ({
+      id,
+      name: id,
+      x,
+      z: 0,
+      type,
+      emoji: '',
+      menus: type === 'shop' ? ['제육볶음 정식'] : undefined,
+    });
+    const dm = new DeliveryManager([loc('s1', 0, 'shop'), loc('s2', 40, 'shop'), loc('r1', 300, 'residential')]);
+    ui.openCameraViewfinder(dm.availableOrders[0]);
+    ui.updateCameraProofStatus({
+      valid: false,
+      food: { inFrustum: true, inCenterZone: true, valid: true, ndcX: 0, ndcY: 0 },
+      plate: { inFrustum: true, inCenterZone: true, valid: true, ndcX: 0, ndcY: 0 },
+      reason: '오배달 봉투 감지',
+      wrongBag: { placedOrderNumber: 'B-07', expectedOrderNumber: 'A-12' },
+    });
+    expect(ui.vfChkFood.textContent).toContain('#B-07');
+    expect(ui.cameraPickupWrongBtn.classList.contains('hidden')).toBe(false);
+    ui.handleKeyDown(key('Escape'));
+    expect(log.pop()).toEqual(['onPickupWrongDoorBag']);
+  });
 });
 
 describe('purchases check the wallet (modal callbacks)', () => {

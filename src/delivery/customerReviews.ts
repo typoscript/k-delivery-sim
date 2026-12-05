@@ -32,6 +32,8 @@ export interface ReviewGenerationInput {
   /** Arrived after the time limit; `apologized` in the messenger first */
   late?: boolean;
   apologized?: boolean;
+  /** Previously handed/left a wrong order bag at this customer's door or bench */
+  hadMixupClaim?: boolean;
   isWalkupVilla: boolean;
   isRain: boolean;
   isNight: boolean;
@@ -58,12 +60,16 @@ export function generateCustomerReview(input: ReviewGenerationInput): CustomerRe
   if (input.isWalkupVilla || input.isRain || input.isNight) score += 0.25;
   // late: much less so when the rider apologized in the messenger
   if (input.late) score -= input.apologized ? 0.3 : 0.9;
+  if (input.hadMixupClaim) score = Math.min(3.4, score - 1.5);
 
   const stars = Math.max(1, Math.min(5, Math.round(score)));
   const tags: string[] = [];
   let comment = '';
 
-  if (stars === 5) {
+  if (input.hadMixupClaim) {
+    comment = '처음에 다른 집 주문 봉투를 주셔서 놀랐지만 다시 바꿔다 주셨어요. 묶음 배달 전표 꼭 확인해주세요!';
+    tags.push('#봉투혼동주의', '#재배달수령');
+  } else if (stars === 5) {
     if (input.foodTempType === 'cold' && input.foodTemp >= 80) {
       comment = '얼음 하나도 안 녹고 완전 시원하게 왔어요! 기사님 최고 👍';
       tags.push('#보냉완벽', '#초고속배달');

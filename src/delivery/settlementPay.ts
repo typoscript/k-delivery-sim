@@ -1,4 +1,5 @@
 import { eventBonusEarned } from './demandEvents';
+import { MIXUP_CLAIM_DEDUCTION } from './bagMixup';
 import { QUICK_REPLY_TIP } from './messenger';
 import { NO_GROUND_WALK_BONUS, RIVERSIDE_WALK_BONUS, isNoGroundVehicleComplex } from './apartmentRules';
 import { ActiveMission, BASE_FLAT_FEE, OPTIMAL_TEMP_BONUS, REGULAR_CUSTOMER_TIP, VILLA_STAIR_BONUS } from './deliveryTypes';
@@ -10,6 +11,8 @@ export interface SettlementPay {
   distPart: number;
   /** Food damage deduction from the base fee (integrity below 100%) */
   damageDed: number;
+  /** Deduction when a wrong bag was previously handed/left to this customer (오배달 혼동 클레임) */
+  mixupDeduction: number;
   /** Safety tip (₩500 / ₩200 / ₩0 by integrity, halved for lukewarm food) and what was lost from ₩500 */
   tip: number;
   tipPenalty: number;
@@ -61,16 +64,18 @@ export function computeSettlementPay(m: ActiveMission, tierBonus: number): Settl
   const regularCustomerTip = o.regularCustomer && m.foodIntegrity >= 80 ? REGULAR_CUSTOMER_TIP : 0;
   const eventBonus = eventBonusEarned(m);
   const damageDed = Math.max(0, Math.round((o.baseFee * (1 - m.foodIntegrity / 100)) / 100) * 100);
+  const mixupDeduction = m.mixupClaim ? MIXUP_CLAIM_DEDUCTION : 0;
   // SINGLE ₩4,500 vs ALTTLE ₩2,800 base flat fee; anything above it is the distance surcharge
   const basePart = Math.min(o.baseFee, o.baseFlatFee || BASE_FLAT_FEE);
   const distPart = Math.max(0, o.baseFee - basePart);
   const earned =
-    o.baseFee - damageDed + tip + o.rainBonus + o.nightBonus + peakBonus + specialBonus + regularCustomerTip +
+    o.baseFee - damageDed - mixupDeduction + tip + o.rainBonus + o.nightBonus + peakBonus + specialBonus + regularCustomerTip +
     eventBonus + tierBonus + tempBonus + villaStairBonus + walkInBonus + replyTip + promisedTipBonus;
   return {
     basePart,
     distPart,
     damageDed,
+    mixupDeduction,
     tip,
     tipPenalty: MAX_SAFETY_TIP - tip,
     tempBonus,

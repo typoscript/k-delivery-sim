@@ -11,7 +11,7 @@ import { ratingAfterReview, reviewInputFor } from './riderRecords';
 /** Called when photo shutter is pressed (PHOTO_DOOR) or after knock/face-to-face completion! */
 export function completePhotoSettlement(host: DeliveryManager): SettlementResult | null {
   const m = host.getCorridorMission();
-  if (!m || (m.phase !== 'photo_mode' && m.phase !== 'knock_waiting' && m.phase !== 'meet_waiting')) {
+  if (!m || m.wrongTargetId || (m.phase !== 'photo_mode' && m.phase !== 'knock_waiting' && m.phase !== 'meet_waiting')) {
     return null;
   }
 
@@ -47,7 +47,7 @@ export function completePhotoSettlement(host: DeliveryManager): SettlementResult
   // 단골 고객: count completed deliveries per customer location
   host.records.recordCustomerDelivery(m.order.customer.id);
   host.tipTotal += tip + tempBonus + villaStairBonus + walkInBonus + replyTip + promisedTipBonus;
-  host.damageDeductionTotal += pay.damageDed;
+  host.damageDeductionTotal += pay.damageDed + pay.mixupDeduction;
 
   host.totalEarnings += earned;
   host.completedCount += 1;
@@ -98,6 +98,7 @@ export function completePhotoSettlement(host: DeliveryManager): SettlementResult
     regularCustomerTip,
     eventBonus,
     damageDeduction: pay.damageDed,
+    ...(pay.mixupDeduction > 0 ? { mixupDeduction: pay.mixupDeduction } : {}),
     tierBonus,
     tierPromotedTo,
     foodIntegrity: Math.round(m.foodIntegrity),

@@ -16,7 +16,8 @@ export function cancelMission(host: DeliveryManager, orderId: string): ActiveMis
     m.phase === 'photo_mode' ||
     m.phase === 'knock_waiting' ||
     m.phase === 'meet_waiting' ||
-    m.phase === 'corridor_exit'
+    m.phase === 'corridor_exit' ||
+    host.activeMissions.some((other) => other.wrongTargetId === orderId && other.phase !== 'carrying_to_lobby')
   ) {
     return null;
   }
@@ -133,10 +134,16 @@ export function loadFoodIntoCargoSlot(host: DeliveryManager, slotIndex: number):
   if (host.cargoSlots[slotIndex] !== null) return null;
   const carrying = host.getCarryingMission();
   if (!carrying) return null;
-  if (carrying.phase !== 'carrying_to_box' && carrying.phase !== 'carrying_to_lobby') {
+  if (
+    carrying.phase !== 'carrying_to_box' &&
+    carrying.phase !== 'carrying_to_lobby' &&
+    carrying.phase !== 'lobby_unlocked'
+  ) {
     return null;
   }
 
+  delete carrying.wrongTargetId;
+  delete carrying.wrongBagReturning;
   host.cargoSlots[slotIndex] = carrying.order.id;
   carrying.cargoSlot = slotIndex;
   carrying.phase = 'cargo_loaded';
@@ -162,18 +169,37 @@ export function unloadFoodFromCargoSlot(host: DeliveryManager, slotIndex: number
 
 export function unlockLobbyDoor(host: DeliveryManager, missionId: string): ActiveMission | null {
   const m = host.getMissionById(missionId);
-  if (!m || m.phase !== 'carrying_to_lobby') return null;
-  m.phase = 'lobby_unlocked';
-  host.invalidateNavCache();
-  return m;
+  if (!m) return null;
+  if (m.phase === 'carrying_to_lobby') {
+    m.phase = 'lobby_unlocked';
+    host.invalidateNavCache();
+    return m;
+  }
+  // Multi-order mix-up: unlocking `m`'s lobby while holding another active mission's food bag
+  const carrying = host.getCarryingMission();
+  if (carrying && carrying.phase === 'carrying_to_lobby' && carrying.order.id !== m.order.id) {
+    carrying.wrongTargetId = m.order.id;
+    carrying.phase = 'lobby_unlocked';
+    host.invalidateNavCache();
+    return m;
+  }
+  return null;
 }
 
 export function enterCorridor(host: DeliveryManager, missionId: string): ActiveMission | null {
   const m = host.getMissionById(missionId);
-  if (!m || m.phase !== 'lobby_unlocked') return null;
-  m.phase = 'in_corridor';
-  host.invalidateNavCache();
-  return m;
+  if (m && m.phase === 'lobby_unlocked') {
+    m.phase = 'in_corridor';
+    host.invalidateNavCache();
+    return m;
+  }
+  const carrying = host.getCarryingMission();
+  if (carrying && carrying.phase === 'lobby_unlocked' && carrying.wrongTargetId === missionId) {
+    carrying.phase = 'in_corridor';
+    host.invalidateNavCache();
+    return carrying;
+  }
+  return null;
 }
 
 export function placeFoodAtDoor(host: DeliveryManager): ActiveMission | null {
@@ -197,9 +223,26 @@ export function startMeetFaceDelivery(host: DeliveryManager): ActiveMission | nu
   return m;
 }
 
+/** Picks up / carries back an un-delivered wrong bag so the rider can ride down to 1F and swap at the cargo box */
+export function returnWrongBagFromCorridor(host: DeliveryManager): ActiveMission | null {
+  const m = host.getCorridorMission();
+  if (!m || !m.wrongTargetId) return null;
+  m.phase = 'corridor_exit';
+  m.wrongBagReturning = true;
+  return m;
+}
+
 export function finishAfterCorridorExit(host: DeliveryManager): void {
   const finished = host.activeMissions.find((m) => m.phase === 'corridor_exit');
   if (finished) {
+    if (finished.wrongBagReturning) {
+      // Returned downstairs with the wrong bag still in hand -> ready to re-load into the scooter cargo box!
+      finished.phase = 'carrying_to_lobby';
+      delete finished.wrongTargetId;
+      delete finished.wrongBagReturning;
+      host.invalidateNavCache();
+      return;
+    }
     if (host.selectedMissionId === finished.order.id) {
       host.selectedMissionId = null;
     }

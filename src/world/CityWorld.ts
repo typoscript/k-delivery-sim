@@ -732,8 +732,13 @@ export class CityWorld {
     this.benchCustomers.update(dt, px, pz, waiting, carryingTo);
   }
 
-  public syncShopPickupTrays(cookingShopIds: Set<string>, readyShopIds: Set<string>, elapsedTime: number): void {
-    this.deliveryProps.syncShopPickupTrays(cookingShopIds, readyShopIds, elapsedTime);
+  public syncShopPickupTrays(
+    cookingShopIds: Set<string>,
+    readyShopIds: Set<string>,
+    elapsedTime: number,
+    multiBagShopIds?: ReadonlySet<string>,
+  ): void {
+    this.deliveryProps.syncShopPickupTrays(cookingShopIds, readyShopIds, elapsedTime, multiBagShopIds);
   }
 
   /** Apartment gate barriers / guards around the rider (see DeliveryLocationProps.updateApartmentGates) */

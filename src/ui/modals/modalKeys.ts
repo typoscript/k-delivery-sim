@@ -27,6 +27,17 @@ export function handleKeyDown(host: ModalUi, e: KeyboardEvent): boolean {
     return true;
   }
 
+  if (host.activeModal === 'tray') {
+    e.preventDefault();
+    if (e.key === 'Escape') {
+      host.closeAll();
+    } else if (e.key === '1' || e.key === '2' || e.key === '3') {
+      const bag = host.trayBags[Number(e.key) - 1];
+      if (bag) host.callbacks.onSelectTrayBag(bag);
+    }
+    return true;
+  }
+
   if (host.activeModal === 'fuel') {
     e.preventDefault();
     if (host.fuel.isFueling) return true;
@@ -102,6 +113,11 @@ export function handleKeyDown(host: ModalUi, e: KeyboardEvent): boolean {
     if (e.code === 'Space' || e.key === 'Enter') {
       e.preventDefault();
       host.callbacks.onTakePhoto();
+      return true;
+    }
+    if ((e.key === 'Escape' || e.code === 'KeyE') && !host.cameraPickupWrongBtn.classList.contains('hidden')) {
+      e.preventDefault();
+      host.callbacks.onPickupWrongDoorBag();
       return true;
     }
     return false;

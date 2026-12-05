@@ -41,6 +41,8 @@ import {
 } from './corridor/elevator';
 import {
   placeFoodOnTargetMat as placeFoodOnTargetMatFn,
+  pickupFoodFromTargetMat as pickupFoodFromTargetMatFn,
+  closeTargetDoorAfterReject as closeTargetDoorAfterRejectFn,
   triggerIntercomRing as triggerIntercomRingFn,
   openTargetDoorForNpc as openTargetDoorForNpcFn,
   triggerNpcReceiveFood as triggerNpcReceiveFoodFn,
@@ -307,6 +309,14 @@ export class CorridorRoom {
 
   public placeFoodOnTargetMat(): void {
     placeFoodOnTargetMatFn(this);
+  }
+
+  public pickupFoodFromTargetMat(): void {
+    pickupFoodFromTargetMatFn(this);
+  }
+
+  public closeTargetDoorAfterReject(): void {
+    closeTargetDoorAfterRejectFn(this);
   }
 
   /** Triggered when player presses [E] at intercom doorbell for MEET_FACE delivery */

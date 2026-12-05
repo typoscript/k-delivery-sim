@@ -505,6 +505,9 @@
           </div>
         </div>
         <div class="vf-bottom">
+          <button id="camera-pickup-wrong-btn" class="svc-action-btn repair hidden" title="잘못 놓은 봉투 다시 챙기기 (E / Esc)">
+            🛍️ 잘못 놓은 봉투 다시 챙기기 (E / Esc)
+          </button>
           <button id="camera-shutter-btn" class="shutter-btn" title="사진 촬영 (Space)">
             <span class="shutter-inner"></span>
           </button>
@@ -548,6 +551,22 @@
           <div id="cargo-slots-list" class="cargo-slots-list"></div>
           <div class="cargo-footer-hint">
             <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 키 또는 클릭으로 슬롯 적재/꺼내기 · <kbd>Esc</kbd> 닫기
+          </div>
+        </div>
+      </div>
+
+      <!-- 6b. Store Outdoor Pickup Counter Multi-Bag Receipt Verification Modal -->
+      <div id="tray-modal" class="modal-backdrop hidden">
+        <div id="tray-card" class="cargo-card tray-card">
+          <div class="keypad-header">
+            <span id="tray-modal-title">🛍️ 픽업대 주문 봉투 확인</span>
+            <button class="keypad-close" data-action="close">✕</button>
+          </div>
+          <div id="tray-order-hint" class="cargo-hand-banner free"></div>
+          <div id="tray-error" class="keypad-error hidden">다른 기사님 배정 봉투입니다!</div>
+          <div id="tray-bags-list" class="cargo-slots-list"></div>
+          <div class="cargo-footer-hint">
+            <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 키 또는 클릭으로 내 주문번호 봉투 수령 · <kbd>Esc</kbd> 닫기
           </div>
         </div>
       </div>

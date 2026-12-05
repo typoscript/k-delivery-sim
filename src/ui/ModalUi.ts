@@ -6,6 +6,7 @@ import {
   SettlementResult,
 } from '../delivery/DeliveryManager';
 import type { DayMap } from './modals/serviceModals';
+import { TrayBagOption } from '../delivery/bagMixup';
 import { PhotoProofResult } from '../camera/PhotoProofValidator';
 import { BikeGarageSave, ScooterModelId, ScooterPaintId } from '../vehicle/ScooterModels';
 import { ConsumableKind } from '../vehicle/bikeMaintenance';
@@ -18,6 +19,7 @@ export type ActiveModalType =
   | 'pos'
   | 'pin'
   | 'cargo'
+  | 'tray'
   | 'fuel'
   | 'repair'
   | 'convenience'
@@ -33,6 +35,8 @@ export interface ModalCallbacks {
   onPosSuccess: (missionId: string) => void;
   onPinSuccess: (missionId: string) => void;
   onCargoSlotAction: (slotIndex: number) => void;
+  onSelectTrayBag: (bag: TrayBagOption) => void;
+  onPickupWrongDoorBag: () => void;
   onFuelTick: () => void;
   onFuelComplete: (addedPercent: number, cost: number) => void;
   onRepairConfirm: (cost: number) => void;
@@ -49,6 +53,8 @@ export interface ModalCallbacks {
 import {
   openCargoBoxModal as openCargoBoxModalFn,
   renderCargoBoxSlots as renderCargoBoxSlotsFn,
+  openPickupTrayModal as openPickupTrayModalFn,
+  showPickupTrayError as showPickupTrayErrorFn,
   openRepairModal as openRepairModalFn,
   renderRepairGarageContent as renderRepairGarageContentFn,
   openConvenienceModal as openConvenienceModalFn,
@@ -97,6 +103,22 @@ export class ModalUi {
   readonly cargoHandBanner = document.getElementById('cargo-hand-banner')!;
   /** @internal modals/* */
   readonly cargoSlotsList = document.getElementById('cargo-slots-list')!;
+
+  // Store Pickup Counter Multi-Bag Verification Modal
+  /** @internal modals/* */
+  readonly trayBackdrop = document.getElementById('tray-modal')!;
+  /** @internal modals/* */
+  readonly trayCard = document.getElementById('tray-card')!;
+  /** @internal modals/* */
+  readonly trayTitle = document.getElementById('tray-modal-title')!;
+  /** @internal modals/* */
+  readonly trayOrderHint = document.getElementById('tray-order-hint')!;
+  /** @internal modals/* */
+  readonly trayError = document.getElementById('tray-error')!;
+  /** @internal modals/* */
+  readonly trayBagsList = document.getElementById('tray-bags-list')!;
+  /** @internal modals/* */
+  trayBags: TrayBagOption[] = [];
 
   /** @internal modals/* */
   readonly fuel: FuelModal;
@@ -171,6 +193,8 @@ export class ModalUi {
   /** @internal modals/* */
   readonly vfFailPopup = document.getElementById('vf-fail-popup')!;
   /** @internal modals/* */
+  readonly cameraPickupWrongBtn = document.getElementById('camera-pickup-wrong-btn') as HTMLButtonElement;
+  /** @internal modals/* */
   vfFailTimer: number | null = null;
 
   // Settlement Popup
@@ -224,6 +248,7 @@ export class ModalUi {
       this.activeModal === 'pos' ||
       this.activeModal === 'pin' ||
       this.activeModal === 'cargo' ||
+      this.activeModal === 'tray' ||
       this.activeModal === 'fuel' ||
       this.activeModal === 'repair' ||
       this.activeModal === 'convenience' ||
@@ -241,6 +266,7 @@ export class ModalUi {
     this.pin.hide();
     this.fuel.hide();
     this.cargoBackdrop.classList.add('hidden');
+    this.trayBackdrop.classList.add('hidden');
     this.repairBackdrop.classList.add('hidden');
     this.cvsBackdrop.classList.add('hidden');
     this.reportBackdrop.classList.add('hidden');
@@ -268,6 +294,20 @@ export class ModalUi {
 
   public renderCargoBoxSlots(delivery: DeliveryManager, playerX: number, playerZ: number): void {
     renderCargoBoxSlotsFn(this, delivery, playerX, playerZ);
+  }
+
+  public openPickupTrayModal(
+    shopName: string,
+    shopEmoji: string,
+    myOrderNumbers: string[],
+    bags: TrayBagOption[],
+    hasPhone: boolean,
+  ): void {
+    openPickupTrayModalFn(this, shopName, shopEmoji, myOrderNumbers, bags, hasPhone);
+  }
+
+  public showPickupTrayError(message: string): void {
+    showPickupTrayErrorFn(this, message);
   }
 
   public openFuelModal(currentFuel: number, wallet = Infinity): void {

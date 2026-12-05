@@ -1,4 +1,5 @@
 import { isBenchHandoff } from '../../delivery/riversideHandoff';
+import { MIXUP_CLAIM_DEDUCTION } from '../../delivery/bagMixup';
 import type { InteractEnv } from './interactEnv';
 import { NO_GROUND_WALK_BONUS, isNoGroundVehicleComplex, scooterInsideComplex } from '../../delivery/apartmentRules';
 
@@ -33,6 +34,22 @@ export function interactOutdoors(env: InteractEnv): void {
     }
 
     if (shopMission.phase === 'pickup_ready') {
+      const trayBags = delivery.getPickupTrayBags(shopMission.order.shop.id);
+      if (trayBags.length >= 2) {
+        if (hud.phoneMap.placement === 'in_hand') hud.stowPhoneToPocket();
+        else hud.phoneMap.setZoomed(false);
+        const myReadyNums = delivery.activeMissions
+          .filter((m) => m.phase === 'pickup_ready' && m.order.shop.id === shopMission.order.shop.id)
+          .map((m) => m.order.orderNumber);
+        modalUi.openPickupTrayModal(
+          shopMission.order.shop.name,
+          shopMission.order.shop.emoji,
+          myReadyNums,
+          trayBags,
+          hasPhone,
+        );
+        return;
+      }
       const collected = delivery.collectReadyPickup(shopMission.order.id);
       if (collected) {
         audio.playChime('pickup');
@@ -64,22 +81,35 @@ export function interactOutdoors(env: InteractEnv): void {
     return;
   }
 
-  // 3. Customer 1st-Floor Lobby Glass Door PIN / Elevator
-  const lobbyMission = delivery.getMissionNearCustomerLobby(playerCtrl.state.x, playerCtrl.state.z);
-  if (lobbyMission) {
-    if (isBenchHandoff(lobbyMission)) {
-      env.handleRiversideHandoff(lobbyMission.order.id);
-      return;
+  // 3. Customer 1st-Floor Lobby Glass Door PIN / Elevator (supports multi-order bag mix-ups!)
+  const visit = delivery.getCustomerLobbyVisit(playerCtrl.state.x, playerCtrl.state.z);
+  if (visit) {
+    const { carried, target } = visit;
+    if (target.order.customer.residenceKind === 'riverside') {
+      if (visit.kind === 'wrong_bag') {
+        audio.playKeypadBeep(false);
+        const firstClaim = delivery.recordMixupClaim(target, carried);
+        const dedNote = firstClaim ? ` (오배달 클레임 -₩${MIXUP_CLAIM_DEDUCTION.toLocaleString()})` : '';
+        hud.showToast(
+          `🚨 벤치 손님: "기사님 이거 저희 주문(#${target.order.orderNumber})이 아닌데요?! #${carried.order.orderNumber} 봉투예요!"${dedNote} — 배달통에서 바꿔 오세요!`,
+          4600,
+        );
+        return;
+      }
+      if (isBenchHandoff(target)) {
+        env.handleRiversideHandoff(target.order.id);
+        return;
+      }
     }
-    if (lobbyMission.phase === 'carrying_to_lobby') {
+    if (carried.phase === 'carrying_to_lobby') {
       // 지상 차량 출입 금지 단지: the guard notices a scooter parked inside the complex (allowance forfeited)
-      const c = lobbyMission.order.customer;
+      const c = target.order.customer;
       if (
         isNoGroundVehicleComplex(c) &&
-        !lobbyMission.groundRuleBroken &&
+        !target.groundRuleBroken &&
         scooterInsideComplex(c.x, c.z, scooterPhysics.state.x, scooterPhysics.state.z)
       ) {
-        lobbyMission.groundRuleBroken = true;
+        target.groundRuleBroken = true;
         audio.playKeypadBeep(false);
         hud.showToast(
           `👮 경비원: "여긴 지상 차량 출입 금지 단지예요! 오토바이는 정문 밖에 세워 주세요" (도보 수당 ₩${NO_GROUND_WALK_BONUS.toLocaleString()} 없음)`,
@@ -88,11 +118,11 @@ export function interactOutdoors(env: InteractEnv): void {
       }
       if (hud.phoneMap.placement === 'in_hand') hud.stowPhoneToPocket();
       else hud.phoneMap.setZoomed(false);
-      modalUi.openPinKeypad(lobbyMission.order, hasPhone);
+      modalUi.openPinKeypad(target.order, hasPhone);
       return;
     }
-    if (lobbyMission.phase === 'lobby_unlocked') {
-      enterElevatorToCorridor(lobbyMission.order.id);
+    if (carried.phase === 'lobby_unlocked') {
+      enterElevatorToCorridor(target.order.id);
       return;
     }
   }

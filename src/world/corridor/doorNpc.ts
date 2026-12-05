@@ -10,6 +10,20 @@ export function placeFoodOnTargetMat(host: CorridorRoom): void {
   host.targetHighlightRing.visible = false;
 }
 
+/** Picks an un-delivered wrong food bag back up off the doormat so the rider can take it downstairs */
+export function pickupFoodFromTargetMat(host: CorridorRoom): void {
+  host.foodPlacedOnMat = false;
+  host.placedFoodBag.visible = false;
+}
+
+/** Closes the target door and hides the NPC after rejecting a wrong order bag */
+export function closeTargetDoorAfterReject(host: CorridorRoom): void {
+  host.targetDoorOpenAngle = 0;
+  host.npcStepTarget = 0;
+  host.npcArmReachTarget = 0;
+  host.npcHeldBag.visible = false;
+}
+
 /** Triggered when player presses [E] at intercom doorbell for MEET_FACE delivery */
 export function triggerIntercomRing(host: CorridorRoom): void {
   host.bellFlashTimer = 1.6;
