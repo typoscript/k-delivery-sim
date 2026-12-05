@@ -75,9 +75,10 @@ describe('지상 차량 출입 금지 단지', () => {
         0,
         () => 0.99,
       );
-    const kept = computeSettlementPay(mission(apt(banned)), 0);
+    const mBanned = mission(apt(banned));
+    const kept = computeSettlementPay(mBanned, 0);
     expect(kept.walkInBonus).toBe(NO_GROUND_WALK_BONUS);
-    const broken = computeSettlementPay({ ...mission(apt(banned)), groundRuleBroken: true }, 0);
+    const broken = computeSettlementPay({ ...mBanned, groundRuleBroken: true }, 0);
     expect(broken.walkInBonus).toBe(0);
     expect(kept.earned - broken.earned).toBe(NO_GROUND_WALK_BONUS);
     expect(computeSettlementPay(mission(apt(open)), 0).walkInBonus).toBe(0);

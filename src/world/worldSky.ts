@@ -100,6 +100,11 @@ export class WorldSky {
 
   constructor(private readonly t: SkyTargets) {}
 
+  /** Current sky darkness 0 = day .. 1 = night */
+  public get currentNightness(): number {
+    return Math.max(0, this.nightness);
+  }
+
   /** Stores a new nightness; returns false when it did not visibly change (unless `force`) */
   public setNightness(n: number, force: boolean): boolean {
     if (!force && Math.abs(n - this.nightness) < 0.01) return false;

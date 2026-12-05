@@ -48,11 +48,14 @@ export function stepParking(ctx: GameContext, loop: LoopState, f: FrameState): v
     };
   }
   const spot = loop.parkSpotAt.spot;
-  const ev = watch.step(f.dt, spot, roadHazards.patrolNear(sp.x, sp.z));
+  const ev = watch.step(f.dt, spot, roadHazards.patrolNear(sp.x, sp.z), Math.random, sp.hazard);
   if (!ev) return;
   if (ev.kind === 'warn') {
+    const hazardHint = sp.hazard
+      ? ' (⚠ 비상등 +60초 유예 적용 중)'
+      : ' (🅿️ 주차장 또는 [X] 비상등 점등 시 +60초 유예)';
     hud.showToast(
-      `🅿️ 오토바이를 ${SPOT_WORDS[spot]}에 ${spot === 'delivery' ? '오래 ' : ''}세워 뒀어요 · ${ev.secondsLeft}초 뒤부터 주정차 단속 대상이에요 (🅿️ 주차장은 안전)`,
+      `🅿️ 오토바이를 ${SPOT_WORDS[spot]}에 ${spot === 'delivery' ? '오래 ' : ''}세워 뒀어요 · ${ev.secondsLeft}초 뒤부터 주정차 단속 대상이에요${hazardHint}`,
       4200,
     );
     return;

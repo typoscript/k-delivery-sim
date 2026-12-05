@@ -21,6 +21,8 @@ export const PARK_GRACE_SEC: Record<ParkSpot, number> = {
 export const ENFORCE_ROLL_SEC = 20;
 /** ... writing a ticket with this chance without a patrol car around */
 export const ENFORCE_CHANCE = 0.18;
+/** Extra parking grace seconds when the rider leaves the scooter's hazard lights (비상등) ON */
+export const HAZARD_GRACE_BONUS_SEC = 60;
 /** Warned this many seconds before the grace ends */
 export const PARK_WARN_BEFORE_SEC = 30;
 /** 이륜차 주정차 위반 과태료 */
@@ -66,12 +68,19 @@ export class ParkingWatch {
     return this.spot;
   }
 
-  step(dt: number, spot: ParkSpot, patrolNear: boolean, rand: () => number = Math.random): ParkingEvent {
+  step(
+    dt: number,
+    spot: ParkSpot,
+    patrolNear: boolean,
+    rand: () => number = Math.random,
+    hazardOn = false,
+  ): ParkingEvent {
     this.spot = spot;
     if (this.ticketed) return null;
     this.parkedFor += dt;
-    const grace = PARK_GRACE_SEC[spot];
-    if (!Number.isFinite(grace)) return null;
+    const baseGrace = PARK_GRACE_SEC[spot];
+    if (!Number.isFinite(baseGrace)) return null;
+    const grace = baseGrace + (hazardOn ? HAZARD_GRACE_BONUS_SEC : 0);
     if (!this.warned && this.parkedFor >= grace - PARK_WARN_BEFORE_SEC) {
       this.warned = true;
       return { kind: 'warn', spot, secondsLeft: Math.max(0, Math.round(grace - this.parkedFor)) };

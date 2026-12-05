@@ -49,9 +49,14 @@ export function createStorefrontMaterials(): { storefront: THREE.Material } {
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         #ifdef USE_COLOR
-          // signs glow in their own colour; the dark glass (low luminance) shows the lit shop inside
+          // Saturated commercial signboards (1F/2F/3F & projecting vertical signs) glow with vibrant Korean neon LED light at night;
+          // low-chroma stone plinths stay grounded, and dark shopfront glass glows warmly with interior light.
           float shopLum = dot(vColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-          totalEmissiveRadiance += vColor.rgb * uSignGlow + uInteriorLight * (1.0 - smoothstep(0.02, 0.07, shopLum));
+          float maxC = max(vColor.r, max(vColor.g, vColor.b));
+          float minC = min(vColor.r, min(vColor.g, vColor.b));
+          float chroma = maxC - minC;
+          float neonBoost = 0.65 + 1.45 * smoothstep(0.06, 0.35, chroma);
+          totalEmissiveRadiance += vColor.rgb * uSignGlow * neonBoost + uInteriorLight * (1.0 - smoothstep(0.02, 0.08, shopLum));
         #endif`
       );
   };
@@ -66,8 +71,8 @@ export function setStorefrontNightGlow(mat: THREE.Material, nightness: number): 
     | undefined;
   if (!u) return;
   const k = Math.max(0, Math.min(1, nightness));
-  u.uSignGlow.value = 0.6 * k;
-  u.uInteriorLight.value.copy(SHOP_INTERIOR_LIGHT).multiplyScalar(0.2 * k);
+  u.uSignGlow.value = 0.78 * k;
+  u.uInteriorLight.value.copy(SHOP_INTERIOR_LIGHT).multiplyScalar(0.32 * k);
 }
 
 /** Road lettering atlas: one row per word (see ROAD_TEXT_ROWS), white paint on transparent */

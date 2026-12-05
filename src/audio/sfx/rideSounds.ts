@@ -293,6 +293,19 @@ export function playAmbulanceSiren(s: Sfx, vol = 1): void {
   }
 }
 
+/** Crisp motorcycle turn-signal / hazard flasher relay click ("똑" on, "딱" off) */
+export function playBlinkerRelayClick(s: Sfx, onPhase: boolean): void {
+  s.tone({
+    type: 'triangle',
+    freq: onPhase ? 1680 : 1280,
+    sweep: [[0.016, onPhase ? 760 : 540]],
+    attack: 0.002,
+    peak: onPhase ? 0.095 : 0.072,
+    decay: 0.02,
+    stop: 0.022,
+  });
+}
+
 /** Subtle tactile capacitive glass tap click when touching the smartphone screen */
 export function playPhoneScreenTap(s: Sfx): void {
   s.tone({ type: 'sine', freq: 1150, sweep: [[0.026, 380]], attack: 0.004, peak: 0.14, decay: 0.03, stop: 0.034 });

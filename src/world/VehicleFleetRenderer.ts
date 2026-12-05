@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mergeColoredParts } from './instancing';
+import { withPrivateRandom } from './PedestrianFactory';
 import type { CarBodyStyle } from './traffic/trafficTypes';
 
 /**
@@ -19,8 +20,9 @@ const BRAKE_NIGHT = new THREE.Color(1.1, 0.16, 0.16);
 const BRAKE_ON = new THREE.Color(2.7, 0.36, 0.36);
 const HEAD_DAY = new THREE.Color(1.0, 0.95, 0.62);
 const HEAD_NIGHT = new THREE.Color(3.0, 2.8, 1.7);
-const TAXI_DAY = new THREE.Color(1.1, 0.95, 0.35);
-const TAXI_NIGHT = new THREE.Color(2.5, 2.1, 0.6);
+const TAXI_DAY = new THREE.Color(1.15, 0.85, 0.28);
+/** Iconic Korean night crimson-red "빈차" taxi roof LED glow */
+const TAXI_NIGHT = new THREE.Color(3.3, 0.42, 0.28);
 const SIGNAL_ON = new THREE.Color(2.8, 1.5, 0.18);
 const SIGNAL_OFF = new THREE.Color(0.38, 0.2, 0.05);
 
@@ -218,7 +220,17 @@ export class VehicleFleetRenderer {
       ),
       stripe: layer(box(2.52, 0.34, 8.64, 0, 1.25, 0), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }), busCount),
       glass: layer(box(2.51, 0.95, 7.6, 0, 2.15, 0), glassMat, busCount),
-      head: layer(box(1.9, 0.24, 0.08, 0, 0.85, 4.32), lightMat, busCount),
+      head: layer(
+        merged(
+          withPrivateRandom(() => [
+            box(1.9, 0.24, 0.08, 0, 0.85, 4.32),
+            // Upper-windshield glowing Korean route-number LED header board (0 extra draw calls)
+            box(1.42, 0.28, 0.07, 0, 2.6, 4.32),
+          ]),
+        ),
+        lightMat,
+        busCount,
+      ),
       brake: layer(box(1.8, 0.28, 0.08, 0, 0.95, -4.32), lightMat, busCount),
       sigL: layer(merged([box(0.24, 0.22, 0.09, 1.08, 0.95, -4.33), box(0.22, 0.2, 0.09, 1.08, 0.85, 4.33)]), lightMat, busCount),
       sigR: layer(merged([box(0.24, 0.22, 0.09, -1.08, 0.95, -4.33), box(0.22, 0.2, 0.09, -1.08, 0.85, 4.33)]), lightMat, busCount),

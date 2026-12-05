@@ -3,6 +3,7 @@ import { NoiseSpec, Sfx, ToneSpec, synthNoise, synthTone } from './soundSynth';
 import {
   playAiCarHorn,
   playAmbulanceSiren,
+  playBlinkerRelayClick,
   playBridgeJointClunk,
   playCameraApproachBeep,
   playCameraShutter,
@@ -258,6 +259,11 @@ export class GameAudio {
   public playSpeedCameraFlash(): void {
     this.onCue?.('📸 찰칵 (단속 카메라)');
     playSpeedCameraFlash(this.sfx);
+  }
+
+  /** Motorcycle turn-signal / hazard flasher mechanical relay click ("똑딱") */
+  public playBlinkerRelayClick(onPhase: boolean): void {
+    playBlinkerRelayClick(this.sfx, onPhase);
   }
 
   /** Subtle tactile capacitive glass tap click when touching the smartphone screen */

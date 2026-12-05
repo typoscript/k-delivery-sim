@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENFORCE_ROLL_SEC, PARK_GRACE_SEC, PARK_WARN_BEFORE_SEC, ParkingWatch, classifyParkSpot } from './parkingEnforcement';
+import { ENFORCE_ROLL_SEC, HAZARD_GRACE_BONUS_SEC, PARK_GRACE_SEC, PARK_WARN_BEFORE_SEC, ParkingWatch, classifyParkSpot } from './parkingEnforcement';
 
 const wait = (w: ParkingWatch, sec: number, spot: Parameters<ParkingWatch['step']>[1], patrol = false, rand = () => 0.99) => {
   const events = [];
@@ -42,5 +42,16 @@ describe('parking enforcement', () => {
     const caught = wait(new ParkingWatch(), PARK_GRACE_SEC.sidewalk + ENFORCE_ROLL_SEC + 1, 'sidewalk', false, () => 0.01);
     // the roll clock starts on the step the grace runs out
     expect(caught.at(-1)).toMatchObject({ kind: "ticket", t: PARK_GRACE_SEC.sidewalk + ENFORCE_ROLL_SEC - 1 });
+  });
+
+  it('leaving hazard lights (비상등) ON extends the parking grace period by +60s', () => {
+    const w = new ParkingWatch();
+    const events: Array<{ t: number; kind: string }> = [];
+    for (let t = 1; t <= PARK_GRACE_SEC.road + HAZARD_GRACE_BONUS_SEC + 2; t++) {
+      const e = w.step(1, 'road', true, () => 0.99, true);
+      if (e) events.push({ t, kind: e.kind });
+    }
+    expect(events[0]).toEqual({ t: PARK_GRACE_SEC.road + HAZARD_GRACE_BONUS_SEC - PARK_WARN_BEFORE_SEC, kind: 'warn' });
+    expect(events[1]).toEqual({ t: PARK_GRACE_SEC.road + HAZARD_GRACE_BONUS_SEC, kind: 'ticket' });
   });
 });

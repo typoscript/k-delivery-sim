@@ -12,6 +12,8 @@ import { StreamStrollers } from './pedestrians/streamStrollers';
 import { BusStopPassengers, DwellingBusSample } from './pedestrians/busStopPassengers';
 import { AmbulanceEvent, AmbulanceSystem } from './hazards/ambulance';
 import { StoreRiders } from './storeRiders';
+import { NightLandmarkLights } from './nightLighting';
+import { StreetFoodStalls } from './streetStalls';
 import { isWadingAt } from './streamPaths';
 import type { WaterLineData } from './openworld/OpenWorldTypes';
 import * as THREE from 'three';
@@ -495,6 +497,31 @@ export class CityWorld {
 
   /** Fellow delivery riders & parked scooters waiting outside busy pickup shops (lazy pool) */
   private storeRiders: StoreRiders | null = null;
+
+  /** Warm golden night uplighting for Suwon Hwaseong 4 Gates & Haenggung Palace (lazy) */
+  private nightLandmarkLights: NightLandmarkLights | null = null;
+
+  /** Updates Hwaseong 4-gate architectural uplighting at dusk/night */
+  public updateNightLandmarkLights(playerX: number, playerZ: number, inCorridor: boolean): void {
+    if (!this.nightLandmarkLights) {
+      this.nightLandmarkLights = new NightLandmarkLights(this.root, this.landmarks);
+    }
+    this.nightLandmarkLights.update(this.sky.currentNightness, playerX, playerZ, inCorridor);
+  }
+
+  /** Korean evening/night street food stalls (포장마차 · 붕어빵 노점, lazy pool) */
+  private streetStalls: StreetFoodStalls | null = null;
+
+  /** Updates evening/night pojangmacha & bungeoppang stalls along nearby commercial streets */
+  public updateStreetStalls(dt: number, playerX: number, playerZ: number, inCorridor: boolean): void {
+    if (!this.streetStalls) {
+      this.streetStalls = new StreetFoodStalls(
+        this.root,
+        this.locations.filter((l) => l.type === 'shop'),
+      );
+    }
+    this.streetStalls.update(dt, this.sky.currentNightness, playerX, playerZ, inCorridor);
+  }
 
   /** Updates fellow delivery riders outside nearby pickup restaurants */
   public updateStoreRiders(

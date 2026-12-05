@@ -111,6 +111,7 @@ export function installKeyboardInput(ctx: GameContext, actions: KeyboardActions)
           handleContextInteract();
         } else if (playerCtrl.state.mode === 'riding') {
           const on = scooterPhysics.toggleRightBlinker();
+          audio.playBlinkerRelayClick(on);
           hud.showToast(on ? '▶ 우측 깜빡이 ON (회전 후 자동 해제)' : '우측 깜빡이 OFF', 1600);
         }
         break;
@@ -118,14 +119,24 @@ export function installKeyboardInput(ctx: GameContext, actions: KeyboardActions)
       case 'KeyQ': {
         if (playerCtrl.state.mode === 'riding') {
           const on = scooterPhysics.toggleLeftBlinker();
+          audio.playBlinkerRelayClick(on);
           hud.showToast(on ? '◀ 좌측 깜빡이 ON (회전 후 자동 해제)' : '좌측 깜빡이 OFF', 1600);
         }
         break;
       }
       case 'KeyX': {
-        if (playerCtrl.state.mode === 'riding') {
+        const sp = scooterPhysics.state;
+        const nearScooter =
+          playerCtrl.state.mode === 'on_foot' &&
+          !playerCtrl.state.inCorridor &&
+          Math.hypot(playerCtrl.state.x - sp.x, playerCtrl.state.z - sp.z) <= 3.8;
+        if (playerCtrl.state.mode === 'riding' || nearScooter) {
           const on = scooterPhysics.toggleHazard();
-          hud.showToast(on ? '⚠ 비상등 ON' : '비상등 OFF', 1600);
+          audio.playBlinkerRelayClick(on);
+          hud.showToast(
+            on ? '⚠ 비상등 ON (갓길 정차 시 주정차 단속 유예 +60초)' : '비상등 OFF',
+            2200,
+          );
         }
         break;
       }

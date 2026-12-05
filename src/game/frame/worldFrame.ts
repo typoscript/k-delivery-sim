@@ -16,6 +16,7 @@ import { landmarkStampBook } from '../landmarkStampBook';
 
 const streetAudioTrackers = new WeakMap<LoopState, StreetAudioTracker>();
 const stampCheckTimers = new WeakMap<LoopState, number>();
+const blinkerPhases = new WeakMap<LoopState, number>();
 let cachedSignalIds: number[] | null = null;
 function nearestSignalDist(x: number, z: number): number {
   const nodes = ACTIVE_MAP_DATA.nodes;
@@ -172,6 +173,22 @@ export function stepWorldFrame(ctx: GameContext, hooks: GameLoopHooks, loop: Loo
       world.updateBusStopPassengers(dt, rx, rz, false, traffic.getDwellingBuses());
       const activeShopIds = new Set(delivery.activeMissions.map((m) => m.order.shop.id));
       world.updateStoreRiders(dt, rx, rz, false, activeShopIds);
+      world.updateNightLandmarkLights(rx, rz, false);
+      world.updateStreetStalls(dt, rx, rz, false);
+
+      // Motorcycle turn-signal / hazard flasher relay click ("똑딱-똑딱") synced to 2.5Hz blink phase
+      const sp = scooterPhysics.state;
+      const blinkerActive = isRiding && !sp.crashed && (sp.leftBlinker || sp.rightBlinker || sp.hazard);
+      if (blinkerActive) {
+        const phase = Math.floor(elapsed * 2.5) % 2;
+        const prev = blinkerPhases.get(loop);
+        if (prev !== undefined && prev !== phase) {
+          audio.playBlinkerRelayClick(phase === 0);
+        }
+        blinkerPhases.set(loop, phase);
+      } else {
+        blinkerPhases.delete(loop);
+      }
 
       // Korean 119 ambulance: siren audio + yield-to-emergency bonus
       const amb = world.updateAmbulance(dt, elapsed, false, {
