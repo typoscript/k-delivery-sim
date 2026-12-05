@@ -1,5 +1,5 @@
 import { PlayerState } from '../../player/PlayerController';
-import { drawLongHaulTarget, drawOneWayArrows, drawParkingLots, drawPlaceNames, drawShopNames } from './mapDetailLayers';
+import { drawLongHaulTarget, drawOneWayArrows, drawParkingLots, drawPlaceNames, drawShopNames, drawStations } from './mapDetailLayers';
 import { ScooterState } from '../../vehicle/ScooterPhysics';
 import { CityMapInfo } from '../../world/CityWorld';
 import { NavigationPlan } from '../../delivery/DeliveryManager';
@@ -141,6 +141,7 @@ export function renderMapToContext(
   drawShopNames(frame);
 
   drawMapMarkers(frame);
+  drawStations(frame);
 
   drawLongHaulTarget(frame);
   drawRouteLayer(frame);

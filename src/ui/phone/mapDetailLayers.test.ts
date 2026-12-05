@@ -4,13 +4,17 @@ import { SUWON_OPEN_WORLD } from '../../data/suwonUnified';
 import {
   ONE_WAY_ARROW_ZOOM,
   PLACE_LABEL_MAX_ZOOM,
+  PLACE_SUBURB_ZOOM,
   SHOP_LABEL_ZOOM,
   drawLongHaulTarget,
   drawOneWayArrows,
   drawParkingLots,
   drawPlaceNames,
   drawShopNames,
+  drawStations,
 } from './mapDetailLayers';
+import { drawRoads } from './mapBaseLayers';
+import { MIN_MAP_ZOOM } from './doubleTapZoom';
 import type { MapFrame } from './mapFrame';
 
 /** A canvas context that records the calls and the text drawn */
@@ -95,5 +99,40 @@ describe('phone map details', () => {
     const plain = frameAt(customer.x, customer.z, 1, { navPlan: { focusMission: { order: { customer } } } } as never);
     drawLongHaulTarget(plain.f);
     expect(plain.texts).toHaveLength(0);
+  });
+
+  it('draws Suwon rail & subway stations with line badges at both street and full-city zoom', () => {
+    const stations = SUWON_OPEN_WORLD.stations ?? [];
+    expect(stations.length).toBeGreaterThanOrEqual(14);
+    const suwon = stations.find((s) => s.n === '수원역')!;
+    expect(suwon.lines).toEqual(['1', '수인분당']);
+
+    const close = frameAt(suwon.x, suwon.z, 1.4);
+    drawStations(close.f);
+    expect(close.texts).toContain('수원역');
+    expect(close.texts).toContain('1');
+    expect(close.texts).toContain('수');
+
+    const city = frameAt(0, 0, MIN_MAP_ZOOM);
+    drawStations(city.f);
+    expect(city.texts).toContain('수원역');
+    expect(city.texts).toContain('신');
+  });
+
+  it('keeps 동 names visible when zoomed way out and batches roads for full-city overview', () => {
+    const city = frameAt(0, 0, MIN_MAP_ZOOM, {
+      theme: { roadOutline: '#ccc', roadFill: '#fff', roadCenter: '#ff0' } as never,
+    });
+    drawPlaceNames(city.f);
+    expect(city.texts.length).toBeGreaterThan(3);
+
+    const wide = frameAt(0, 0, PLACE_SUBURB_ZOOM - 0.3);
+    drawPlaceNames(wide.f);
+    expect(wide.texts.some((t) => t.endsWith('동'))).toBe(true);
+
+    drawRoads(city.f);
+    const strokes = city.calls.filter((c) => c === 'stroke').length;
+    expect(strokes).toBeGreaterThan(0);
+    expect(strokes).toBeLessThanOrEqual(4);
   });
 });

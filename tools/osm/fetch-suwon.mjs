@@ -113,10 +113,13 @@ const buildGroundsQuery = (bb) => `
 out body geom qt;
 `;
 
-/** Neighbourhood names (동 / place labels) for the phone's area name */
+/** Neighbourhood names (동 / place labels) and rail / subway stations for the phone map */
 const buildPlacesQuery = (bb) => `
 [out:json][timeout:120];
-node["place"~"^(suburb|quarter|neighbourhood)$"](${bb});
+(
+  node["place"~"^(suburb|quarter|neighbourhood)$"](${bb});
+  node["railway"="station"](${bb});
+);
 out body qt;
 `;
 

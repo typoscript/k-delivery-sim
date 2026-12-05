@@ -35,6 +35,9 @@ export function createMapViewState(): MapViewState {
   };
 }
 
+/** Multiplicative step for the zoomed map [+] / [-] buttons (works smoothly down to full-city overview) */
+export const ZOOM_BTN_STEP = 1.45;
+
 /** Wires the zoomed GPS map [+] / [-] / follow buttons */
 export function setupMapZoomButtons(
   zoomInBtn: HTMLElement,
@@ -44,12 +47,12 @@ export function setupMapZoomButtons(
 ): void {
   zoomInBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    view.zoomLevel = clamp(view.zoomLevel + 0.32, MIN_MAP_ZOOM, MAX_MAP_ZOOM);
+    view.zoomLevel = clamp(view.zoomLevel * ZOOM_BTN_STEP, MIN_MAP_ZOOM, MAX_MAP_ZOOM);
   });
 
   zoomOutBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    view.zoomLevel = clamp(view.zoomLevel - 0.32, MIN_MAP_ZOOM, MAX_MAP_ZOOM);
+    view.zoomLevel = clamp(view.zoomLevel / ZOOM_BTN_STEP, MIN_MAP_ZOOM, MAX_MAP_ZOOM);
   });
 
   followBtn.addEventListener('click', (e) => {
@@ -62,8 +65,8 @@ export function setupMapZoomButtons(
       followBtn.classList.add('active');
       if (view.zoomLevel < 0.9) view.zoomLevel = 1.4;
     } else {
-      // Already following: toggle between close street view & wide city overview
-      view.zoomLevel = view.zoomLevel > 0.95 ? 0.56 : 1.45;
+      // Already following: toggle between close street view & wide neighbourhood overview
+      view.zoomLevel = view.zoomLevel > 0.7 ? 0.28 : 1.45;
     }
   });
 }
@@ -82,7 +85,7 @@ export function setupMapPanAndZoom(
   const getMapScale = (): number => {
     const rect = zoomCanvas.getBoundingClientRect();
     const baseScale = Math.min(rect.width, rect.height) / 285;
-    return Math.max(0.15, baseScale * view.zoomLevel);
+    return Math.max(0.01, baseScale * view.zoomLevel);
   };
 
   const zoomGesture = new DoubleTapZoomGesture();

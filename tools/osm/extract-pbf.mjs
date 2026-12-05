@@ -54,7 +54,7 @@ export const OUTPUTS = {
     way: (t) => t.amenity === 'parking' || /^(pitch|track)$/.test(t.leisure) || /^(wall|fence|retaining_wall)$/.test(t.barrier),
   },
   'suwon-places.json': {
-    node: (t) => /^(suburb|quarter|neighbourhood)$/.test(t.place),
+    node: (t) => /^(suburb|quarter|neighbourhood)$/.test(t.place) || t.railway === 'station',
   },
 };
 

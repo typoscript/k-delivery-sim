@@ -14,7 +14,7 @@ export const DRAG_ZOOM_PER_PX = 0.009;
 /** Zoom step of a plain double tap */
 export const DOUBLE_TAP_ZOOM_STEP = 1.6;
 
-export const MIN_MAP_ZOOM = 0.42;
+export const MIN_MAP_ZOOM = 0.018;
 export const MAX_MAP_ZOOM = 3.2;
 
 const clampZoom = (z: number) => Math.min(MAX_MAP_ZOOM, Math.max(MIN_MAP_ZOOM, z));

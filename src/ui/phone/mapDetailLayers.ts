@@ -1,9 +1,11 @@
 /**
  * Phone map details matching the 3D city: one-way arrows on the roads (zoomed in), neighbourhood names (동, zoomed
- * out), 🅿️ parking lots, pickup shop names (zoomed in) and the destination area of a cross-district long haul.
+ * out), rail & subway station badges, 🅿️ parking lots, pickup shop names (zoomed in) and the destination area of a
+ * cross-district long haul.
  */
 import { ACTIVE_MAP_DATA, DISTRICT_SHORT_LABELS, IS_UNIFIED_MAP, districtIdAt } from '../../data/suwonDistricts';
 import { SUWON_OPEN_WORLD } from '../../data/suwonUnified';
+import type { StationLineId } from '../../world/openworld/OpenWorldTypes';
 import { edgeIndicesInBox } from '../../world/edgeGrid';
 import type { MapFrame } from './mapFrame';
 
@@ -11,12 +13,19 @@ import type { MapFrame } from './mapFrame';
 export const ONE_WAY_ARROW_ZOOM = 1.3;
 export const SHOP_LABEL_ZOOM = 1.6;
 export const LOT_ZOOM = 1.1;
-/** 동 names show at this zoom and below (구 names below PLACE_SUBURB_ZOOM) */
+/** 동 names show at this zoom and below */
 export const PLACE_LABEL_MAX_ZOOM = 1.25;
 export const PLACE_SUBURB_ZOOM = 0.7;
 /** Screen pixels between shop labels (skipped when crowded) */
 const SHOP_LABEL_GAP_PX = 26;
 const MAX_SHOP_LABELS = 40;
+
+/** Korean subway line badge colours (1호선 · 수인분당선 · 신분당선) */
+export const STATION_LINE_STYLE: Record<StationLineId, { bg: string; fg: string; tag: string }> = {
+  '1': { bg: '#0052a4', fg: '#ffffff', tag: '1' },
+  수인분당: { bg: '#f5a200', fg: '#0f172a', tag: '수' },
+  신분당: { bg: '#d4003b', fg: '#ffffff', tag: '신' },
+};
 
 const nearEdges: number[] = [];
 
@@ -84,23 +93,118 @@ export function drawParkingLots(f: MapFrame): void {
   }
 }
 
-/** Neighbourhood names (동, and 구 further out) on the overview map */
+/** Neighbourhood names (동 / 신도시) on the overview map, spaced so labels stay readable even at full-city zoom */
 export function drawPlaceNames(f: MapFrame): void {
   const places = IS_UNIFIED_MAP ? (SUWON_OPEN_WORLD.places ?? []) : [];
   if (places.length === 0 || f.effectiveZoom > PLACE_LABEL_MAX_ZOOM) return;
-  const { ctx, toX, toY, inView, isNight } = f;
-  const suburbs = f.effectiveZoom < PLACE_SUBURB_ZOOM;
+  const { ctx, toX, toY, inView, isNight, effectiveZoom } = f;
+  const wide = effectiveZoom < PLACE_SUBURB_ZOOM;
+  const gapX = wide ? 56 : 38;
+  const gapY = wide ? 20 : 15;
+  const placed: Array<[number, number]> = [];
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const p of places) {
-    if ((p.k === 's') !== suburbs || !inView(p.x, p.x, p.z, p.z)) continue;
-    upright(f, toX(p.x), toY(p.z), () => {
-      ctx.font = suburbs ? '900 12px sans-serif' : '800 10px sans-serif';
+  // Draw suburb-level names first so they win spacing when zoomed way out
+  const ordered = wide ? [...places.filter((p) => p.k === 's'), ...places.filter((p) => p.k !== 's')] : places;
+  for (const p of ordered) {
+    if (!wide && p.k === 's') continue;
+    if (!inView(p.x, p.x, p.z, p.z)) continue;
+    const sx = toX(p.x);
+    const sy = toY(p.z);
+    if (placed.some(([px, py]) => Math.abs(px - sx) < gapX && Math.abs(py - sy) < gapY)) continue;
+    placed.push([sx, sy]);
+    const isSuburb = p.k === 's';
+    upright(f, sx, sy, () => {
+      ctx.font = isSuburb ? '900 11px sans-serif' : wide ? '800 9px sans-serif' : '800 10px sans-serif';
       ctx.lineWidth = 3;
       ctx.strokeStyle = isNight ? 'rgba(15, 23, 42, 0.85)' : 'rgba(255, 255, 255, 0.85)';
       ctx.strokeText(p.n, 0, 0);
       ctx.fillStyle = isNight ? '#cbd5e1' : '#475569';
       ctx.fillText(p.n, 0, 0);
+    });
+  }
+}
+
+/** Rail & subway stations (1호선 · 수인분당선 · 신분당선) with line badges and names at every zoom level */
+export function drawStations(f: MapFrame): void {
+  const stations = IS_UNIFIED_MAP ? (SUWON_OPEN_WORLD.stations ?? []) : [];
+  if (stations.length === 0) return;
+  const { ctx, toX, toY, inView, isNight, effectiveZoom } = f;
+  const compact = effectiveZoom < 0.14;
+  const dotR = compact ? 5 : 6.2;
+  const dotStep = dotR * 2 + 1.5;
+  const pillH = compact ? 15 : 18;
+  const font = compact ? '800 8.5px sans-serif' : '800 9.5px sans-serif';
+  const badgeFont = compact ? '900 7.5px sans-serif' : '900 8.5px sans-serif';
+  const placedLabels: Array<[number, number]> = [];
+  // Transfer stations (e.g. 수원역) first so their label always wins spacing at city overview zoom
+  const ordered = [...stations].sort((a, b) => b.lines.length - a.lines.length);
+
+  ctx.textBaseline = 'middle';
+  for (const st of ordered) {
+    if (!inView(st.x, st.x, st.z, st.z)) continue;
+    const x = toX(st.x);
+    const y = toY(st.z);
+    const showLabel = !compact || !placedLabels.some(([px, py]) => Math.abs(px - x) < 48 && Math.abs(py - y) < 15);
+    if (showLabel) placedLabels.push([x, y]);
+    const primaryStyle = STATION_LINE_STYLE[st.lines[0]] ?? STATION_LINE_STYLE['1'];
+
+    upright(f, x, y, () => {
+      if (!showLabel) {
+        // Ultra-crowded fallback: draw just the coloured line dot(s)
+        const totalW = (st.lines.length - 1) * dotStep;
+        for (let i = 0; i < st.lines.length; i++) {
+          const ls = STATION_LINE_STYLE[st.lines[i]] ?? STATION_LINE_STYLE['1'];
+          const cx = -totalW / 2 + i * dotStep;
+          ctx.fillStyle = ls.bg;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(cx, 0, dotR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = ls.fg;
+          ctx.font = badgeFont;
+          ctx.textAlign = 'center';
+          ctx.fillText(ls.tag, cx, 0.5);
+        }
+        return;
+      }
+
+      ctx.font = font;
+      const textW = ctx.measureText(st.n).width;
+      const badgesW = st.lines.length * dotStep - 1.5;
+      const padL = 3;
+      const padR = 5;
+      const gap = 3.5;
+      const pillW = padL + badgesW + gap + textW + padR;
+      const left = -pillW / 2;
+
+      ctx.fillStyle = isNight ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+      ctx.strokeStyle = primaryStyle.bg;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(left, -pillH / 2, pillW, pillH, pillH / 2);
+      ctx.fill();
+      ctx.stroke();
+
+      for (let i = 0; i < st.lines.length; i++) {
+        const ls = STATION_LINE_STYLE[st.lines[i]] ?? STATION_LINE_STYLE['1'];
+        const cx = left + padL + dotR + i * dotStep;
+        ctx.fillStyle = ls.bg;
+        ctx.beginPath();
+        ctx.arc(cx, 0, dotR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ls.fg;
+        ctx.font = badgeFont;
+        ctx.textAlign = 'center';
+        ctx.fillText(ls.tag, cx, 0.5);
+      }
+
+      ctx.fillStyle = isNight ? '#f8fafc' : '#0f172a';
+      ctx.font = font;
+      ctx.textAlign = 'left';
+      ctx.fillText(st.n, left + padL + badgesW + gap, 0.5);
     });
   }
 }

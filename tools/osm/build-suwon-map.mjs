@@ -812,24 +812,52 @@ async function main() {
     console.warn('no grounds cache (node tools/osm/fetch-suwon.mjs --grounds): no parking lots / pitches / walls');
   }
 
-  // ---------- 5c. neighbourhood names (cache/suwon-places.json from --places, optional)
+  // ---------- 5c. neighbourhood names & rail/subway stations (cache/suwon-places.json from --places, optional)
   let places = [];
+  let stations = [];
+  const stationLineOf = (t) => {
+    const ref = t.ref ?? '';
+    const op = t.operator ?? '';
+    if (ref.startsWith('D') || op.includes('네오트랜스')) return '신분당';
+    if (ref.startsWith('K') || t.station === 'train') return '수인분당';
+    if (ref.startsWith('P') || t.station === 'subway' || t.subway === 'yes') return '1';
+    return '1';
+  };
   try {
     const pl = clipCache(clip, JSON.parse(await readFile(join(HERE, 'cache', 'suwon-places.json'), 'utf8')));
     const seen = new Set();
+    const byStation = new Map();
     for (const el of pl.elements) {
-      const n = el.tags?.['name:ko'] ?? el.tags?.name;
-      if (!n || el.lat === undefined || seen.has(n)) continue;
-      seen.add(n);
+      const rawName = (el.tags?.['name:ko'] ?? el.tags?.name ?? '').trim();
+      if (!rawName || el.lat === undefined) continue;
+      if (el.tags?.railway === 'station') {
+        const n = rawName.endsWith('역') ? rawName : `${rawName}역`;
+        const p = project(el.lat, el.lon);
+        const line = stationLineOf(el.tags);
+        const cur = byStation.get(n);
+        if (cur) {
+          if (!cur.lines.includes(line)) cur.lines.push(line);
+        } else {
+          byStation.set(n, { n, x: r1(p.x), z: r1(p.z), lines: [line] });
+        }
+        continue;
+      }
+      if (!el.tags?.place || seen.has(rawName)) continue;
+      seen.add(rawName);
       const p = project(el.lat, el.lon);
-      places.push({ n, x: r1(p.x), z: r1(p.z), k: el.tags.place === 'suburb' ? 's' : 'q' });
+      places.push({ n: rawName, x: r1(p.x), z: r1(p.z), k: el.tags.place === 'suburb' ? 's' : 'q' });
     }
     places.sort((a, b) => (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
+    const lineOrder = { '1': 0, '수인분당': 1, '신분당': 2 };
+    stations = [...byStation.values()]
+      .map((s) => ({ ...s, lines: s.lines.sort((a, b) => (lineOrder[a] ?? 9) - (lineOrder[b] ?? 9)) }))
+      .sort((a, b) => (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
   } catch (err) {
     if (err?.code !== 'ENOENT') throw err;
     console.warn('no places cache (node tools/osm/fetch-suwon.mjs --places): area names from the districts only');
   }
   stats.places = places.length;
+  stats.stations = stations.length;
 
   // ---------- 6. write
   await rm(OUT_DIR, { recursive: true, force: true });
@@ -875,6 +903,7 @@ async function main() {
     legacyDistricts,
     workDistricts: generated.workDistricts,
     places,
+    stations,
     generatedShops: generated.shops,
     generatedResidences: [...generated.residences, ...riverside],
     generatedFuelStations: generated.fuelStations,

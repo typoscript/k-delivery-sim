@@ -52,4 +52,10 @@ describe('double-tap-and-drag map zoom', () => {
     tap(far, 0);
     expect(far.down(200, 220, 100, 1.4)).toBe(false);
   });
+
+  it('min zoom is wide enough to view the entire Suwon open world', () => {
+    // baseScale = min(w, h) / 285 -> visible span across is 285 / zoom metres (Suwon is ~15km wide)
+    expect(285 / MIN_MAP_ZOOM).toBeGreaterThan(15_000);
+    expect(zoomForDrag(0.5, -500)).toBeLessThan(0.1);
+  });
 });

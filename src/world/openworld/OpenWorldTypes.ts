@@ -131,6 +131,8 @@ export interface OpenWorldData {
   workDistricts?: WorkDistrictData[];
   /** Neighbourhood names (OSM place = quarter / neighbourhood: 동, suburb: 구) for area names outside the districts */
   places?: Array<{ n: string; x: number; z: number; k: 'q' | 's' }>;
+  /** Rail & subway stations inside Suwon (OSM railway=station) for the navigation map */
+  stations?: StationData[];
   /** Curbside shops generated from OSM food places across the whole map (outside the legacy districts) */
   generatedShops?: OsmDeliverySpot[];
   /** Customer lobbies generated from OSM residential buildings across the whole map */
@@ -151,4 +153,13 @@ export interface CrossingData {
   h: number;
   w: number;
   sig?: boolean;
+}
+
+/** A Suwon rail / subway station on the phone navigation map */
+export type StationLineId = '1' | '수인분당' | '신분당';
+export interface StationData {
+  n: string;
+  x: number;
+  z: number;
+  lines: StationLineId[];
 }

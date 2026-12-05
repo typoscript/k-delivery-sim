@@ -2,7 +2,8 @@
 import { edgeIndicesInBox } from '../../world/edgeGrid';
 import type { MapFrame } from './mapFrame';
 import { clamp } from '../../types';
-import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
+import { ACTIVE_MAP_DATA, IS_UNIFIED_MAP } from '../../data/suwonDistricts';
+import { SUWON_OPEN_WORLD } from '../../data/suwonUnified';
 
 /** Parks, water bodies and pedestrian plazas */
 export function drawAreaOverlays(f: MapFrame): void {
@@ -59,6 +60,10 @@ export function drawAreaOverlays(f: MapFrame): void {
 
 const nearEdgeIdx: number[] = [];
 
+/** Below this zoom, roads switch to batched overview strokes (arterials only below OVERVIEW_MAJOR_ONLY_ZOOM) */
+const ROAD_OVERVIEW_ZOOM = 0.42;
+const ROAD_MAJOR_ONLY_ZOOM = 0.16;
+
 /** Road network: outlines, fills and the yellow centre lines of major roads */
 export function drawRoads(f: MapFrame): void {
   const { ctx, theme, effectiveZoom, scale, toX, toY, inView } = f;
@@ -69,12 +74,48 @@ export function drawRoads(f: MapFrame): void {
   const osmEdges = edgeIndicesInBox(f.viewCamX - f.viewR, f.viewCamX + f.viewR, f.viewCamZ - f.viewR, f.viewCamZ + f.viewR, nearEdgeIdx)
     .map((i) => allEdges[i])
     .filter((e) => {
+      if (effectiveZoom < ROAD_MAJOR_ONLY_ZOOM && !e.isMajor) return false;
       const na = osmNodes[e.a];
       const nb = osmNodes[e.b];
       return inView(Math.min(na.x, nb.x), Math.max(na.x, nb.x), Math.min(na.z, nb.z), Math.max(na.z, nb.z));
     });
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+
+  // Wide / full-city overview: batch strokes by road tier so 15km Suwon renders crisp and fast
+  if (effectiveZoom < ROAD_OVERVIEW_ZOOM) {
+    if (effectiveZoom >= ROAD_MAJOR_ONLY_ZOOM) {
+      ctx.strokeStyle = theme.roadOutline;
+      ctx.lineWidth = Math.max(0.7, 7.5 * scale);
+      ctx.beginPath();
+      for (const e of osmEdges) {
+        if (e.isMajor) continue;
+        const na = osmNodes[e.a];
+        const nb = osmNodes[e.b];
+        ctx.moveTo(toX(na.x), toY(na.z));
+        ctx.lineTo(toX(nb.x), toY(nb.z));
+      }
+      ctx.stroke();
+    }
+
+    const majorFillW = Math.max(0.95, 13 * scale);
+    ctx.strokeStyle = theme.roadOutline;
+    ctx.lineWidth = majorFillW + 1.4;
+    ctx.beginPath();
+    for (const e of osmEdges) {
+      if (!e.isMajor) continue;
+      const na = osmNodes[e.a];
+      const nb = osmNodes[e.b];
+      ctx.moveTo(toX(na.x), toY(na.z));
+      ctx.lineTo(toX(nb.x), toY(nb.z));
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = theme.roadFill;
+    ctx.lineWidth = majorFillW;
+    ctx.stroke();
+    return;
+  }
 
   // Bridges: a wide dark deck band under the road (OSM bridge tags)
   ctx.strokeStyle = 'rgba(51, 65, 85, 0.95)';
@@ -150,39 +191,45 @@ export function drawRoads(f: MapFrame): void {
 /** Building footprints and the district landmark pins */
 export function drawBuildingsAndLandmarks(f: MapFrame): void {
   const { ctx, player, isNight, mapInfo, rotateHeadingUp, theme, effectiveZoom, scale, toX, toY, inView } = f;
-  // 3. Real Suwon Building Polygon Footprints (322 OSM buildings!)
-  for (const b of mapInfo.buildings) {
-    if (!inView(b.x - b.w, b.x + b.w, b.z - b.d, b.z + b.d)) continue;
-    ctx.fillStyle = b.kind === 'shop' ? theme.bldgShop : b.kind === 'residential' ? theme.bldgRes : theme.bldgPublic;
-    ctx.strokeStyle = theme.bldgStroke;
-    ctx.lineWidth = 0.85;
-    ctx.beginPath();
-    if (b.pts && b.pts.length >= 3) {
-      ctx.moveTo(toX(b.pts[0][0]), toY(b.pts[0][1]));
-      for (let i = 1; i < b.pts.length; i++) {
-        ctx.lineTo(toX(b.pts[i][0]), toY(b.pts[i][1]));
+  // 3. Real Suwon Building Polygon Footprints (skip sub-pixel specks when zoomed way out)
+  if (effectiveZoom >= 0.3) {
+    for (const b of mapInfo.buildings) {
+      if (!inView(b.x - b.w, b.x + b.w, b.z - b.d, b.z + b.d)) continue;
+      ctx.fillStyle = b.kind === 'shop' ? theme.bldgShop : b.kind === 'residential' ? theme.bldgRes : theme.bldgPublic;
+      ctx.strokeStyle = theme.bldgStroke;
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      if (b.pts && b.pts.length >= 3) {
+        ctx.moveTo(toX(b.pts[0][0]), toY(b.pts[0][1]));
+        for (let i = 1; i < b.pts.length; i++) {
+          ctx.lineTo(toX(b.pts[i][0]), toY(b.pts[i][1]));
+        }
+        ctx.closePath();
+      } else {
+        const rw = b.w * scale;
+        const rd = b.d * scale;
+        ctx.roundRect(toX(b.x) - rw / 2, toY(b.z) - rd / 2, rw, rd, 2);
       }
-      ctx.closePath();
-    } else {
-      const rw = b.w * scale;
-      const rd = b.d * scale;
-      ctx.roundRect(toX(b.x) - rw / 2, toY(b.z) - rd / 2, rw, rd, 2);
-    }
-    ctx.fill();
-    ctx.stroke();
+      ctx.fill();
+      ctx.stroke();
 
-    if (b.label && !rotateHeadingUp && effectiveZoom >= 1.1 && b.w * scale > 10) {
-      ctx.font = `700 ${Math.round(clamp(9.5 * Math.sqrt(effectiveZoom), 9, 12))}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = theme.labelText;
-      ctx.fillText(b.label, toX(b.x), toY(b.z));
+      if (b.label && !rotateHeadingUp && effectiveZoom >= 1.1 && b.w * scale > 10) {
+        ctx.font = `700 ${Math.round(clamp(9.5 * Math.sqrt(effectiveZoom), 9, 12))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = theme.labelText;
+        ctx.fillText(b.label, toX(b.x), toY(b.z));
+      }
     }
   }
 
-  // 3.2. Suwon Signature Landmark Pins (팔달문·화성행궁·통닭거리 / 수원시청역·나혜석거리·효원공원 / 수원역·로데오거리)
+  // 3.2. Suwon Signature Landmark Pins (station landmarks are superseded by drawStations in open-world mode)
+  const hasStationsLayer = IS_UNIFIED_MAP && (SUWON_OPEN_WORLD.stations?.length ?? 0) > 0;
   if (mapInfo.landmarks && mapInfo.landmarks.length > 0) {
+    if (effectiveZoom < 0.25) return;
     for (const lm of mapInfo.landmarks) {
+      if (hasStationsLayer && (lm.icon === '🚇' || lm.icon === '🚉')) continue;
+      if (!inView(lm.x, lm.x, lm.z, lm.z)) continue;
       const lx = toX(lm.x);
       const ly = toY(lm.z);
       ctx.fillStyle = lm.color;

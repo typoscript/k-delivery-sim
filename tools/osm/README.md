@@ -13,7 +13,7 @@ npm run map:fetch     # → cache/suwon-raw.json (--force로 재다운로드, 6x
 node tools/osm/fetch-suwon.mjs --crossings   # 횡단보도 → cache/suwon-crossings.json
 node tools/osm/fetch-suwon.mjs --shops       # 상호(가게·병원·은행·사무실 이름) → cache/suwon-shops.json
 node tools/osm/fetch-suwon.mjs --grounds     # 노상 주차장·운동장/코트·담장/울타리 → cache/suwon-grounds.json
-node tools/osm/fetch-suwon.mjs --places      # 동·구 이름(place=quarter/neighbourhood/suburb) → cache/suwon-places.json
+node tools/osm/fetch-suwon.mjs --places      # 동·구 이름(place=quarter/neighbourhood/suburb) · 전철/철도역(railway=station) → cache/suwon-places.json
 #    수원시 경계: cache/suwon-boundary.json (relation["boundary"="administrative"]["admin_level"="6"]["name"="수원시"], out geom)
 # 2) 변환
 npm run map:build     # 캐시 → public/map/suwon/world.json + public/map/suwon/chunks/c_<ix>_<iz>.json
