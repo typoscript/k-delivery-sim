@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import type { ObstacleBox } from '../../types';
-import { GeoBuffer, addFlatPolygon, addQuad, addRibbon } from './ChunkMeshBuilder';
+import { GeoBuffer, addFlatPolygon, addQuad, addRibbon } from './geoBuffer';
 import type { ChunkData, WallData } from './OpenWorldTypes';
 
 const LOT_Y = 0.022;
