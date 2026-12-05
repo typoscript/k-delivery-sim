@@ -13,7 +13,9 @@ export const ROAD_UV_SCALE = 0.1; // asphalt tile per 10m
 /** Road paint / curb colours (vertex colours of the merged road-markings mesh) */
 export const CENTRE_LINE_COLOR = new THREE.Color(0xfacc15);
 const WHITE_LINE_COLOR = new THREE.Color(0xe5e7eb);
-const CURB_COLOR = new THREE.Color(0xc9ced6);
+const CURB_TOP_COLOR = new THREE.Color(0xd6dce4);
+const CURB_FACE_COLOR = new THREE.Color(0x9ca5b2);
+const GUTTER_SHADOW_COLOR = new THREE.Color(0x1f252e);
 const BUS_LANE_COLOR = new THREE.Color(0x2563eb);
 const TACTILE_STRIP_COLOR = new THREE.Color(0xeab308);
 const STORM_DRAIN_COLOR = new THREE.Color(0x334155);
@@ -31,9 +33,12 @@ const ROAD_TEXT_L = 5.2;
 /** One-way arrows: one per this many metres of road (at least one on a segment long enough) */
 const ONE_WAY_ARROW_SPACING_M = 40;
 
-/** Curb: 0.25 m wide, 0.13 m above the sidewalk level */
-const CURB_W = 0.25;
-const CURB_TOP = 0.13;
+/** Curb: 0.25 m wide granite stone, 0.175 m high; raised sidewalk deck at 0.16 m matches pedestrian shoes */
+export const CURB_W = 0.25;
+export const CURB_TOP = 0.175;
+export const SIDEWALK_DECK_Y = 0.16;
+export const SIDEWALK_APRON_W = 2.6;
+const SIDEWALK_PIECE_M = 4.0;
 
 const BRIDGE_RAIL_COLOR = new THREE.Color(0xa8a29e);
 const BRIDGE_RAIL_H = 1.05;
@@ -203,7 +208,6 @@ export function addRoadEdges(
     }
   }
   if (curb) {
-    if (curb.col) curb.color.copy(CURB_COLOR);
     for (const side of [-1, 1]) {
       const inner = side * hw;
       const outer = side * (hw + CURB_W);
@@ -211,7 +215,14 @@ export function addRoadEdges(
       const [p1x, p1z] = at(inner, ex, ez);
       const [q0x, q0z] = at(outer, sx, sz);
       const [q1x, q1z] = at(outer, ex, ez);
-      // top
+
+      // Subtle dark road-gutter contact shadow strip at the base of the curb (grounding the 14cm step!)
+      if (curb.col) curb.color.copy(GUTTER_SHADOW_COLOR);
+      const gOff = side * (hw - 0.14);
+      addRibbon(curb, [at(gOff, sx, sz), at(gOff, ex, ez)], 0.26, y + 0.009, 0);
+
+      // Bright sunlit granite curbstone top cap
+      if (curb.col) curb.color.copy(CURB_TOP_COLOR);
       addFlatPolygon(
         curb,
         [
@@ -220,16 +231,18 @@ export function addRoadEdges(
           [q1x, q1z],
           [q0x, q0z],
         ],
-        CURB_TOP
+        CURB_TOP,
       );
-      // road-facing side: normal points back toward the road centre (-side * right)
+
+      // Road-facing shaded vertical granite step (normal points back toward the road centre: -side * right)
+      if (curb.col) curb.color.copy(CURB_FACE_COLOR);
       const nx = -side * rx;
       const nz = -side * rz;
       if (side > 0) addWallQuad(curb, p0x, p0z, p1x, p1z, nx, nz, y, CURB_TOP, 0);
       else addWallQuad(curb, p1x, p1z, p0x, p0z, nx, nz, y, CURB_TOP, 0);
     }
 
-    // Korean yellow tactile sidewalk strips (노란 점자블록) at junction/crosswalk ends on both curbs
+    // Korean yellow tactile sidewalk strips (노란 점자블록) resting right on top of the raised sidewalk deck
     const usable = len - trimA - trimB;
     if (usable >= 8) {
       const stripLen = Math.min(4.2, usable * 0.42);
@@ -240,7 +253,7 @@ export function addRoadEdges(
           curb,
           [at(tOff, sx, sz), at(tOff, sx + fx * stripLen, sz + fz * stripLen)],
           0.34,
-          0.024,
+          SIDEWALK_DECK_Y + 0.009,
           0,
         );
         if (usable >= 14) {
@@ -248,7 +261,7 @@ export function addRoadEdges(
             curb,
             [at(tOff, ex - fx * stripLen, ez - fz * stripLen), at(tOff, ex, ez)],
             0.34,
-            0.024,
+            SIDEWALK_DECK_Y + 0.009,
             0,
           );
         }
@@ -266,12 +279,130 @@ export function addRoadEdges(
         const dx1 = ax + fx * (dDist + 0.43);
         const dz1 = az + fz * (dDist + 0.43);
         for (const side of [-1, 1]) {
-          const gOff = side * (hw - 0.32);
+          const gOff = side * (hw - 0.34);
           addRibbon(curb, [at(gOff, dx0, dz0), at(gOff, dx1, dz1)], 0.4, y + 0.011, 0);
         }
       }
     }
   }
+}
+
+/**
+ * Raised textured Korean sidewalk apron (`SIDEWALK_DECK_Y = 0.16m`) extending outward from the granite curb
+ * in 4m segments, skipping any segment that overlaps a crossing road (`blocked`), plus clean outer edge bevels
+ * and sloped crosswalk curb-cut ramps at both ends. All triangles strictly CCW with matching outward normals.
+ */
+export function addRaisedSidewalk(
+  buf: GeoBuffer,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  width: number,
+  trimA: number,
+  trimB: number,
+  blocked: (x: number, z: number) => boolean,
+): number {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len = Math.hypot(dx, dz);
+  const usable = len - trimA - trimB;
+  if (usable < 3.5 || width < 6.5) return 0;
+  const fx = dx / len;
+  const fz = dz / len;
+  const rx = -fz;
+  const rz = fx;
+  const hw = width / 2;
+  const pieces = Math.max(1, Math.round(usable / SIDEWALK_PIECE_M));
+  const step = usable / pieces;
+  const rampL = Math.min(1.1, step * 0.35);
+  let built = 0;
+
+  const pt = (t: number, off: number): [number, number] => [ax + fx * t + rx * off, az + fz * t + rz * off];
+  const pushQuad = (
+    p0: [number, number, number],
+    p1: [number, number, number],
+    p2: [number, number, number],
+    p3: [number, number, number],
+  ) => {
+    // Compute outward geometric normal from (p1-p0) x (p2-p0) so winding & stored normal always match CCW
+    const e1x = p1[0] - p0[0], e1y = p1[1] - p0[1], e1z = p1[2] - p0[2];
+    const e2x = p2[0] - p0[0], e2y = p2[1] - p0[1], e2z = p2[2] - p0[2];
+    let nx = e1y * e2z - e1z * e2y;
+    let ny = e1z * e2x - e1x * e2z;
+    let nz = e1x * e2y - e1y * e2x;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    const v = (p: [number, number, number]) => buf.vertex(p[0], p[1], p[2], nx, ny, nz, p[0], p[2]);
+    v(p0); v(p1); v(p2);
+    v(p0); v(p2); v(p3);
+  };
+
+  for (const side of [-1, 1]) {
+    const inner = side * (hw + CURB_W);
+    const roadEdge = side * hw;
+    const outer = side * (hw + CURB_W + SIDEWALK_APRON_W);
+    const skirt = side * (hw + CURB_W + SIDEWALK_APRON_W + 0.16);
+    const testOff = side * (hw + CURB_W + SIDEWALK_APRON_W * 0.48);
+
+    const open: boolean[] = [];
+    for (let i = 0; i < pieces; i++) {
+      const tMid = trimA + (i + 0.5) * step;
+      const [mx, mz] = pt(tMid, testOff);
+      open.push(!blocked(mx, mz));
+    }
+
+    for (let i = 0; i < pieces; i++) {
+      if (!open[i]) continue;
+      const t0 = trimA + i * step;
+      const t1 = t0 + step;
+      const [r0x, r0z] = pt(t0, roadEdge);
+      const [r1x, r1z] = pt(t1, roadEdge);
+      const [i0x, i0z] = pt(t0, inner);
+      const [i1x, i1z] = pt(t1, inner);
+      const [o0x, o0z] = pt(t0, outer);
+      const [o1x, o1z] = pt(t1, outer);
+      const [s0x, s0z] = pt(t0, skirt);
+      const [s1x, s1z] = pt(t1, skirt);
+
+      // Top raised sidewalk surface + road-facing vertical step (always outward CCW normals!)
+      if (side > 0) {
+        pushQuad([r0x, 0.02, r0z], [r0x, SIDEWALK_DECK_Y, r0z], [r1x, SIDEWALK_DECK_Y, r1z], [r1x, 0.02, r1z]);
+        pushQuad([r0x, SIDEWALK_DECK_Y, r0z], [o0x, SIDEWALK_DECK_Y, o0z], [o1x, SIDEWALK_DECK_Y, o1z], [r1x, SIDEWALK_DECK_Y, r1z]);
+        pushQuad([o0x, SIDEWALK_DECK_Y, o0z], [s0x, 0, s0z], [s1x, 0, s1z], [o1x, SIDEWALK_DECK_Y, o1z]);
+      } else {
+        pushQuad([r1x, 0.02, r1z], [r1x, SIDEWALK_DECK_Y, r1z], [r0x, SIDEWALK_DECK_Y, r0z], [r0x, 0.02, r0z]);
+        pushQuad([r0x, SIDEWALK_DECK_Y, r0z], [r1x, SIDEWALK_DECK_Y, r1z], [o1x, SIDEWALK_DECK_Y, o1z], [o0x, SIDEWALK_DECK_Y, o0z]);
+        pushQuad([o0x, SIDEWALK_DECK_Y, o0z], [o1x, SIDEWALK_DECK_Y, o1z], [s1x, 0, s1z], [s0x, 0, s0z]);
+      }
+
+      // Sloped crosswalk curb-cut ramp at the start of a continuous sidewalk run
+      if (i === 0 || !open[i - 1]) {
+        const tr = t0 - rampL;
+        const [rix, riz] = pt(tr, roadEdge);
+        const [rox, roz] = pt(tr, outer);
+        if (side > 0) {
+          pushQuad([rix, 0.03, riz], [rox, 0.03, roz], [o0x, SIDEWALK_DECK_Y, o0z], [r0x, SIDEWALK_DECK_Y, r0z]);
+        } else {
+          pushQuad([rix, 0.03, riz], [r0x, SIDEWALK_DECK_Y, r0z], [o0x, SIDEWALK_DECK_Y, o0z], [rox, 0.03, roz]);
+        }
+      }
+      // Sloped crosswalk curb-cut ramp at the end of a continuous sidewalk run
+      if (i === pieces - 1 || !open[i + 1]) {
+        const tr = t1 + rampL;
+        const [rix, riz] = pt(tr, roadEdge);
+        const [rox, roz] = pt(tr, outer);
+        if (side > 0) {
+          pushQuad([r1x, SIDEWALK_DECK_Y, r1z], [o1x, SIDEWALK_DECK_Y, o1z], [rox, 0.03, roz], [rix, 0.03, riz]);
+        } else {
+          pushQuad([r1x, SIDEWALK_DECK_Y, r1z], [rix, 0.03, riz], [rox, 0.03, roz], [o1x, SIDEWALK_DECK_Y, o1z]);
+        }
+      }
+      void i0x; void i0z; void i1x; void i1z;
+      built++;
+    }
+  }
+  return built;
 }
 
 /** Korean reddish-brown anti-skid road paving (어린이보호구역 붉은 미끄럼방지 포장) under school-zone lettering */

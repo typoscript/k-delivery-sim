@@ -28,6 +28,8 @@ export class CameraController {
   private smoothedRoll = 0;
   /** Extra horizon roll from a crosswind gust while riding (set every frame by the world frame, radians) */
   public windRoll = 0;
+  /** Physical 1st-person eye lift (m) when standing on a raised Korean sidewalk curb */
+  public curbEyeLift = 0;
   /** Share of the camera motion kept (설정 화면 흔들림 줄이기: walk bob, bump bounce, horizon roll) */
   public motionScale = 1;
   private smoothedEyeY = 1.62;
@@ -145,7 +147,7 @@ export class CameraController {
     if (player.mode === 'on_foot') {
       const bobAmp = Math.min(player.moveSpeed / 7.5, 1) * 0.055 * this.motionScale;
       const walkBob = player.grounded ? Math.sin(player.walkCycle * 2) * bobAmp : 0;
-      const targetY = 1.62 + walkBob;
+      const targetY = 1.62 + this.curbEyeLift + walkBob;
       this.smoothedEyeY += (targetY - this.smoothedEyeY) * Math.min(1, clampedDt * 14);
       this.smoothedRoll += (0 - this.smoothedRoll) * Math.min(1, clampedDt * 10);
 

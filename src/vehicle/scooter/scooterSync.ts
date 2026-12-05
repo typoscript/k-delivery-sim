@@ -20,7 +20,7 @@ export function sync(
     host.cargoSlotBags[i].visible = lidVisibleOpen && host.cargoSlotOccupied[i];
   }
   const fallenOffset = state.crashed ? 0.24 : 0;
-  host.root.position.set(state.x, fallenOffset, state.z);
+  host.root.position.set(state.x, fallenOffset + host.curbLiftY, state.z);
   host.root.rotation.y = state.heading;
 
   host.bodyTiltGroup.rotation.z = state.leanAngle;

@@ -56,6 +56,8 @@ export class ScooterMesh {
   readonly dashFuelWarnLedMat: THREE.MeshStandardMaterial;
   /** @internal scooter/* */
   lastDashDrawTime = -1;
+  /** Smooth vertical lift (m) when the scooter stands or rides on a raised sidewalk deck */
+  public curbLiftY = 0;
   private dashNav: DashboardNavInfo | null = null;
 
   /** @internal scooter/* */

@@ -15,6 +15,7 @@ import {
   SCHOOL_ZONE_M,
   addBridgeRailings,
   addOneWayArrows,
+  addRaisedSidewalk,
   addRoadEdges,
   addRoadWords,
   addSchoolZonePaving,
@@ -71,6 +72,8 @@ export interface ChunkMaterials {
   storefront?: THREE.Material;
   /** Running water of streams (its texture scrolls along the flow); streams use `water` when omitted */
   stream?: THREE.Material;
+  /** Raised textured Korean interlocking sidewalk apron along curbed streets (1 draw call per chunk) */
+  sidewalk?: THREE.Material;
 }
 
 /** Chunks whose centre is farther than this from the camera draw the single-mesh far LOD */
@@ -201,6 +204,7 @@ export function buildChunkMeshes(
   // With roadMarkings every bit of paint and curb shares one vertex-coloured mesh
   const lines = new GeoBuffer(!!mats.roadMarkings);
   const edges = mats.roadMarkings ? lines : null;
+  const sidewalkBuf = mats.sidewalk && !lowDetail ? new GeoBuffer() : null;
   // markings / curbs stop short of junction discs, and of crosswalks + stop lines at signals
   const trimAt = (id: number) => Math.max(roads.nodeMaxWidth[id] * 0.55 + 0.5, roads.nodes[id].isSignal ? 11.5 : 0);
   const text = mats.roadText && !lowDetail ? new GeoBuffer() : null;
@@ -216,6 +220,20 @@ export function buildChunkMeshes(
     const marked = e.isMajor || (e.lanes ?? 0) >= 4;
     if (marked && e.width >= 8 && edges)
       addRoadEdges(edges, edges, a.x, a.z, b.x, b.z, e.width, y, trimAt(e.a), trimAt(e.b), e.lanes ?? 0, !!e.oneway);
+    if (sidewalkBuf && e.width >= 6.5) {
+      const blockedByRoad = (x: number, z: number) =>
+        roads.edges.some((o) => {
+          if (o === e) return false;
+          const oa = roads.nodes[o.a];
+          const ob = roads.nodes[o.b];
+          const ox = ob.x - oa.x;
+          const oz = ob.z - oa.z;
+          const l2 = ox * ox + oz * oz || 1;
+          const t = Math.max(0, Math.min(1, ((x - oa.x) * ox + (z - oa.z) * oz) / l2));
+          return Math.hypot(oa.x + ox * t - x, oa.z + oz * t - z) < o.width / 2 + 1.1;
+        });
+      addRaisedSidewalk(sidewalkBuf, a.x, a.z, b.x, b.z, e.width, trimAt(e.a), trimAt(e.b), blockedByRoad);
+    }
     if (text) addRoadWords(text, a, b, e, y, trimAt(e.a), trimAt(e.b), schools);
     if (edges && !lowDetail && !e.isMajor && schools.length > 0) {
       const midX = (a.x + b.x) / 2;
@@ -266,6 +284,7 @@ export function buildChunkMeshes(
   // parking lots, pitches / school fields and walls ride along in the road and paint meshes
   addChunkGrounds(chunk, road, edges, obstacles);
   addMesh(road, mats.road, {});
+  if (sidewalkBuf) addMesh(sidewalkBuf, mats.sidewalk!, {});
   addMesh(lines, mats.roadMarkings ?? mats.roadLine, { receive: !!mats.roadMarkings });
   if (text) addMesh(text, mats.roadText!, { receive: false, order: 1 });
 

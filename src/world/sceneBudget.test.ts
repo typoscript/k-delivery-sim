@@ -36,6 +36,7 @@ const ALL_MATS: ChunkMaterials = {
   roadText: mat(),
   storefront: mat(),
   stream: mat(),
+  sidewalk: mat(),
 };
 
 /** The chunk's roads as the streamer hands them over (edges by midpoint, discs by node, bridges 3x3 around) */

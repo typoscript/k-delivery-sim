@@ -13,10 +13,12 @@ import { NO_GROUND_WALK_BONUS } from '../../delivery/apartmentRules';
 import { ACTIVE_MAP_DATA } from '../../data/suwonDistricts';
 import { StreetAudioTracker } from '../streetAudio';
 import { landmarkStampBook } from '../landmarkStampBook';
+import { CurbStepTracker } from '../curbElevation';
 
 const streetAudioTrackers = new WeakMap<LoopState, StreetAudioTracker>();
 const stampCheckTimers = new WeakMap<LoopState, number>();
 const blinkerPhases = new WeakMap<LoopState, number>();
+const curbTrackers = new WeakMap<LoopState, CurbStepTracker>();
 let cachedSignalIds: number[] | null = null;
 function nearestSignalDist(x: number, z: number): number {
   const nodes = ACTIVE_MAP_DATA.nodes;
@@ -178,6 +180,31 @@ export function stepWorldFrame(ctx: GameContext, hooks: GameLoopHooks, loop: Loo
       world.updateGroundSignalLeds(traffic.signalState, elapsed, ctx.weather.rainIntensity, rx, rz, false);
       world.updateWetSpray(dt, false, isRiding, ctx.weather.rainIntensity, scooterPhysics.state);
 
+      // Physical 1st-person sidewalk curb step-up & scooter curb-hop jolt / drag
+      let curbTracker = curbTrackers.get(loop);
+      if (!curbTracker) curbTrackers.set(loop, (curbTracker = new CurbStepTracker()));
+      const spCur = scooterPhysics.state;
+      const curbRes = curbTracker.step(
+        dt,
+        false,
+        isRiding,
+        loop.roadProximity.curbOffset(playerCtrl.state.x, playerCtrl.state.z),
+        loop.roadProximity.curbOffset(spCur.x, spCur.z),
+        spCur.speed,
+      );
+      ctx.camController.curbEyeLift = curbRes.eyeLiftY;
+      ctx.scooterMesh.curbLiftY = curbRes.scooterLiftY;
+      if (curbRes.curbHopJolt > 0) {
+        ctx.camController.triggerRoadJolt(curbRes.curbHopJolt);
+        audio.playSpeedBumpThud(curbRes.curbHopJolt * 0.7);
+        if (curbRes.climbedUp) {
+          spCur.speed *= 0.88;
+        }
+        if (curbRes.hardCurbHit) {
+          hud.showToast('⚠️ 보도블록 턱 충격! 인도로 올라갈 때는 속도를 줄이세요', 2600);
+        }
+      }
+
       // Motorcycle turn-signal / hazard flasher relay click ("똑딱-똑딱") synced to 2.5Hz blink phase
       const sp = scooterPhysics.state;
       const blinkerActive = isRiding && !sp.crashed && (sp.leftBlinker || sp.rightBlinker || sp.hazard);
@@ -312,6 +339,7 @@ export function stepWorldFrame(ctx: GameContext, hooks: GameLoopHooks, loop: Loo
 
     stepRiderWatch(ctx, loop, f);
   } else {
+    ctx.camController.curbEyeLift = 0;
     stepCorridorFrame(ctx, hooks, f);
   }
 }

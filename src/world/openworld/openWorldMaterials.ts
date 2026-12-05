@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { createAsphaltBumpTexture, createAsphaltTexture, createBuildingMaterials } from '../cityTextures';
+import {
+  createAsphaltBumpTexture,
+  createAsphaltTexture,
+  createBuildingMaterials,
+  createSidewalkBumpTexture,
+  createSidewalkTexture,
+} from '../cityTextures';
 import { withPrivateRandom } from '../PedestrianFactory';
 import { ChunkMaterials, ROAD_TEXT_ROWS } from './ChunkMeshBuilder';
 
@@ -15,6 +21,16 @@ export function createOpenWorldMaterials(): ChunkMaterials {
     bTex.repeat.set(1, 1);
     return bTex;
   });
+  const sidewalk = withPrivateRandom(() => {
+    const sTex = createSidewalkTexture();
+    sTex.repeat.set(0.32, 0.32);
+    return sTex;
+  });
+  const sidewalkBump = withPrivateRandom(() => {
+    const sbTex = createSidewalkBumpTexture();
+    sbTex.repeat.set(0.32, 0.32);
+    return sbTex;
+  });
   return {
     walls: { shop: b.shopWallMat, apt: b.aptWallMat, villa: b.villaWallMat, public: b.publicWallMat },
     roof: b.roofMat,
@@ -24,6 +40,12 @@ export function createOpenWorldMaterials(): ChunkMaterials {
       bumpScale: 0.036,
       roughness: 0.9,
       metalness: 0.04,
+    }),
+    sidewalk: new THREE.MeshStandardMaterial({
+      map: sidewalk,
+      bumpMap: sidewalkBump,
+      bumpScale: 0.045,
+      roughness: 0.88,
     }),
     roadLine: new THREE.MeshBasicMaterial({ color: 0xfacc15 }),
     park: new THREE.MeshStandardMaterial({ color: 0x4d7c4f, roughness: 0.95 }),
