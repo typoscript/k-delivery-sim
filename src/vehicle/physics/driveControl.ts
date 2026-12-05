@@ -47,12 +47,14 @@ export function stepDrive(
     else s.steerAngle -= Math.sign(s.steerAngle) * delta;
   }
 
-  // Longitudinal acceleration / braking (affected by bike model, ECU upgrade, damageLevel -10%/stage, rain grip, & out-of-fuel!)
+  // Longitudinal acceleration / braking (affected by bike model, ECU upgrade, damageLevel -10%/stage, consumable wear, rain grip, & out-of-fuel!)
+  const wearFx = host.getWearEffects();
   const damageAccelMul = host.getAccelMultiplier();
-  const maxAccel = 7.6 * bikeSpec.accelMul * host.upgradeAccelMul * (1 - 0.58 * speedRatio) * damageAccelMul;
-  let brakeGripMul = road.isRaining ? 0.86 : 1.0;
-  if (road.isRaining && road.surface === 'manhole') brakeGripMul = 0.55;
-  else if (road.isRaining && road.surface === 'crosswalk_paint') brakeGripMul = 0.68;
+  const maxAccel =
+    7.6 * bikeSpec.accelMul * host.upgradeAccelMul * wearFx.accelMul * (1 - 0.58 * speedRatio) * damageAccelMul;
+  let brakeGripMul = road.isRaining ? 0.86 * wearFx.wetGripMul : 1.0 * wearFx.dryBrakeMul;
+  if (road.isRaining && road.surface === 'manhole') brakeGripMul = 0.55 * wearFx.wetGripMul;
+  else if (road.isRaining && road.surface === 'crosswalk_paint') brakeGripMul = 0.68 * wearFx.wetGripMul;
   if (road.isSnowing) brakeGripMul *= 0.82; // packed snow: brakes bite even less
   const brakeDecel = (input.handbrake ? 14.5 : 11.5) * brakeGripMul;
   const rollingDrag = 0.55;
@@ -101,11 +103,14 @@ export function stepDrive(
     host.reverseHoldTimer = 0;
   }
 
-  // Real-time fuel / EV battery burn while engine is running (scaled by bike model & Eco Tank upgrade!)
+  // Real-time fuel / EV battery burn while engine is running (scaled by bike model, Eco Tank upgrade & oil wear!)
   if (s.engineOn) {
     const idleBurn = bikeSpec.isElectric ? 0.004 : 0.025;
     const burnRate =
-      (idleBurn + throttleAmt * (0.28 + speedRatio * 0.44)) * bikeSpec.fuelBurnMul * host.upgradeFuelBurnMul;
+      (idleBurn + throttleAmt * (0.28 + speedRatio * 0.44)) *
+      bikeSpec.fuelBurnMul *
+      host.upgradeFuelBurnMul *
+      wearFx.fuelBurnMul;
     s.fuel = Math.max(0, s.fuel - burnRate * dt);
     s.lowFuelWarning = s.fuel <= 10;
     if (s.fuel <= 0.01) {

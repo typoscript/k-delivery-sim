@@ -9,6 +9,18 @@ import {
   ScooterPaintId,
   loadBikeGarage,
 } from './ScooterModels';
+import {
+  BikeWearState,
+  ConsumableKind,
+  WEAR_WARN_PCT,
+  advanceBikeWear,
+  computeWearEffects,
+  freshBikeWear,
+  getBikeWear,
+  oilHealthPct,
+  replaceConsumable as resetConsumableWear,
+  tireHealthPct,
+} from './bikeMaintenance';
 
 export interface ScooterInput {
   throttle: boolean;
@@ -72,6 +84,13 @@ export interface ScooterState {
   damageLevel: number; // 0..3 (each crash reduces acceleration by 10% & shakes side mirrors)
   crashCount: number;
 
+  // Distance-based consumables (tire tread & engine oil / EV drivetrain)
+  odometerM: number; // cumulative meters ridden on this bike
+  tireDistM: number; // meters since last tire replacement
+  oilDistM: number; // meters since last oil / drivetrain service
+  tireHealth: number; // 0..100%
+  oilHealth: number; // 0..100%
+
   mounted: boolean;
   engineOn: boolean;
   headlights: boolean;
@@ -102,6 +121,9 @@ export class ScooterPhysics {
     | null = null;
   /** @internal vehicle/physics/* */
   onSpeedBumpCallback: ((speedKmh: number, label: string) => void) | null = null;
+  private onWearWarningCallback: ((kind: ConsumableKind, healthPct: number) => void) | null = null;
+  private warnedTires = false;
+  private warnedOil = false;
 
   /** Simulated seconds (wobble phase) — not wall-clock time, so the physics is reproducible */
   /** @internal vehicle/physics/* */
@@ -134,8 +156,13 @@ export class ScooterPhysics {
     this.onSpeedBumpCallback = cb;
   }
 
+  public setOnWearWarning(cb: (kind: ConsumableKind, healthPct: number) => void): void {
+    this.onWearWarningCallback = cb;
+  }
+
   private createInitialState(): ScooterState {
     const garage = loadBikeGarage();
+    const wear = getBikeWear(garage);
     return {
       x: this.spawnX,
       z: this.spawnZ,
@@ -165,6 +192,11 @@ export class ScooterPhysics {
       outOfFuel: false,
       damageLevel: 0,
       crashCount: 0,
+      odometerM: wear.odometerM,
+      tireDistM: wear.tireDistM,
+      oilDistM: wear.oilDistM,
+      tireHealth: tireHealthPct(wear),
+      oilHealth: oilHealthPct(wear),
       mounted: false,
       engineOn: false,
       headlights: false,
@@ -180,13 +212,19 @@ export class ScooterPhysics {
     const keepFuel = this.state.fuel;
     const keepDamage = this.state.damageLevel;
     const keepCrashes = this.state.crashCount;
+    const keepModel = this.state.modelId;
+    const keepPaint = this.state.paintId;
+    const keepWear = this.exportWear();
     this.state = this.createInitialState();
+    this.state.modelId = keepModel;
+    this.state.paintId = keepPaint;
     this.state.headlights = keepLights;
     this.state.fuel = keepFuel;
     this.state.lowFuelWarning = keepFuel <= 10;
     this.state.outOfFuel = keepFuel <= 0.01;
     this.state.damageLevel = keepDamage;
     this.state.crashCount = keepCrashes;
+    this.loadWear(keepWear);
     this.prevSpeed = 0;
     this.reverseHoldTimer = 0;
     this.overLeanTimer = 0;
@@ -213,6 +251,52 @@ export class ScooterPhysics {
 
   public repairVehicle(): void {
     this.state.damageLevel = 0;
+  }
+
+  public loadWear(wear: BikeWearState = freshBikeWear()): void {
+    this.state.odometerM = Math.max(0, wear.odometerM);
+    this.state.tireDistM = Math.max(0, wear.tireDistM);
+    this.state.oilDistM = Math.max(0, wear.oilDistM);
+    this.state.tireHealth = tireHealthPct(this.state);
+    this.state.oilHealth = oilHealthPct(this.state);
+    this.warnedTires = this.state.tireHealth <= WEAR_WARN_PCT;
+    this.warnedOil = this.state.oilHealth <= WEAR_WARN_PCT;
+  }
+
+  public exportWear(): BikeWearState {
+    return {
+      odometerM: this.state.odometerM,
+      tireDistM: this.state.tireDistM,
+      oilDistM: this.state.oilDistM,
+    };
+  }
+
+  public replaceConsumable(kind: ConsumableKind): void {
+    const w = this.exportWear();
+    resetConsumableWear(w, kind);
+    this.loadWear(w);
+  }
+
+  /** @internal vehicle/physics/* */
+  advanceMileage(distM: number): void {
+    if (!(distM > 0)) return;
+    const s = this.state;
+    advanceBikeWear(s, distM);
+    s.tireHealth = tireHealthPct(s);
+    s.oilHealth = oilHealthPct(s);
+    if (!this.warnedTires && s.tireHealth <= WEAR_WARN_PCT) {
+      this.warnedTires = true;
+      this.onWearWarningCallback?.('tires', s.tireHealth);
+    }
+    if (!this.warnedOil && s.oilHealth <= WEAR_WARN_PCT) {
+      this.warnedOil = true;
+      this.onWearWarningCallback?.('oil', s.oilHealth);
+    }
+  }
+
+  /** @internal vehicle/physics/* */
+  getWearEffects() {
+    return computeWearEffects(this.state.tireHealth, this.state.oilHealth);
   }
 
   public setBikeCustomization(modelId: ScooterModelId, paintId: ScooterPaintId): void {

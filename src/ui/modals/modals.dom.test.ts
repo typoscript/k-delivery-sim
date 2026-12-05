@@ -4,7 +4,8 @@ import { loadGamePageDom } from '../../test/domFixture';
 import { ModalUi, ModalCallbacks } from '../ModalUi';
 import { DeliveryManager, REPAIR_COST_PER_DAMAGE_STAGE } from '../../delivery/DeliveryManager';
 import { RIDER_UPGRADE_LIST, RiderCareerSave } from '../../delivery/RiderCareer';
-import { SCOOTER_MODEL_LIST } from '../../vehicle/ScooterModels';
+import { BikeGarageSave, SCOOTER_MODEL_LIST } from '../../vehicle/ScooterModels';
+import { OIL_CHANGE_COST, TIRE_REPLACE_COST } from '../../vehicle/bikeMaintenance';
 import { modalCallbacks } from '../../game/app/modalCallbacks';
 import type { AppRefs } from '../../game/app/appRefs';
 import { DeliveryLocation } from '../../types';
@@ -29,11 +30,12 @@ const career = (wallet: number): RiderCareerSave => ({
   customerDeliveryCounts: {},
   shopNames: {},
 });
-const garage = () => ({
+const garage = (wear?: BikeGarageSave['wear']): BikeGarageSave => ({
   modelId: SCOOTER_MODEL_LIST[0].id,
   paintId: 'mint' as never,
   ownedModels: [SCOOTER_MODEL_LIST[0].id],
   ownedPaints: [],
+  ...(wear ? { wear } : {}),
 });
 const key = (k: string, init: KeyboardEventInit = {}) =>
   new KeyboardEvent('keydown', { key: k, code: k === ' ' ? 'Space' : `Key${k.toUpperCase()}`, ...init });
@@ -76,6 +78,12 @@ describe('service modals (DOM)', () => {
     const bike = ui.repairBikeList.querySelector<HTMLButtonElement>(`[data-bike-model="${SCOOTER_MODEL_LIST[1].id}"]`)!;
     bike.click();
     expect(log[1]).toEqual(['onSelectBikeModel', SCOOTER_MODEL_LIST[1].id, Number(bike.dataset.cost)]);
+    const tires = ui.repairConsumableList.querySelector<HTMLButtonElement>('[data-consumable="tires"]')!;
+    const oil = ui.repairConsumableList.querySelector<HTMLButtonElement>('[data-consumable="oil"]')!;
+    tires.click();
+    oil.click();
+    expect(log[2]).toEqual(['onReplaceConsumable', 'tires', TIRE_REPLACE_COST]);
+    expect(log[3]).toEqual(['onReplaceConsumable', 'oil', OIL_CHANGE_COST]);
     expect(ui.activeModal).toBe('repair');
   });
 
@@ -152,7 +160,8 @@ describe('service modals (DOM)', () => {
 
 describe('purchases check the wallet (modal callbacks)', () => {
   /** AppRefs stand-in: every system method is recorded; the wallet holds `wallet`, an open repair debt `debt` */
-  function refs(wallet: number, calls: string[], debt = 0): AppRefs {
+  function refs(wallet: number, calls: string[], debt = 0, customGarage?: BikeGarageSave): AppRefs {
+    const g = customGarage ?? garage();
     const sys = (name: string): unknown =>
       new Proxy(() => {}, {
         get: (_t, k) => {
@@ -173,24 +182,40 @@ describe('purchases check the wallet (modal callbacks)', () => {
             calls.push(`reject?${cost}`);
             return cost > wallet;
           };
-        if (k === 'bikeGarage') return garage();
+        if (k === 'bikeGarage') return g;
         return sys(String(k));
       },
     });
   }
   const charged = (calls: string[]) =>
     calls.filter((c) =>
-      /record\w*Expense|buyUpgrade|repairVehicle|repairOnCredit|applyConvenienceDrink|rechargeBatteryFull/.test(c),
+      /record\w*Expense|buyUpgrade|repairVehicle|repairOnCredit|replaceConsumable|applyConvenienceDrink|rechargeBatteryFull/.test(c),
     );
 
-  it('short of money: convenience store, upgrades and bikes are refused without charging', () => {
+  it('short of money: convenience store, upgrades, consumables and bikes are refused without charging', () => {
     const calls: string[] = [];
-    const cb = modalCallbacks(refs(500, calls));
+    const wornGarage = garage({ pcx: { odometerM: 20_000, tireDistM: 20_000, oilDistM: 15_000 } });
+    const cb = modalCallbacks(refs(500, calls, 0, wornGarage));
     cb.onConvenienceBuy('energy_drink', 1500);
     cb.onBuyUpgrade(RIDER_UPGRADE_LIST[0].id, RIDER_UPGRADE_LIST[0].price);
+    cb.onReplaceConsumable('tires', TIRE_REPLACE_COST);
+    cb.onReplaceConsumable('oil', OIL_CHANGE_COST);
     cb.onSelectBikeModel(SCOOTER_MODEL_LIST[1].id, 90_000);
     expect(charged(calls)).toEqual([]);
-    expect(calls.filter((c) => c.startsWith('reject?'))).toHaveLength(3);
+    expect(calls.filter((c) => c.startsWith('reject?'))).toHaveLength(5);
+  });
+
+  it('consumables: skips fresh parts without charging, charges and replaces worn parts when funded', () => {
+    const freshCalls: string[] = [];
+    modalCallbacks(refs(100_000, freshCalls)).onReplaceConsumable('tires', TIRE_REPLACE_COST);
+    expect(charged(freshCalls)).toEqual([]);
+
+    const wornCalls: string[] = [];
+    const wornGarage = garage({ pcx: { odometerM: 18_000, tireDistM: 18_000, oilDistM: 12_000 } });
+    modalCallbacks(refs(100_000, wornCalls, 0, wornGarage)).onReplaceConsumable('oil', OIL_CHANGE_COST);
+    expect(charged(wornCalls)).toEqual(['delivery.recordRepairExpense', 'scooterPhysics.replaceConsumable']);
+    expect(wornGarage.wear?.pcx?.oilDistM).toBe(0);
+    expect(wornGarage.wear?.pcx?.tireDistM).toBe(18_000);
   });
 
   it('short of money the repair goes on credit (외상), but not while a debt is still open', () => {

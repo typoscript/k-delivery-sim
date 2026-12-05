@@ -15,6 +15,8 @@ export function integrateMotion(
 ): void {
   const { absSpeed, speedRatio, throttleAmt } = d;
   // --- 4. World Integration & Building Collisions ---
+  const prevX = s.x;
+  const prevZ = s.z;
   const nextHeading = wrapAngle(s.heading + effectiveOmega * dt);
   const midHeading = s.heading + effectiveOmega * dt * 0.5;
   const nextX = s.x + s.speed * Math.sin(midHeading) * dt;
@@ -43,6 +45,11 @@ export function integrateMotion(
       s.speed = -s.speed * 0.2;
       if (Math.abs(s.speed) < 0.4) s.speed = 0;
     }
+  }
+
+  const movedDist = Math.hypot(s.x - prevX, s.z - prevZ);
+  if (movedDist > 1e-4) {
+    host.advanceMileage(movedDist);
   }
 
   s.wheelSpin += (s.speed * dt) / SCOOTER_SPECS.wheelRadius;

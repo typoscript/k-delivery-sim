@@ -20,7 +20,9 @@ import { ScooterPhysics } from './vehicle/ScooterPhysics';
 import { ScooterMesh } from './vehicle/ScooterMesh';
 import {
   loadBikeGarage,
+  saveBikeGarage,
 } from './vehicle/ScooterModels';
+import { getBikeWear, setBikeWear } from './vehicle/bikeMaintenance';
 import { PlayerController } from './player/PlayerController';
 import { PlayerMesh } from './player/PlayerMesh';
 import { HandheldPhone3D } from './player/HandheldPhone3D';
@@ -160,6 +162,13 @@ const dispatch = new OrderDispatchManager(world.locations, dispatchCallbacks(ref
 const scooterPhysics = new ScooterPhysics();
 const bikeGarage = loadBikeGarage();
 scooterPhysics.setBikeCustomization(bikeGarage.modelId, bikeGarage.paintId);
+scooterPhysics.loadWear(getBikeWear(bikeGarage));
+let garageSavesFrozen = false;
+const persistBikeWear = () => {
+  if (garageSavesFrozen) return;
+  setBikeWear(bikeGarage, bikeGarage.modelId, scooterPhysics.exportWear());
+  saveBikeGarage(bikeGarage);
+};
 
 const syncScooterUpgrades = () => {
   const fx = getUpgradeEffects(delivery.career.upgrades);
@@ -246,6 +255,7 @@ const onboardingSettings = new OnboardingAndSettings({
   // a loaded backup replaces the save: restart the game on it (nothing of this session may overwrite it)
   onSaveImported: () => {
     delivery.freezeSaves();
+    garageSavesFrozen = true;
     window.setTimeout(() => window.location.reload(), 300);
   },
   onTutorialCompleted: () => {
@@ -319,9 +329,15 @@ const gameCtx: GameContext = {
   clock: new GameClock(delivery.shiftClockMinute),
   weatherSchedule: new WeatherSchedule(weather.mode),
 };
-// Save the shift clock regularly and when the page is hidden / closed so a reload resumes the same time
-window.setInterval(() => delivery.persistCareer(), 15000);
-window.addEventListener('pagehide', () => delivery.persistCareer());
+// Save the shift clock and bike mileage regularly and when the page is hidden / closed so a reload resumes seamlessly
+window.setInterval(() => {
+  delivery.persistCareer();
+  persistBikeWear();
+}, 15000);
+window.addEventListener('pagehide', () => {
+  delivery.persistCareer();
+  persistBikeWear();
+});
 applyGameClock(gameCtx, false);
 const flow: DeliveryFlow = createDeliveryFlow(gameCtx, { bikeGarage });
 installPhoneTouchInput(gameCtx, flow);

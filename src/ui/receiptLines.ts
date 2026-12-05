@@ -75,7 +75,7 @@ export function ledgerExpenseLines(l: DailyFinanceLedger): ReceiptLine[] {
     ...fineLines(l),
     { key: 'damage', label: '📦 음식 파손 페널티 차감', amount: -l.damageDeductionTotal, tone: 'expense' },
     { key: 'fuel', label: '⛽ 유류비 지출', amount: -l.fuelExpense, tone: 'expense' },
-    { key: 'repair', label: '🔧 오토바이 수리·기종·도색', amount: -l.repairExpense, tone: 'expense' },
+    { key: 'repair', label: '🔧 오토바이 수리·소모품·기종·도색', amount: -l.repairExpense, tone: 'expense' },
     { key: 'upgrade', label: '⚙️ 성능 장비 업그레이드', amount: -l.upgradeExpense, tone: 'expense' },
     { key: 'convenience', label: '🏪 편의점 음료·충전', amount: -l.convenienceExpense, tone: 'expense' },
     ...(l.debtRepayExpense > 0

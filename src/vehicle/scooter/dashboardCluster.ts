@@ -1,5 +1,6 @@
 import { ScooterState } from '../ScooterPhysics';
 import { SCOOTER_MODELS } from '../ScooterModels';
+import { WEAR_WARN_PCT } from '../bikeMaintenance';
 
 /** Handlebar instrument cluster: speed, model badge / damage, fuel or battery % and a 10-segment gauge */
 export function drawDashboardCluster(ctx: CanvasRenderingContext2D, w: number, h: number, state: ScooterState, elapsedTime: number): void {
@@ -24,17 +25,28 @@ export function drawDashboardCluster(ctx: CanvasRenderingContext2D, w: number, h
   ctx.font = 'bold 12px sans-serif';
   ctx.fillText('km/h', 56, 33);
 
+  const tireH = state.tireHealth ?? 100;
+  const oilH = state.oilHealth ?? 100;
   if (state.damageLevel > 0) {
     ctx.fillStyle = '#fb923c';
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`🔧 -${state.damageLevel * 10}%`, w * 0.54, 28);
+    ctx.fillText(`🔧 -${state.damageLevel * 10}%`, w * 0.54, 24);
+  } else if (tireH <= WEAR_WARN_PCT || oilH <= WEAR_WARN_PCT) {
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(tireH <= oilH ? `🛞 ${Math.round(tireH)}%` : `${spec.isElectric ? '⚙️' : '🛢️'} ${Math.round(oilH)}%`, w * 0.54, 24);
   } else {
     ctx.fillStyle = spec.isElectric ? '#22d3ee' : state.modelId === 'cub' ? '#fde68a' : '#94a3b8';
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(spec.shortBadge, w * 0.54, 28);
+    ctx.fillText(spec.shortBadge, w * 0.54, 24);
   }
+  ctx.fillStyle = '#64748b';
+  ctx.font = 'bold 10px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(`ODO ${((state.odometerM ?? 0) / 1000).toFixed(1)}km`, w * 0.54, 41);
 
   const fuelPct = Math.round(state.fuel);
   const lowBlink = state.lowFuelWarning && Math.floor(elapsedTime * 4) % 2 === 0;

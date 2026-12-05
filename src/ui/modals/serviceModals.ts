@@ -5,13 +5,15 @@ import { drawDayRouteMap } from './dayRouteMap';
 import { DISTRICT_SHORT_LABELS } from '../../data/suwonDistricts';
 import type { ModalUi } from '../ModalUi';
 import { CARGO_SLOT_COUNT, ClockOutResult, DailyFinanceLedger, DeliveryManager } from '../../delivery/DeliveryManager';
-import { BikeGarageSave } from '../../vehicle/ScooterModels';
+import { BikeGarageSave, SCOOTER_MODELS } from '../../vehicle/ScooterModels';
+import { getBikeWear } from '../../vehicle/bikeMaintenance';
 import { RiderCareerSave } from '../../delivery/RiderCareer';
 import {
   cargoHandBanner,
   cargoSlotCardsHtml,
   dailyReportHtml,
   garageBikeListHtml,
+  garageConsumableListHtml,
   garagePaintGridHtml,
   garageUpgradeListHtml,
   repairCostFor,
@@ -83,6 +85,10 @@ export function renderRepairGarageContent(
           ? `💳 잔액 부족 · 외상 한도 ₩${level.limit.toLocaleString()} 초과 (${level.label})`
           : `🧾 외상으로 수리 (지갑 ₩${Math.max(0, career.walletBalance).toLocaleString()} + 외상, Enter)`;
   }
+  const wear = getBikeWear(garage);
+  const spec = SCOOTER_MODELS[garage.modelId];
+  host.repairOdometerChip.textContent = `${spec.shortBadge} 누적 ${(wear.odometerM / 1000).toFixed(1)}km`;
+  host.repairConsumableList.innerHTML = garageConsumableListHtml(garage, career);
   host.repairBikeList.innerHTML = garageBikeListHtml(garage);
   host.repairPaintGrid.innerHTML = garagePaintGridHtml(garage);
   const lv = garageLevel(career.lifetimeCounters?.[GARAGE_VISIT_COUNTER] ?? 0);

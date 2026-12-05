@@ -1,5 +1,6 @@
 /** Click wiring for the cargo box, camera, settlement, repair shop, convenience store, report and bonus modals */
 import type { ScooterModelId, ScooterPaintId } from '../../vehicle/ScooterModels';
+import type { ConsumableKind } from '../../vehicle/bikeMaintenance';
 import type { UpgradeId } from '../../delivery/RiderCareer';
 import type { ConvenienceItemKind, ModalUi } from '../ModalUi';
 
@@ -56,6 +57,10 @@ export function wireModalClicks(host: ModalUi): void {
       const cost = host.repairCost;
       host.closeAll();
       host.callbacks.onRepairConfirm(cost);
+    } else if (btn.dataset.consumable) {
+      const kind = btn.dataset.consumable as ConsumableKind;
+      const cost = Number(btn.dataset.cost || 0);
+      host.callbacks.onReplaceConsumable(kind, cost);
     } else if (btn.dataset.bikeModel) {
       const modelId = btn.dataset.bikeModel as ScooterModelId;
       const cost = Number(btn.dataset.cost || 0);

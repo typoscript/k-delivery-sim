@@ -1,3 +1,5 @@
+import { BikeWearState, parseGarageWearMap } from './bikeMaintenance';
+
 export type ScooterModelId = 'pcx' | 'cub' | 'electric';
 export type ScooterPaintId =
   | 'pearl_white'
@@ -155,6 +157,8 @@ export interface BikeGarageSave {
   paintId: ScooterPaintId;
   ownedModels: ScooterModelId[];
   ownedPaints: ScooterPaintId[];
+  /** Per-bike odometer and consumable wear (omitted when all bikes are at 0m) */
+  wear?: Partial<Record<ScooterModelId, BikeWearState>>;
 }
 
 const GARAGE_STORAGE_KEY = 'k_delivery_bike_garage_v1';
@@ -191,7 +195,14 @@ export function loadBikeGarage(): BikeGarageSave {
         ...(Array.isArray(parsed.ownedPaints) ? parsed.ownedPaints.filter(isPaint) : []),
       ]),
     );
-    return { modelId, paintId, ownedModels, ownedPaints };
+    const wear = parseGarageWearMap(parsed.wear);
+    return {
+      modelId,
+      paintId,
+      ownedModels,
+      ownedPaints,
+      ...(wear ? { wear } : {}),
+    };
   } catch {
     return fallback;
   }

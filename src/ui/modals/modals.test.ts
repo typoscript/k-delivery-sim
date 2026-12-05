@@ -9,6 +9,7 @@ import {
   cargoSlotCardsHtml,
   dailyReportHtml,
   garageBikeListHtml,
+  garageConsumableListHtml,
   garageUpgradeListHtml,
   repairCostFor,
   repairDiagHtml,
@@ -100,6 +101,42 @@ describe('modal views', () => {
     });
     expect(upgrades).toContain('✓ 장착 완료');
     expect(upgrades.match(/upg-locked/g)).toHaveLength(RIDER_UPGRADE_LIST.length - 1);
+
+    const freshCons = garageConsumableListHtml(garage, {
+      walletBalance: 50_000,
+      lifetimeCompleted: 0,
+      riderRating: 5,
+      upgrades: [],
+      reviews: [],
+      shopPickupCounts: {},
+      customerDeliveryCounts: {},
+      shopNames: {},
+    });
+    expect(freshCons).toContain('✓ 새 타이어');
+    expect(freshCons).toContain('✓ 새 엔진오일');
+
+    const evWorn = garageConsumableListHtml(
+      {
+        modelId: 'electric',
+        paintId: 'matte_black',
+        ownedModels: ['pcx', 'electric'],
+        ownedPaints: ['matte_black'],
+        wear: { electric: { odometerM: 32_000, tireDistM: 32_000, oilDistM: 20_000 } },
+      },
+      {
+        walletBalance: 5_000,
+        lifetimeCompleted: 0,
+        riderRating: 5,
+        upgrades: [],
+        reviews: [],
+        shopPickupCounts: {},
+        customerDeliveryCounts: {},
+        shopNames: {},
+      },
+    );
+    expect(evWorn).toContain('EV 감속기 오일');
+    expect(evWorn).toContain('수명 20%');
+    expect(evWorn.match(/upg-locked/g)).toHaveLength(2);
   });
 
   it('daily statement and settlement popup', () => {

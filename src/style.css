@@ -4438,6 +4438,22 @@ body.phone-3d-hover canvas {
   gap: 7px;
 }
 
+.consumable-bar-track {
+  width: 100%;
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.consumable-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
 .garage-bike-btn {
   display: flex;
   align-items: center;

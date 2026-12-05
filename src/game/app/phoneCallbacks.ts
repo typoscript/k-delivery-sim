@@ -2,6 +2,8 @@
 import { QUICK_REPLY_TIP } from '../../delivery/messenger';
 import type { PhoneCallbacks } from '../../ui/phone/types';
 import { MAX_CONCURRENT_ORDERS } from '../../delivery/DeliveryManager';
+import { saveBikeGarage } from '../../vehicle/ScooterModels';
+import { setBikeWear } from '../../vehicle/bikeMaintenance';
 import { applyGameClock } from '../clockSync';
 import type { AppRefs } from './appRefs';
 
@@ -84,6 +86,8 @@ export function phoneCallbacks(r: AppRefs): PhoneCallbacks {
       }
       r.dayRoute.reset();
       r.delivery.todayDrops = [];
+      setBikeWear(r.bikeGarage, r.bikeGarage.modelId, r.scooterPhysics.exportWear());
+      saveBikeGarage(r.bikeGarage);
       // Next working day starts at the shift start time (just before the lunch rush)
       r.gameCtx.clock.jumpTo(r.delivery.shiftClockMinute);
       applyGameClock(r.gameCtx, false);

@@ -1,4 +1,6 @@
 import type { InteractEnv } from './interactEnv';
+import { saveBikeGarage } from '../../vehicle/ScooterModels';
+import { setBikeWear } from '../../vehicle/bikeMaintenance';
 
 /** Gas pump, repair shop and convenience store (they work with no delivery in progress); true when handled */
 export function interactServiceStations(env: InteractEnv): boolean {
@@ -23,6 +25,8 @@ export function interactServiceStations(env: InteractEnv): boolean {
     if (world.isPlayerNearRepairShop(playerCtrl.state.x, playerCtrl.state.z)) {
       if (hud.phoneMap.placement === 'in_hand') hud.stowPhoneToPocket();
       else hud.phoneMap.setZoomed(false);
+      setBikeWear(bikeGarage, bikeGarage.modelId, scooterPhysics.exportWear());
+      saveBikeGarage(bikeGarage);
       modalUi.openRepairModal(
         scooterPhysics.state.damageLevel,
         scooterPhysics.state.crashCount,

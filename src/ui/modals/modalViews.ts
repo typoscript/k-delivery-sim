@@ -13,7 +13,19 @@ import {
   SettlementResult,
   getInstructionMeta,
 } from '../../delivery/DeliveryManager';
-import { BikeGarageSave, SCOOTER_MODEL_LIST, SCOOTER_PAINT_LIST } from '../../vehicle/ScooterModels';
+import { BikeGarageSave, SCOOTER_MODELS, SCOOTER_MODEL_LIST, SCOOTER_PAINT_LIST } from '../../vehicle/ScooterModels';
+import {
+  ConsumableKind,
+  WEAR_PLATEAU_PCT,
+  WEAR_WARN_PCT,
+  computeWearEffects,
+  consumableHealthPct,
+  consumableMeta,
+  getBikeWear,
+  needsConsumableService,
+  oilHealthPct,
+  tireHealthPct,
+} from '../../vehicle/bikeMaintenance';
 import { CustomerReview, RIDER_UPGRADE_LIST, RiderCareerSave } from '../../delivery/RiderCareer';
 import type { WeekSummary } from '../../delivery/careerHistory';
 import { WeekGoalStatus, weekGoalProgressText } from '../../delivery/weeklyGoals';
@@ -142,6 +154,60 @@ export function repairDiagHtml(damageLevel: number, crashCount: number): string 
         </div>
         <div class="svc-status-text">아래에서 오토바이 기종을 변경하거나 커스텀 도색을 적용할 수 있습니다!</div>
       `;
+}
+
+export function garageConsumableListHtml(garage: BikeGarageSave, career: RiderCareerSave): string {
+  const wear = getBikeWear(garage);
+  const isElectric = SCOOTER_MODELS[garage.modelId].isElectric;
+  const fx = computeWearEffects(tireHealthPct(wear), oilHealthPct(wear));
+  const kinds: ConsumableKind[] = ['tires', 'oil'];
+
+  return kinds
+    .map((kind) => {
+      const meta = consumableMeta(kind, isElectric);
+      const pct = Math.round(consumableHealthPct(wear, kind));
+      const distKm = ((kind === 'tires' ? wear.tireDistM : wear.oilDistM) / 1000).toFixed(1);
+      const needs = needsConsumableService(wear, kind);
+      const canAfford = career.walletBalance >= meta.cost;
+      const barColor = pct <= WEAR_WARN_PCT ? '#ef4444' : pct < WEAR_PLATEAU_PCT ? '#f59e0b' : '#22c55e';
+
+      let statusText: string;
+      if (kind === 'tires') {
+        if (pct >= WEAR_PLATEAU_PCT) {
+          statusText = `트레드 양호 · 접지력 100% 정상 (주기 ${meta.lifeKm}km · 주행 ${distKm}km)`;
+        } else {
+          const wetDrop = Math.round((1 - fx.wetGripMul) * 100);
+          const dryDrop = Math.round((1 - fx.dryGripMul) * 100);
+          statusText = `트레드 마모 · 빗길·눈길 접지 -${wetDrop}% / 마른 노면 -${dryDrop}% (주행 ${distKm}km)`;
+        }
+      } else if (pct >= WEAR_PLATEAU_PCT) {
+        statusText = isElectric
+          ? `구동계·패드 양호 · 출력·전비 100% 정상 (주기 ${meta.lifeKm}km · 주행 ${distKm}km)`
+          : `오일 점도 양호 · 가속·연비 100% 정상 (주기 ${meta.lifeKm}km · 주행 ${distKm}km)`;
+      } else {
+        const accelDrop = Math.round((1 - fx.accelMul) * 100);
+        const fuelExtra = Math.round((fx.fuelBurnMul - 1) * 100);
+        statusText = `노후 진행 · 가속 -${accelDrop}% / ${isElectric ? '배터리' : '연료'} 소모 +${fuelExtra}% (주행 ${distKm}km)`;
+      }
+
+      const cls = !needs ? 'upg-owned' : canAfford ? '' : 'upg-locked';
+      const tagClass = !needs ? 'active' : canAfford ? 'owned' : '';
+      const tagText = !needs ? `✓ 새 ${meta.shortName}` : `${meta.actionLabel} ₩${meta.cost.toLocaleString()}`;
+
+      return `
+        <button class="garage-bike-btn ${cls}" data-consumable="${kind}" data-cost="${meta.cost}">
+          <div class="gb-info" style="flex:1">
+            <div class="gb-name">${meta.icon} ${meta.name} <span class="gb-stat-pill" style="color:${barColor}">수명 ${pct}%</span></div>
+            <div class="gb-desc">${statusText}</div>
+            <div class="consumable-bar-track">
+              <div class="consumable-bar-fill" style="width:${pct}%;background:${barColor}"></div>
+            </div>
+          </div>
+          <span class="gb-price-tag ${tagClass}">${tagText}</span>
+        </button>
+      `;
+    })
+    .join('');
 }
 
 export function garageBikeListHtml(garage: BikeGarageSave): string {

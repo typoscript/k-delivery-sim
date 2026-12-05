@@ -32,11 +32,13 @@ export function stepLeanTraction(
   s.leanVel += leanAcc * dt;
   s.leanAngle += s.leanVel * dt;
 
-  // Tire traction limit (wet road & slick metal manhole / white crosswalk paint dramatically cut grip!)
+  // Tire traction limit (wet road, slick manhole/paint & worn tire tread cut grip!)
+  const wearFx = host.getWearEffects();
   let activeGripLimit =
     (isBraking || input.handbrake ? SCOOTER_SPECS.brakingLeanLimit : SCOOTER_SPECS.dryGripLeanLimit) *
     bikeSpec.gripMul *
-    host.upgradeGripMul;
+    host.upgradeGripMul *
+    (road.isRaining ? wearFx.wetGripMul : wearFx.dryGripMul);
 
   if (road.isRaining) {
     activeGripLimit *= isBraking || input.handbrake ? 0.78 : 0.84;

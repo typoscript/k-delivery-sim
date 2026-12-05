@@ -4,6 +4,7 @@ import { NO_GROUND_PARK_LIMIT_M, NO_GROUND_WALK_BONUS, isNoGroundVehicleComplex,
 import type { InteractionContext } from '../Hud';
 import { PlayerState } from '../../player/PlayerController';
 import { ScooterState } from '../../vehicle/ScooterPhysics';
+import { WEAR_WARN_PCT } from '../../vehicle/bikeMaintenance';
 import { CARGO_SLOT_COUNT, DeliveryManager, NavigationPlan } from '../../delivery/DeliveryManager';
 
 export function computePrompt(
@@ -80,9 +81,12 @@ export function computePrompt(
         : '⛽ 오토바이를 주유소 노란 주유 패드 위에 세운 뒤 주유하세요';
     }
     if (ctx.nearRepairShop) {
+      const wearWarn = (scooter.tireHealth ?? 100) <= WEAR_WARN_PCT || (scooter.oilHealth ?? 100) <= WEAR_WARN_PCT;
       return scooter.damageLevel > 0
-        ? `<kbd>E</kbd> 🔧 번개 오토바이 센터 (${scooter.damageLevel}단계 수리 · 기종 · 도색 · 장비 업그레이드)`
-        : `<kbd>E</kbd> 🔧 번개 오토바이 센터 (기종 변경 · 커스텀 도색 · 성능 업그레이드)`;
+        ? `<kbd>E</kbd> 🔧 번개 오토바이 센터 (${scooter.damageLevel}단계 수리 · 소모품 · 기종 · 도색)`
+        : wearWarn
+          ? `<kbd>E</kbd> 🔧 번개 오토바이 센터 (🛞 소모품 교체 필요 · 기종 · 도색 · 업그레이드)`
+          : `<kbd>E</kbd> 🔧 번개 오토바이 센터 (소모품 점검 · 기종 변경 · 커스텀 도색 · 업그레이드)`;
     }
     if (ctx.nearConvenienceStore) {
       return `<kbd>E</kbd> 🏪 K-24 편의점 이용 (에너지드링크 · 아메리카노 · 보조배터리)`;

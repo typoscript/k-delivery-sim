@@ -8,6 +8,7 @@ import {
 import type { DayMap } from './modals/serviceModals';
 import { PhotoProofResult } from '../camera/PhotoProofValidator';
 import { BikeGarageSave, ScooterModelId, ScooterPaintId } from '../vehicle/ScooterModels';
+import { ConsumableKind } from '../vehicle/bikeMaintenance';
 import { RiderCareerSave, UpgradeId } from '../delivery/RiderCareer';
 import { PinKeypad, PosKeypad } from './modals/keypads';
 import { FuelModal } from './modals/fuelModal';
@@ -35,6 +36,7 @@ export interface ModalCallbacks {
   onFuelTick: () => void;
   onFuelComplete: (addedPercent: number, cost: number) => void;
   onRepairConfirm: (cost: number) => void;
+  onReplaceConsumable: (kind: ConsumableKind, cost: number) => void;
   onSelectBikeModel: (modelId: ScooterModelId, cost: number) => void;
   onSelectBikePaint: (paintId: ScooterPaintId, cost: number) => void;
   onBuyUpgrade: (upgradeId: UpgradeId, cost: number) => void;
@@ -110,6 +112,10 @@ export class ModalUi {
   readonly repairCostEl = document.getElementById('repair-modal-cost')!;
   /** @internal modals/* */
   readonly repairConfirmBtn = document.getElementById('repair-confirm-btn') as HTMLButtonElement;
+  /** @internal modals/* */
+  readonly repairOdometerChip = document.getElementById('repair-odometer-chip')!;
+  /** @internal modals/* */
+  readonly repairConsumableList = document.getElementById('repair-consumable-list')!;
   /** @internal modals/* */
   readonly repairBikeList = document.getElementById('repair-bike-list')!;
   /** @internal modals/* */

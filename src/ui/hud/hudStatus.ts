@@ -3,6 +3,7 @@ import type { Hud, InteractionContext } from '../Hud';
 import { PlayerState } from '../../player/PlayerController';
 import { ScooterState } from '../../vehicle/ScooterPhysics';
 import { SCOOTER_MODELS } from '../../vehicle/ScooterModels';
+import { WEAR_WARN_PCT } from '../../vehicle/bikeMaintenance';
 import { CARGO_SLOT_COUNT, DeliveryManager, MAX_CONCURRENT_ORDERS } from '../../delivery/DeliveryManager';
 import { WeatherMode } from '../../types';
 
@@ -193,8 +194,20 @@ export function syncRidingCluster(
       ? 'lean-fill warn'
       : 'lean-fill safe';
 
+  const tireH = scooter.tireHealth ?? 100;
+  const oilH = scooter.oilHealth ?? 100;
+  const wearWarn = tireH <= WEAR_WARN_PCT || oilH <= WEAR_WARN_PCT;
   if (scooter.damageLevel > 0) {
-    host.damageBadge.textContent = `🔧 파손 -${scooter.damageLevel * 10}%`;
+    host.damageBadge.textContent = wearWarn
+      ? `🔧 파손 -${scooter.damageLevel * 10}% · 🛞점검`
+      : `🔧 파손 -${scooter.damageLevel * 10}%`;
+    host.damageBadge.classList.remove('hidden');
+  } else if (tireH <= WEAR_WARN_PCT) {
+    host.damageBadge.textContent = `🛞 타이어 ${Math.round(tireH)}%`;
+    host.damageBadge.classList.remove('hidden');
+  } else if (oilH <= WEAR_WARN_PCT) {
+    const oilLabel = SCOOTER_MODELS[scooter.modelId].isElectric ? '⚙️ 구동계' : '🛢️ 오일';
+    host.damageBadge.textContent = `${oilLabel} ${Math.round(oilH)}%`;
     host.damageBadge.classList.remove('hidden');
   } else {
     host.damageBadge.classList.add('hidden');

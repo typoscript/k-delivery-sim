@@ -278,6 +278,15 @@ describe('bike garage save', () => {
     } as const;
     saveBikeGarage({ ...g, ownedModels: [...g.ownedModels], ownedPaints: [...g.ownedPaints] });
     expect(loadBikeGarage()).toEqual(g);
+
+    const withWear = {
+      ...g,
+      ownedModels: [...g.ownedModels],
+      ownedPaints: [...g.ownedPaints],
+      wear: { electric: { odometerM: 14_200, tireDistM: 9_500, oilDistM: 4_100 } },
+    };
+    saveBikeGarage(withWear);
+    expect(loadBikeGarage()).toEqual(withWear);
   });
 });
 

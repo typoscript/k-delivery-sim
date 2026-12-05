@@ -2,6 +2,13 @@ import { REPAIR_DEBT_DUE_DAYS } from '../../delivery/repairCredit';
 /** Modal results: POS / PIN success, cargo slots, fuel, repair & garage purchases, convenience store */
 import type { ModalCallbacks } from '../../ui/ModalUi';
 import { SCOOTER_MODELS, SCOOTER_PAINTS, saveBikeGarage } from '../../vehicle/ScooterModels';
+import {
+  consumableMeta,
+  getBikeWear,
+  needsConsumableService,
+  replaceConsumable,
+  setBikeWear,
+} from '../../vehicle/bikeMaintenance';
 import { RIDER_UPGRADES } from '../../delivery/RiderCareer';
 import type { AppRefs } from './appRefs';
 
@@ -101,18 +108,50 @@ export function modalCallbacks(r: AppRefs): ModalCallbacks {
       window.setTimeout(() => r.audio.playPaymentCompleteSound(), 420);
       r.hud.showToast(`🔧 정비 완료! 사이드미러·가속력 100% 복구 (수리비 -₩${cost.toLocaleString()})`, 3800);
     },
+    onReplaceConsumable: (kind, cost) => {
+      const spec = SCOOTER_MODELS[r.bikeGarage.modelId];
+      const meta = consumableMeta(kind, spec.isElectric);
+      const live = r.scooterPhysics.exportWear();
+      const wear = live && typeof live === 'object' ? live : getBikeWear(r.bikeGarage);
+      if (!needsConsumableService(wear, kind)) {
+        r.hud.showToast(`${meta.icon} ${meta.name} 상태가 이미 새것처럼 양호합니다!`, 2400);
+        return;
+      }
+      if (r.rejectIfInsufficientFunds(cost)) return;
+      r.delivery.recordRepairExpense(cost);
+      r.delivery.recordGarageVisit();
+      r.scooterPhysics.replaceConsumable(kind);
+      const updated = { ...wear };
+      replaceConsumable(updated, kind);
+      setBikeWear(r.bikeGarage, r.bikeGarage.modelId, updated);
+      saveBikeGarage(r.bikeGarage);
+      r.audio.playRepairSound();
+      window.setTimeout(() => r.audio.playPaymentCompleteSound(), 320);
+      r.modalUi.renderRepairGarageContent(
+        r.scooterPhysics.state.damageLevel,
+        r.scooterPhysics.state.crashCount,
+        r.bikeGarage,
+        r.delivery.career,
+      );
+      r.hud.showToast(
+        `${meta.icon} ${meta.name} ${meta.actionLabel} 완료! 수명 100% 복구 (-₩${cost.toLocaleString()})`,
+        3800,
+      );
+    },
     onSelectBikeModel: (modelId, cost) => {
       if (r.bikeGarage.modelId === modelId) return;
       if (cost > 0 && r.rejectIfInsufficientFunds(cost)) return;
       if (cost > 0) {
         r.delivery.recordRepairExpense(cost);
       }
+      setBikeWear(r.bikeGarage, r.bikeGarage.modelId, r.scooterPhysics.exportWear());
       if (!r.bikeGarage.ownedModels.includes(modelId)) {
         r.bikeGarage.ownedModels.push(modelId);
       }
       r.bikeGarage.modelId = modelId;
       saveBikeGarage(r.bikeGarage);
       r.scooterPhysics.setBikeCustomization(r.bikeGarage.modelId, r.bikeGarage.paintId);
+      r.scooterPhysics.loadWear(getBikeWear(r.bikeGarage, modelId));
       r.scooterMesh.applyCustomization(r.bikeGarage.modelId, r.bikeGarage.paintId);
       r.audio.playRepairSound();
       r.modalUi.renderRepairGarageContent(

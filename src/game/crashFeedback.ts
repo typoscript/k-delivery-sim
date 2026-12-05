@@ -1,4 +1,6 @@
 import { GameContext } from './GameContext';
+import { SCOOTER_MODELS } from '../vehicle/ScooterModels';
+import { consumableMeta } from '../vehicle/bikeMaintenance';
 
 /** Crash (lowside / wet slip / car or pedestrian hit) and speed bump feedback: ejection, sounds, food damage, toasts */
 export function installCrashFeedback(ctx: GameContext): void {
@@ -59,4 +61,17 @@ export function installCrashFeedback(ctx: GameContext): void {
     }
   });
 
+  // Wire distance-based tire / oil consumable wear warning (once when crossing <= 25%)
+  scooterPhysics.setOnWearWarning((kind, healthPct) => {
+    const isElectric = SCOOTER_MODELS[scooterPhysics.state.modelId].isElectric;
+    const meta = consumableMeta(kind, isElectric);
+    const pct = Math.max(1, Math.round(healthPct));
+    audio.playLowBatteryBeep();
+    const msg =
+      kind === 'tires'
+        ? `타이어 수명 ${pct}% — 빗길·눈길 접지력이 떨어지고 있어요. 번개 오토바이 센터에서 교체하세요.`
+        : `${meta.name} 수명 ${pct}% — 가속력이 줄고 ${isElectric ? '배터리' : '연료'} 소모가 늘어나요. 정비소에서 ${meta.actionLabel}하세요.`;
+    hud.phoneMap.notify(meta.icon, `소모품 점검 · ${meta.shortName}`, msg);
+    hud.showToast(`${meta.icon} ${msg}`, 4600);
+  });
 }
