@@ -17,10 +17,17 @@ export function buildBaseGround(host: CityWorld): void {
   outerGround.position.y = -0.02;
   host.root.add(outerGround);
 
-  // Korean urban sidewalk interlocking brick base across playable Suwon Ingye-dong district
+  // Korean urban sidewalk interlocking brick base across playable Suwon district (with mortar bump depth)
   const sidewalkBase = new THREE.Mesh(
     new THREE.PlaneGeometry(CITY_WORLD_LIMIT * 2, CITY_WORLD_LIMIT * 2),
-    snowy(new THREE.MeshStandardMaterial({ map: host.sizedSidewalkTexture(), roughness: 0.88 })),
+    snowy(
+      new THREE.MeshStandardMaterial({
+        map: host.sizedSidewalkTexture(),
+        bumpMap: host.sizedSidewalkBumpTexture(),
+        bumpScale: 0.045,
+        roughness: 0.88,
+      }),
+    ),
   );
   sidewalkBase.rotation.x = -Math.PI / 2;
   sidewalkBase.position.y = 0;

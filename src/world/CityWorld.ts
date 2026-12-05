@@ -26,9 +26,11 @@ import { activeRoadProximity } from './roadProximity';
 import { excludeFromMirrors, freezeStatic, makeStaticContainer } from './renderLayers';
 import { NEARBY_INSTANCES, mergeStaticByMaterial } from './instancing';
 import {
+  createSidewalkBumpTexture,
   createSidewalkTexture,
   createSignTexture,
 } from './cityTextures';
+import { withPrivateRandom } from './PedestrianFactory';
 import {
   BusStopPoint,
   CITY_BLOCK_CENTERS,
@@ -401,6 +403,17 @@ export class CityWorld {
     const r = (110 * CITY_WORLD_LIMIT * 2) / 820;
     tex.repeat.set(r, r);
     return tex;
+  }
+
+  /** Matching sidewalk interlocking-brick mortar bump map */
+  /** @internal split modules */
+  sizedSidewalkBumpTexture(): THREE.CanvasTexture {
+    return withPrivateRandom(() => {
+      const tex = createSidewalkBumpTexture();
+      const r = (110 * CITY_WORLD_LIMIT * 2) / 820;
+      tex.repeat.set(r, r);
+      return tex;
+    });
   }
 
   /** Adds a static prop; in the unified city it is distance-culled with the chunk streaming window */

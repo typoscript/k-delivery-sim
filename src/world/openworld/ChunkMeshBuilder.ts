@@ -12,10 +12,12 @@ import {
   ROAD_UV_SCALE,
   ROAD_Y_MAJOR,
   ROAD_Y_MINOR,
+  SCHOOL_ZONE_M,
   addBridgeRailings,
   addOneWayArrows,
   addRoadEdges,
   addRoadWords,
+  addSchoolZonePaving,
 } from './chunkRoads';
 import { addChunkStreamBanks } from './chunkStreams';
 
@@ -31,6 +33,7 @@ export {
   addRoadEdges,
   addRoadText,
   addRoadWords,
+  addSchoolZonePaving,
   laneDividerOffsets,
 } from './chunkRoads';
 export type { RoadTextWord } from './chunkRoads';
@@ -214,6 +217,13 @@ export function buildChunkMeshes(
     if (marked && e.width >= 8 && edges)
       addRoadEdges(edges, edges, a.x, a.z, b.x, b.z, e.width, y, trimAt(e.a), trimAt(e.b), e.lanes ?? 0, !!e.oneway);
     if (text) addRoadWords(text, a, b, e, y, trimAt(e.a), trimAt(e.b), schools);
+    if (edges && !lowDetail && !e.isMajor && schools.length > 0) {
+      const midX = (a.x + b.x) / 2;
+      const midZ = (a.z + b.z) / 2;
+      if (schools.some(([sx, sz]) => Math.hypot(sx - midX, sz - midZ) < SCHOOL_ZONE_M)) {
+        addSchoolZonePaving(edges, a, b, e.width, y, trimAt(e.a), trimAt(e.b));
+      }
+    }
     if (e.oneway && edges && !lowDetail) addOneWayArrows(edges, a, b, e.width, e.lanes ?? 0, y, trimAt(e.a), trimAt(e.b));
     if (e.bridge && edges && !lowDetail) {
       // no parapet where another road of the chunk runs through it (a road under the bridge, drawn at the same height)

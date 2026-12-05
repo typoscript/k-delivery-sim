@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createAsphaltTexture, createBuildingMaterials } from '../cityTextures';
+import { createAsphaltBumpTexture, createAsphaltTexture, createBuildingMaterials } from '../cityTextures';
+import { withPrivateRandom } from '../PedestrianFactory';
 import { ChunkMaterials, ROAD_TEXT_ROWS } from './ChunkMeshBuilder';
 
 /** Shared (never per-chunk) materials for streamed open-world chunks — same facades as CityWorld */
@@ -9,10 +10,21 @@ export function createOpenWorldMaterials(): ChunkMaterials {
   const asphalt = createAsphaltTexture();
   // Chunk road UVs are already in tiles (1 per 10m), so don't double the repeat
   asphalt.repeat.set(1, 1);
+  const asphaltBump = withPrivateRandom(() => {
+    const bTex = createAsphaltBumpTexture();
+    bTex.repeat.set(1, 1);
+    return bTex;
+  });
   return {
     walls: { shop: b.shopWallMat, apt: b.aptWallMat, villa: b.villaWallMat, public: b.publicWallMat },
     roof: b.roofMat,
-    road: new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.9, metalness: 0.04 }),
+    road: new THREE.MeshStandardMaterial({
+      map: asphalt,
+      bumpMap: asphaltBump,
+      bumpScale: 0.036,
+      roughness: 0.9,
+      metalness: 0.04,
+    }),
     roadLine: new THREE.MeshBasicMaterial({ color: 0xfacc15 }),
     park: new THREE.MeshStandardMaterial({ color: 0x4d7c4f, roughness: 0.95 }),
     water: new THREE.MeshStandardMaterial({ color: 0x3b82c4, roughness: 0.25, metalness: 0.1 }),

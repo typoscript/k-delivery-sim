@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { excludeFromMirrors, freezeStatic } from './renderLayers';
 import { buildInstanced, placeMatrix, NEARBY_INSTANCES } from './instancing';
-import { createAsphaltTexture, createManholeTexture, createPuddleRoughnessTexture } from './cityTextures';
+import { createAsphaltBumpTexture, createAsphaltTexture, createManholeTexture, createPuddleRoughnessTexture } from './cityTextures';
+import { withPrivateRandom } from './PedestrianFactory';
 import { ACTIVE_MAP_DATA } from '../data/suwonDistricts';
 import type { CityWorld } from './CityWorld';
 
@@ -24,6 +25,8 @@ const STOP_LINE_FROM_CROSSWALK_M = 2.4;
 export function buildSuwonOsmRoads(host: CityWorld): void {
   host.asphaltMat = new THREE.MeshStandardMaterial({
     map: createAsphaltTexture(),
+    bumpMap: withPrivateRandom(() => createAsphaltBumpTexture()),
+    bumpScale: 0.036,
     roughnessMap: createPuddleRoughnessTexture(),
     roughness: 0.9,
     metalness: 0.04,

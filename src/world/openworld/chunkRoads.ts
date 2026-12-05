@@ -13,8 +13,11 @@ export const ROAD_UV_SCALE = 0.1; // asphalt tile per 10m
 /** Road paint / curb colours (vertex colours of the merged road-markings mesh) */
 export const CENTRE_LINE_COLOR = new THREE.Color(0xfacc15);
 const WHITE_LINE_COLOR = new THREE.Color(0xe5e7eb);
-const CURB_COLOR = new THREE.Color(0xb8bcc2);
+const CURB_COLOR = new THREE.Color(0xc9ced6);
 const BUS_LANE_COLOR = new THREE.Color(0x2563eb);
+const TACTILE_STRIP_COLOR = new THREE.Color(0xeab308);
+const STORM_DRAIN_COLOR = new THREE.Color(0x334155);
+const SCHOOL_RED_PAVING_COLOR = new THREE.Color(0x8c2d2d);
 /** Roads this wide get a bus-only lane (blue line) on each side */
 export const BUS_LANE_MIN_WIDTH = 14.5; // the trunk roads of the map (14.5 m wide, ~36 km)
 
@@ -225,7 +228,79 @@ export function addRoadEdges(
       if (side > 0) addWallQuad(curb, p0x, p0z, p1x, p1z, nx, nz, y, CURB_TOP, 0);
       else addWallQuad(curb, p1x, p1z, p0x, p0z, nx, nz, y, CURB_TOP, 0);
     }
+
+    // Korean yellow tactile sidewalk strips (노란 점자블록) at junction/crosswalk ends on both curbs
+    const usable = len - trimA - trimB;
+    if (usable >= 8) {
+      const stripLen = Math.min(4.2, usable * 0.42);
+      if (curb.col) curb.color.copy(TACTILE_STRIP_COLOR);
+      for (const side of [-1, 1]) {
+        const tOff = side * (hw + CURB_W + 0.36);
+        addRibbon(
+          curb,
+          [at(tOff, sx, sz), at(tOff, sx + fx * stripLen, sz + fz * stripLen)],
+          0.34,
+          0.024,
+          0,
+        );
+        if (usable >= 14) {
+          addRibbon(
+            curb,
+            [at(tOff, ex - fx * stripLen, ez - fz * stripLen), at(tOff, ex, ez)],
+            0.34,
+            0.024,
+            0,
+          );
+        }
+      }
+    }
+
+    // Roadside iron rainwater storm-drain grates (철제 빗물받이 배수구) along the gutter every ~34m
+    if (usable >= 18) {
+      const drains = Math.min(6, Math.floor(usable / 34) + 1);
+      if (curb.col) curb.color.copy(STORM_DRAIN_COLOR);
+      for (let i = 0; i < drains; i++) {
+        const dDist = trimA + ((i + 0.5) * usable) / drains;
+        const dx0 = ax + fx * (dDist - 0.43);
+        const dz0 = az + fz * (dDist - 0.43);
+        const dx1 = ax + fx * (dDist + 0.43);
+        const dz1 = az + fz * (dDist + 0.43);
+        for (const side of [-1, 1]) {
+          const gOff = side * (hw - 0.32);
+          addRibbon(curb, [at(gOff, dx0, dz0), at(gOff, dx1, dz1)], 0.4, y + 0.011, 0);
+        }
+      }
+    }
   }
+}
+
+/** Korean reddish-brown anti-skid road paving (어린이보호구역 붉은 미끄럼방지 포장) under school-zone lettering */
+export function addSchoolZonePaving(
+  buf: GeoBuffer,
+  a: { x: number; z: number },
+  b: { x: number; z: number },
+  width: number,
+  y: number,
+  trimA: number,
+  trimB: number,
+): void {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len = Math.hypot(dx, dz);
+  if (len - trimA - trimB < 6 || width < 4.5) return;
+  const fx = dx / len;
+  const fz = dz / len;
+  if (buf.col) buf.color.copy(SCHOOL_RED_PAVING_COLOR);
+  addRibbon(
+    buf,
+    [
+      [a.x + fx * trimA, a.z + fz * trimA],
+      [b.x - fx * trimB, b.z - fz * trimB],
+    ],
+    Math.max(3.6, width - 0.6),
+    y + 0.008,
+    0,
+  );
 }
 
 /**
