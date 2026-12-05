@@ -31,7 +31,7 @@ import {
 import { generateDeliverySpots, riversideSpots } from './delivery-spots.mjs';
 import { crossingPoints, snapCrossings } from './crossings.mjs';
 import { placeSigns } from './storeSigns.mjs';
-import { relaxOneWays, roadWidthOf } from './roadLanes.mjs';
+import { fixDualCarriagewayLanes, propagateStreetLanes, relaxOneWays, roadWidthOf } from './roadLanes.mjs';
 import { cityMask } from './cityClip.mjs';
 import { buildGrounds } from './grounds.mjs';
 
@@ -342,7 +342,11 @@ async function main() {
         : 0;
   const lanesOf = (t) => {
     const n = Number.parseInt(t.lanes ?? '', 10);
-    return Number.isFinite(n) && n >= 1 && n <= 10 ? n : 0;
+    if (Number.isFinite(n) && n >= 1 && n <= 10) return n;
+    const fwd = Number.parseInt(t['lanes:forward'] ?? '', 10);
+    const bwd = Number.parseInt(t['lanes:backward'] ?? '', 10);
+    const sum = (Number.isFinite(fwd) && fwd > 0 ? fwd : 0) + (Number.isFinite(bwd) && bwd > 0 ? bwd : 0);
+    return sum >= 1 && sum <= 10 ? sum : 0;
   };
   for (const w of roadWays) {
     const pts = geomToPts(w.geometry);
@@ -399,7 +403,11 @@ async function main() {
     const prev = edgeMap.get(k);
     if (!prev || ROAD_CLASSES[e.highway].width > ROAD_CLASSES[prev.highway].width) edgeMap.set(k, { ...e, a, b });
     // the same stretch mapped once each way (or as both one-way and two-way): drive it both ways
-    else if (prev.oneway && (!e.oneway || prev.a !== a)) prev.oneway = false;
+    else if (prev.oneway && (!e.oneway || prev.a !== a)) {
+      prev.oneway = false;
+      if (!e.oneway && e.lanes > 0) prev.lanes = e.lanes;
+      else if (prev.lanes > 0 && prev.lanes <= 4) prev.lanes = Math.min(8, prev.lanes * 2);
+    }
   }
   let edges = [...edgeMap.values()];
   stats.oneWay = { tagged: edges.filter((e) => e.oneway).length };
@@ -429,6 +437,13 @@ async function main() {
   const droppedEdges = edges.filter((e) => comp.get(e.a) !== mainComp).length;
   edges = edges.filter((e) => comp.get(e.a) === mainComp);
   stats.components = { count: compSizes.length, mainNodes: compSizes[mainComp], droppedEdges };
+
+  // normalize dual-carriageway over-tagged lanes (6..8 on one half) and fill untagged stretches of the same street
+  // BEFORE relaxOneWays scales any relaxed one-way lanes up to two-way totals
+  stats.lanes = {
+    dualNormalized: fixDualCarriagewayLanes(edges, gNodes),
+    propagated: propagateStreetLanes(edges),
+  };
 
   // one-way streets must not trap anyone: every junction has to be reachable from every other driving the legal
   // way. Edges whose one-way rule cuts a junction off (dead-end one-way, a carriageway mapped only half) go two-way.

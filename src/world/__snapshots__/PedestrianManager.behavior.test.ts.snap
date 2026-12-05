@@ -3,9 +3,9 @@
 exports[`PedestrianManager behaviour > moves the same way every run 1`] = `
 {
   "collisions": 0,
-  "hash": -305783880,
-  "recycled": 89,
+  "hash": -1854881146,
+  "recycled": 82,
   "startles": 1,
-  "visible": 7,
+  "visible": 11,
 }
 `;

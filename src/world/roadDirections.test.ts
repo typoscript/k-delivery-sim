@@ -70,7 +70,9 @@ describe('one-way streets', () => {
   it('lanes: offsets and dividers', () => {
     expect(drivingLaneOffset(14.5, false)).toBeCloseTo(3.3);
     expect(drivingLaneOffset(7.2, true)).toBeCloseTo(1.0);
+    expect(laneDividerOffsets(12, 0, false)).toEqual([-3, 3]); // untagged tertiary = 4-lane (2 a side)
     expect(laneDividerOffsets(13, 0, false)).toEqual([-3.25, 3.25]); // two a side, untagged
+    expect(laneDividerOffsets(16, 0, false).length).toBe(4); // untagged trunk = 6-lane (3 a side)
     expect(laneDividerOffsets(14.2, 4, false)).toEqual([-3.55, 3.55]);
     expect(laneDividerOffsets(8.6, 2, false)).toEqual([]);
     const one = laneDividerOffsets(9.0, 3, true);

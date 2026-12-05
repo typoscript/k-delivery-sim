@@ -72,8 +72,8 @@ export function addRoadText(
 
 /**
  * Offsets (m, right of the centre line) of the dashed white lane dividers of a road: a two-way road splits each half
- * into its lanes (OSM `lanes` / 2 a direction, or two a direction from 13 m wide when untagged) and keeps the yellow
- * centre line; a one-way street splits its whole width into its lanes.
+ * into its lanes (OSM `lanes` / 2 a direction, or two a direction from 12 m / three from 16 m when untagged) and
+ * keeps the yellow centre line; a one-way street splits its whole width into its lanes.
  */
 export function laneDividerOffsets(width: number, lanes: number, oneway: boolean): number[] {
   const hw = width / 2;
@@ -83,7 +83,7 @@ export function laneDividerOffsets(width: number, lanes: number, oneway: boolean
     for (let k = 1; k < n; k++) out.push(-hw + (width * k) / n);
     return out;
   }
-  const perSide = lanes > 0 ? Math.max(1, Math.floor(lanes / 2)) : width >= 13 ? 2 : 1;
+  const perSide = lanes > 0 ? Math.max(1, Math.floor(lanes / 2)) : width >= 16 ? 3 : width >= 12 ? 2 : 1;
   for (const side of [-1, 1]) for (let k = 1; k < perSide; k++) out.push((side * hw * k) / perSide);
   return out;
 }
@@ -181,21 +181,21 @@ export function addRoadEdges(
       }
       if (white.col) white.color.copy(WHITE_LINE_COLOR);
     }
-    // dashed white lane dividers (the blue line takes the place of the outer one on bus roads)
-    if (!busLane) {
-      const n = Math.floor((len - trimA - trimB) / 9);
-      for (const off of laneDividerOffsets(width, lanes, oneway)) {
-        for (let i = 0; i < n; i++) {
-          const t0 = trimA + i * 9 + 1.5;
-          const t1 = t0 + 3;
-          addRibbon(
-            white,
-            [at(off, ax + fx * t0, az + fz * t0), at(off, ax + fx * t1, az + fz * t1)],
-            0.13,
-            y + 0.012,
-            0
-          );
-        }
+    // dashed white lane dividers (on bus roads the blue line replaces only the outermost lane divider)
+    const busOff = hw - 3.3;
+    const n = Math.floor((len - trimA - trimB) / 9);
+    for (const off of laneDividerOffsets(width, lanes, oneway)) {
+      if (busLane && Math.abs(Math.abs(off) - busOff) < 1.2) continue;
+      for (let i = 0; i < n; i++) {
+        const t0 = trimA + i * 9 + 1.5;
+        const t1 = t0 + 3;
+        addRibbon(
+          white,
+          [at(off, ax + fx * t0, az + fz * t0), at(off, ax + fx * t1, az + fz * t1)],
+          0.13,
+          y + 0.012,
+          0
+        );
       }
     }
   }

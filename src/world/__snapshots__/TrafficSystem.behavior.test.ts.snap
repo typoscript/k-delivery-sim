@@ -3,7 +3,7 @@
 exports[`TrafficSystem behaviour > drives the same way every run 1`] = `
 {
   "collisions": 11,
-  "hash": -1478038164,
+  "hash": 453244593,
   "redLights": 0,
   "signal": "red/green",
 }

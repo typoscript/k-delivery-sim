@@ -2,9 +2,9 @@
 
 exports[`CityWorld build (open world) > builds the same scene every time 1`] = `
 {
-  "hash": 1567094793,
+  "hash": 1628994164,
   "instances": 117,
-  "meshes": 801,
-  "vertices": 98404,
+  "meshes": 806,
+  "vertices": 98572,
 }
 `;

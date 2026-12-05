@@ -210,7 +210,8 @@ export function buildChunkMeshes(
     const b = roads.nodes[e.b];
     const y = e.isMajor ? ROAD_Y_MAJOR : ROAD_Y_MINOR;
     addRibbon(road, [[a.x, a.z], [b.x, b.z]], e.width, y, ROAD_UV_SCALE);
-    if (e.isMajor && e.width >= 8 && edges)
+    const marked = e.isMajor || (e.lanes ?? 0) >= 4;
+    if (marked && e.width >= 8 && edges)
       addRoadEdges(edges, edges, a.x, a.z, b.x, b.z, e.width, y, trimAt(e.a), trimAt(e.b), e.lanes ?? 0, !!e.oneway);
     if (text) addRoadWords(text, a, b, e, y, trimAt(e.a), trimAt(e.b), schools);
     if (e.oneway && edges && !lowDetail) addOneWayArrows(edges, a, b, e.width, e.lanes ?? 0, y, trimAt(e.a), trimAt(e.b));
@@ -230,7 +231,7 @@ export function buildChunkMeshes(
       addBridgeRailings(edges, a.x, a.z, b.x, b.z, e.width, trimAt(e.a), trimAt(e.b), blocked);
     }
     // one-way streets have no centre line (white lane dividers only)
-    if (e.isMajor && e.dist >= 10 && !e.oneway) {
+    if (marked && e.dist >= 10 && !e.oneway) {
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const count = Math.floor((e.dist - 4) / 9);
