@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OUT_OF_FUEL_PUSH_SPEED, ScooterPhysics } from './ScooterPhysics';
+import { SCOOTER_MODELS, ScooterModelId } from './ScooterModels';
 
 /**
  * Coordinate convention (CLAUDE.md): heading = 0 faces +Z, +X is LEFT of travel, -X is RIGHT.
@@ -44,5 +45,21 @@ describe('ScooterPhysics out of fuel', () => {
     expect(physics.state.speed).toBeGreaterThan(OUT_OF_FUEL_PUSH_SPEED * 0.9);
     expect(physics.state.speed).toBeLessThanOrEqual(OUT_OF_FUEL_PUSH_SPEED + 0.05);
     expect(physics.state.fuel).toBe(0);
+  });
+});
+
+describe('ScooterPhysics top speed per model', () => {
+  it('each scooter model smoothly reaches its rated top speed (102 / 90 / 112 km/h)', () => {
+    const input = { throttle: true, brake: false, steerLeft: false, steerRight: false, handbrake: false };
+    const road = { isRaining: false, surface: 'none' as const, onSpeedBump: false };
+    for (const modelId of ['pcx', 'cub', 'electric'] as ScooterModelId[]) {
+      const physics = new ScooterPhysics();
+      physics.state.modelId = modelId;
+      physics.setMounted(true);
+      for (let i = 0; i < 15 * 60; i++) physics.step(1 / 60, input, [], road);
+      const kmh = physics.state.speed * 3.6;
+      expect(kmh).toBeGreaterThanOrEqual(SCOOTER_MODELS[modelId].maxKmh - 1);
+      expect(kmh).toBeLessThanOrEqual(SCOOTER_MODELS[modelId].maxKmh + 0.5);
+    }
   });
 });

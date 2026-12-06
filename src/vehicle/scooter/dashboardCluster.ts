@@ -50,10 +50,10 @@ export function drawDashboardCluster(
   const limit = nav?.speedLimitKmh ?? 50;
   const overspeed = kmh > limit + 5;
   ctx.fillStyle = overspeed && Math.floor(elapsedTime * 5) % 2 === 0 ? '#f87171' : '#f8fafc';
-  ctx.font = 'bold 28px monospace';
+  ctx.font = kmh >= 100 ? 'bold 21px monospace' : 'bold 28px monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`${String(kmh).padStart(2, '0')}`, 10, 26);
+  ctx.fillText(`${String(kmh).padStart(2, '0')}`, 8, 26, 40);
 
   // Korean round road speed-limit sign (30 school zone / 50 urban)
   const signX = 63;

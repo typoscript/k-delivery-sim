@@ -44,8 +44,8 @@ export const SCOOTER_MODELS: Record<ScooterModelId, ScooterModelSpec> = {
     icon: '🛵',
     tagline: '밸런스형 · 안정적 코너링 · 국민 배달 스쿠터',
     price: 0,
-    maxForwardSpeed: 22.5, // ~81 km/h
-    maxKmh: 81,
+    maxForwardSpeed: 28.33, // ~102 km/h
+    maxKmh: 102,
     accelMul: 1.0,
     fuelBurnMul: 1.0,
     gripMul: 1.06,
@@ -60,8 +60,8 @@ export const SCOOTER_MODELS: Record<ScooterModelId, ScooterModelSpec> = {
     icon: '🏍️',
     tagline: '초고연비(-48% 소모) · 민첩한 골목 조향 · 레트로 감성',
     price: 80000,
-    maxForwardSpeed: 20.6, // ~74 km/h
-    maxKmh: 74,
+    maxForwardSpeed: 25.0, // ~90 km/h
+    maxKmh: 90,
     accelMul: 0.94,
     fuelBurnMul: 0.52,
     gripMul: 1.02,
@@ -74,10 +74,10 @@ export const SCOOTER_MODELS: Record<ScooterModelId, ScooterModelSpec> = {
     name: '고출력 전기스쿠터 EV-PRO',
     shortBadge: 'EV-PRO',
     icon: '⚡',
-    tagline: '정숙한 전기모터 · 초반 급가속(+28%) · 최고 86km/h',
+    tagline: '정숙한 전기모터 · 초반 급가속(+28%) · 최고 112km/h',
     price: 150000,
-    maxForwardSpeed: 23.9, // ~86 km/h
-    maxKmh: 86,
+    maxForwardSpeed: 31.11, // ~112 km/h
+    maxKmh: 112,
     accelMul: 1.28,
     fuelBurnMul: 0.65,
     gripMul: 1.0,

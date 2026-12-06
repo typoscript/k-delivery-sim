@@ -7,7 +7,7 @@ export const SCOOTER_SPECS = {
   wheelbase: 1.38,
   wheelRadius: 0.28,
   maxSteerAngle: (36 * Math.PI) / 180,
-  maxForwardSpeed: 22.5, // ~81 km/h
+  maxForwardSpeed: 28.33, // ~102 km/h
   maxReverseSpeed: 1.8, // ~6.5 km/h (foot-push reverse)
   radius: 0.72,
   dryGripLeanLimit: (44 * Math.PI) / 180, // ~44 deg max safe lean before lowside

@@ -3,15 +3,15 @@
 exports[`ScooterPhysics behaviour > rides the same way every run 1`] = `
 {
   "bumps": [
-    72,
+    83,
   ],
   "crashes": [
-    "-1:21:rain_manhole",
-    "1:17:rain_corner",
+    "-1:25:rain_manhole",
+    "1:20:rain_corner",
   ],
   "damage": 2,
   "fuel": 0,
-  "hash": -1264131218,
+  "hash": 226313635,
   "outOfFuel": true,
 }
 `;
