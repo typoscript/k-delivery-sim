@@ -204,10 +204,12 @@ export class TrafficSystem {
 
   /** Driving behaviour of the weather (see DRIVING_WEATHER) */
   public drivingWeather: DrivingWeather = DRIVING_WEATHER.dry;
+  private weatherRain = 0;
 
   /** Rain / snow: cars cruise slower and keep more distance */
   public setWeather(mode: WeatherMode): void {
     this.drivingWeather = DRIVING_WEATHER[mode === 'rain' || mode === 'snow' ? mode : 'dry'];
+    this.weatherRain = mode === 'rain' ? 0.85 : mode === 'snow' ? 0.45 : 0;
   }
 
   public step(
@@ -242,7 +244,7 @@ export class TrafficSystem {
     applySignalLamps(this, ns, ew);
     checkPlayerRedLight(this, clampedDt, playerX, playerZ, playerSpeedMps, isRiding, ns, ew, onRedLightViolation);
 
-    this.fleet.setNight(isNight);
+    this.fleet.setNight(isNight, this.weatherRain);
 
     // 3. Step all 24 AI vehicles along the real Suwon OSM road graph
     const blinkOn = Math.floor(elapsedTime * 3.2) % 2 === 0;

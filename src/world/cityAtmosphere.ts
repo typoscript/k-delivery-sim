@@ -2,6 +2,7 @@
 import type { CityWorld } from './CityWorld';
 import * as THREE from 'three';
 import { WeatherMode } from '../types';
+import { setServiceStationNightness } from './serviceStationBuilders';
 
 export function setOutdoorVisible(host: CityWorld, visible: boolean): void {
   host.root.visible = visible;
@@ -40,8 +41,11 @@ export function updateWeatherVisuals(host: CityWorld, rainIntensity: number, ela
 /** Re-applies sky, fog, lights and night glow for the current weather and time of day */
 export function applySkyTheme(host: CityWorld): void {
   host.sky.apply(host.weatherMode, host.isNight);
-  host.storeSigns?.setNightness(host.sky.currentNightness);
+  const n = host.sky.currentNightness;
+  host.storeSigns?.setNightness(n);
   host.streetLivingProps?.setConditions(host.weatherMode, host.sky.season);
+  host.streetLivingProps?.setNightness(n);
+  setServiceStationNightness(n);
 }
 
 /**

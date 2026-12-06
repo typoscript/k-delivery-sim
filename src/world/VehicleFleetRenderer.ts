@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { withPrivateRandom } from './PedestrianFactory';
+import { excludeFromMirrors } from './renderLayers';
 import type { CarBodyStyle } from './traffic/trafficTypes';
 import {
   box,
@@ -35,6 +36,35 @@ const TAXI_NIGHT = new THREE.Color(3.3, 0.42, 0.28);
 const SIGNAL_ON = new THREE.Color(2.8, 1.5, 0.18);
 const SIGNAL_OFF = new THREE.Color(0.38, 0.2, 0.05);
 
+let cachedHeadlightPoolTex: THREE.CanvasTexture | null = null;
+
+/** Procedural soft dual-beam headlight wash projected onto road asphalt ahead of AI vehicles at night/rain */
+function getHeadlightPoolTexture(): THREE.CanvasTexture | null {
+  if (cachedHeadlightPoolTex) return cachedHeadlightPoolTex;
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d');
+  if (g) {
+    g.clearRect(0, 0, 128, 128);
+    // Two overlapping warm-white headlight lobes fanning forward (top of canvas = far ahead, bottom = bumper)
+    for (const cx of [44, 84]) {
+      const grad = g.createRadialGradient(cx, 108, 4, cx, 64, 62);
+      grad.addColorStop(0, 'rgba(255, 248, 214, 0.92)');
+      grad.addColorStop(0.42, 'rgba(255, 244, 198, 0.42)');
+      grad.addColorStop(0.8, 'rgba(255, 238, 180, 0.10)');
+      grad.addColorStop(1, 'rgba(255, 238, 180, 0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedHeadlightPoolTex = tex;
+  return tex;
+}
+
 interface PartLayer {
   mesh: THREE.InstancedMesh;
   /** Copies per vehicle (4 wheels...) or 1 per vehicle */
@@ -61,12 +91,25 @@ export class VehicleFleetRenderer {
   private readonly styleBodies: Partial<Record<CarBodyStyle, { body: PartLayer; glass: PartLayer; extra?: PartLayer }>>;
   private readonly carSlot: Array<{ style: CarBodyStyle; slot: number }>;
   private readonly busLayers: Record<'body' | 'stripe' | 'glass' | 'trim' | 'head' | 'brake' | 'sigL' | 'sigR' | 'wheels', PartLayer>;
+  private readonly headlightPoolLayer: PartLayer;
+  private readonly headlightPoolMat: THREE.MeshBasicMaterial;
+  private readonly carCount: number;
   private readonly carIsTaxi: boolean[];
   private readonly m = new THREE.Matrix4();
   private readonly base = new THREE.Matrix4();
   private readonly local = new THREE.Matrix4();
   private readonly spin = new THREE.Matrix4();
   private readonly zeroScale = new THREE.Matrix4().makeScale(0, 0, 0);
+  private readonly carPoolOffset = new THREE.Matrix4().compose(
+    new THREE.Vector3(0, 0.068, 6.2),
+    new THREE.Quaternion(),
+    new THREE.Vector3(3.6, 1, 8.6),
+  );
+  private readonly busPoolOffset = new THREE.Matrix4().compose(
+    new THREE.Vector3(0, 0.068, 9.1),
+    new THREE.Quaternion(),
+    new THREE.Vector3(4.3, 1, 10.6),
+  );
   private isNight = false;
 
   /** Wheel hub offsets in vehicle space */
@@ -92,6 +135,7 @@ export class VehicleFleetRenderer {
   ) {
     this.carIsTaxi = [...carIsTaxi];
     const cars = carColors.length;
+    this.carCount = cars;
     const styles: CarBodyStyle[] = carStyles ? [...carStyles] : carColors.map(() => 'sedan');
     // Assign each car an index within its body-style instanced group
     const styleColors: Record<CarBodyStyle, number[]> = { sedan: [], suv: [], porter: [], compact: [] };
@@ -180,11 +224,30 @@ export class VehicleFleetRenderer {
         sigR: layer(mergePlain([box(0.24, 0.22, 0.09, -1.08, 0.95, -4.33), box(0.22, 0.2, 0.09, -1.08, 0.85, 4.33)]), lightMat, busCount),
         wheels: layer(bus.wheel, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.25 }), busCount, 4),
       };
-      return { styleBodies, carShared, busLayers };
+
+      // Single additive instanced mesh for ALL AI vehicle headlight road pools (night & rain only -> 0 draws in clear daytime!)
+      const headlightPoolMat = new THREE.MeshBasicMaterial({
+        map: getHeadlightPoolTexture(),
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+      });
+      const poolGeo = new THREE.PlaneGeometry(1, 1);
+      poolGeo.rotateX(-Math.PI / 2);
+      const headlightPoolLayer = layer(poolGeo, headlightPoolMat, Math.max(1, cars + busCount));
+      headlightPoolLayer.mesh.visible = false;
+      excludeFromMirrors(headlightPoolLayer.mesh);
+
+      return { styleBodies, carShared, busLayers, headlightPoolLayer, headlightPoolMat };
     });
     this.styleBodies = built.styleBodies;
     this.carShared = built.carShared;
     this.busLayers = built.busLayers;
+    this.headlightPoolLayer = built.headlightPoolLayer;
+    this.headlightPoolMat = built.headlightPoolMat;
   }
 
   public get drawCalls(): number {
@@ -192,11 +255,21 @@ export class VehicleFleetRenderer {
     for (const s of Object.values(this.styleBodies)) {
       if (s) styleCount += s.extra ? 3 : 2;
     }
-    return Object.keys(this.carShared).length + styleCount + Object.keys(this.busLayers).length;
+    return Object.keys(this.carShared).length + styleCount + Object.keys(this.busLayers).length + 1;
   }
 
-  public setNight(night: boolean): void {
+  public get headlightPoolsVisible(): boolean {
+    return this.headlightPoolLayer.mesh.visible;
+  }
+
+  public setNight(night: boolean, rainIntensity = 0): void {
     this.isNight = night;
+    const rain = Math.max(0, Math.min(1, rainIntensity));
+    const show = night || rain >= 0.35;
+    this.headlightPoolLayer.mesh.visible = show;
+    if (show) {
+      this.headlightPoolMat.opacity = night ? 0.34 + rain * 0.16 : 0.18 * rain;
+    }
   }
 
   private place(layer: PartLayer, vehicle: number): void {
@@ -237,6 +310,8 @@ export class VehicleFleetRenderer {
     const blink = !!s.blinkOn;
     L.sigL.mesh.setColorAt(index, blink && s.turnSignal === 1 ? SIGNAL_ON : SIGNAL_OFF);
     L.sigR.mesh.setColorAt(index, blink && s.turnSignal === -1 ? SIGNAL_ON : SIGNAL_OFF);
+    this.m.multiplyMatrices(this.base, this.carPoolOffset);
+    this.headlightPoolLayer.mesh.setMatrixAt(index, this.m);
   }
 
   public setBus(index: number, s: VehicleRenderState): void {
@@ -257,11 +332,13 @@ export class VehicleFleetRenderer {
     const rightOn = !!s.hazardOn || (!!s.blinkOn && s.turnSignal === -1);
     L.sigL.mesh.setColorAt(index, leftOn ? SIGNAL_ON : SIGNAL_OFF);
     L.sigR.mesh.setColorAt(index, rightOn ? SIGNAL_ON : SIGNAL_OFF);
+    this.m.multiplyMatrices(this.base, this.busPoolOffset);
+    this.headlightPoolLayer.mesh.setMatrixAt(this.carCount + index, this.m);
   }
 
   /** Upload this frame's instance matrices / colours */
   public commit(): void {
-    const all: PartLayer[] = [...Object.values(this.carShared), ...Object.values(this.busLayers)];
+    const all: PartLayer[] = [...Object.values(this.carShared), ...Object.values(this.busLayers), this.headlightPoolLayer];
     for (const s of Object.values(this.styleBodies)) {
       if (!s) continue;
       all.push(s.body, s.glass);

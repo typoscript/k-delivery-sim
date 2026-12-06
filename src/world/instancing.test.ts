@@ -50,7 +50,14 @@ describe('VehicleFleetRenderer', () => {
     const fleet = new VehicleFleetRenderer(root, [0xffffff, 0x111111, 0xf97316], [false, false, true], 2);
     const instanced = meshes(root).filter((m) => (m as THREE.InstancedMesh).isInstancedMesh);
     expect(instanced).toHaveLength(fleet.drawCalls);
-    expect(fleet.drawCalls).toBe(18);
+    expect(fleet.drawCalls).toBe(19);
+    expect(fleet.headlightPoolsVisible).toBe(false);
+    fleet.setNight(true, 0);
+    expect(fleet.headlightPoolsVisible).toBe(true);
+    fleet.setNight(false, 0.8);
+    expect(fleet.headlightPoolsVisible).toBe(true);
+    fleet.setNight(false, 0);
+    expect(fleet.headlightPoolsVisible).toBe(false);
 
     const mixedRoot = new THREE.Group();
     const mixed = new VehicleFleetRenderer(

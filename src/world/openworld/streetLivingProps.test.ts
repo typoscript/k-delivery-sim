@@ -4,8 +4,10 @@ import type { OsmGraphEdge, OsmGraphNode } from '../../data/suwonTypes';
 import type { ChunkData, ChunkGridSpec } from './OpenWorldTypes';
 import {
   StreetLivingProps,
+  aviationBeaconPulse,
   classifyCivicBuilding,
   planChunkAlleyUtilities,
+  planChunkAviationBeacons,
   planChunkCivicPlaques,
   planChunkParasols,
   planChunkParkProps,
@@ -126,6 +128,49 @@ describe('streetLivingProps', () => {
     expect(parkProps.some((p) => p.kind === 'bollard_lamp')).toBe(true);
     expect(utilities.length).toBeGreaterThanOrEqual(1);
     expect(['kepco_box', 'clothing_bin', 'vending_machine']).toContain(utilities[0].kind);
+  });
+
+  it('plans rooftop red aviation beacons only on 25m+ high-rise towers and pulses them at night', () => {
+    const towerChunk: ChunkData = {
+      ...sampleChunk,
+      buildings: [
+        ...sampleChunk.buildings,
+        {
+          cx: 140,
+          cz: 60,
+          w: 30,
+          d: 16,
+          minX: 125,
+          maxX: 155,
+          minZ: 52,
+          maxZ: 68,
+          height: 38,
+          area: 480,
+          kind: 'residential',
+          name: '래미안 101동',
+          pts: [
+            [125, 52],
+            [155, 52],
+            [155, 68],
+            [125, 68],
+          ],
+        },
+      ],
+    };
+    const beacons = planChunkAviationBeacons(towerChunk);
+    expect(beacons).toHaveLength(2);
+    expect(beacons[0].y).toBeGreaterThan(38);
+    expect(aviationBeaconPulse(0, 1.0)).toBe(0);
+    expect(aviationBeaconPulse(1, 0.65)).toBeGreaterThan(0.5);
+
+    const parent = new THREE.Group();
+    const mgr = new StreetLivingProps(parent, nodes, edges, spec);
+    mgr.update(0, 0, 1, () => [towerChunk]);
+    mgr.setNightness(0, 0);
+    expect(mgr.areBeaconsLit).toBe(false);
+    mgr.setNightness(0.9, 0.7);
+    expect(mgr.areBeaconsLit).toBe(true);
+    mgr.setNightness(0, 0);
   });
 
   it('streams chunks, toggles open vs folded canopies cleanly, and disposes when leaving', () => {

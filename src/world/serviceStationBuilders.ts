@@ -126,7 +126,60 @@ const SHARED_OPAQUE_MAT = new THREE.MeshStandardMaterial({
   roughness: 0.56,
   metalness: 0.22,
 });
-const SHARED_LED_MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
+const SHARED_LED_MAT = new THREE.MeshBasicMaterial({
+  vertexColors: true,
+  color: new THREE.Color(0.78, 0.8, 0.84),
+});
+
+let stationPoolMat: THREE.MeshBasicMaterial | null = null;
+let lastStationNightness = 0;
+
+function getStationPoolMaterial(): THREE.MeshBasicMaterial {
+  if (stationPoolMat) return stationPoolMat;
+  let tex: THREE.CanvasTexture | null = null;
+  if (typeof document !== 'undefined') {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const g = c.getContext('2d');
+    if (g) {
+      const grad = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+      grad.addColorStop(0, 'rgba(255, 248, 224, 0.95)');
+      grad.addColorStop(0.55, 'rgba(255, 240, 200, 0.45)');
+      grad.addColorStop(1, 'rgba(255, 232, 180, 0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+    }
+    tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+  }
+  stationPoolMat = new THREE.MeshBasicMaterial({
+    map: tex,
+    color: 0xfff0c8,
+    transparent: true,
+    opacity: 0.28 * lastStationNightness,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    visible: lastStationNightness >= 0.08,
+  });
+  return stationPoolMat;
+}
+
+/** Auto-lights gas station canopy LEDs, repair bay & CVS forecourt wash from dusk to night (O(1) shared materials) */
+export function setServiceStationNightness(nightness: number): void {
+  const k = Math.max(0, Math.min(1, nightness));
+  lastStationNightness = k;
+  SHARED_LED_MAT.color.setScalar(0.78 + 0.52 * k);
+  if (stationPoolMat) {
+    stationPoolMat.visible = k >= 0.08;
+    stationPoolMat.opacity = 0.28 * k;
+  }
+}
+
+/** Exposes current night-pool state for testing */
+export function isServiceStationNightLit(): boolean {
+  return lastStationNightness >= 0.08;
+}
 
 function box(w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry {
   return new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -343,12 +396,18 @@ export function buildDetailedGasStation(
   totemBack.rotation.y = Math.PI;
   totemBack.position.set(-3.55, 2.08, 1.91);
 
+  const poolGeo = new THREE.PlaneGeometry(7.6, 6.0);
+  poolGeo.rotateX(-Math.PI / 2);
+  const poolMesh = new THREE.Mesh(poolGeo, getStationPoolMaterial());
+  poolMesh.position.set(0, 0.085, 0.4);
+
   group.add(
     new THREE.Mesh(opaqueGeo, SHARED_OPAQUE_MAT),
     new THREE.Mesh(ledGeo, SHARED_LED_MAT),
     signFront,
     totemFront,
     totemBack,
+    poolMesh,
   );
   excludeFromMirrors(group);
   freezeStatic(group);
@@ -364,6 +423,7 @@ export function buildDetailedGasStation(
       totemGeo.dispose();
       totemMat.dispose();
       totemTex.dispose();
+      poolGeo.dispose();
     },
   };
 }
@@ -449,10 +509,16 @@ export function buildDetailedRepairShop(
   const signMesh = new THREE.Mesh(signGeo, signMat);
   signMesh.position.set(0, 4.28, -0.15);
 
+  const poolGeo = new THREE.PlaneGeometry(6.2, 4.6);
+  poolGeo.rotateX(-Math.PI / 2);
+  const poolMesh = new THREE.Mesh(poolGeo, getStationPoolMaterial());
+  poolMesh.position.set(0, 0.085, 0.45);
+
   group.add(
     new THREE.Mesh(opaqueGeo, SHARED_OPAQUE_MAT),
     new THREE.Mesh(ledGeo, SHARED_LED_MAT),
     signMesh,
+    poolMesh,
   );
   excludeFromMirrors(group);
   freezeStatic(group);
@@ -465,6 +531,7 @@ export function buildDetailedRepairShop(
       signGeo.dispose();
       signMat.dispose();
       signTex.dispose();
+      poolGeo.dispose();
     },
   };
 }
@@ -551,11 +618,17 @@ export function buildDetailedConvenienceStore(
   const bannerMesh = new THREE.Mesh(bannerGeo, bannerMat);
   bannerMesh.position.set(-2.52, 0.66, 0.69);
 
+  const poolGeo = new THREE.PlaneGeometry(6.4, 4.2);
+  poolGeo.rotateX(-Math.PI / 2);
+  const poolMesh = new THREE.Mesh(poolGeo, getStationPoolMaterial());
+  poolMesh.position.set(0, 0.085, 0.85);
+
   group.add(
     new THREE.Mesh(opaqueGeo, SHARED_OPAQUE_MAT),
     new THREE.Mesh(ledGeo, SHARED_LED_MAT),
     signMesh,
     bannerMesh,
+    poolMesh,
   );
   excludeFromMirrors(group);
   freezeStatic(group);
@@ -571,6 +644,7 @@ export function buildDetailedConvenienceStore(
       bannerGeo.dispose();
       bannerMat.dispose();
       bannerTex.dispose();
+      poolGeo.dispose();
     },
   };
 }

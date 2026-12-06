@@ -66,11 +66,21 @@ export interface AlleyUtilityPlacement {
   variant: number;
 }
 
+export interface AviationBeaconPlacement {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** High-rise buildings at or above this height receive red rooftop aviation warning beacons at night */
+export const AVIATION_BEACON_MIN_HEIGHT_M = 25;
+
 const MAX_PARASOLS_PER_CHUNK = 5;
 const MAX_FENCE_SPANS_PER_CHUNK = 14;
 const MAX_PLAQUES_PER_CHUNK = 12;
 const MAX_PARK_PROPS_PER_CHUNK = 12;
 const MAX_UTILITIES_PER_CHUNK = 8;
+const MAX_BEACON_BUILDINGS_PER_CHUNK = 18;
 const PLAQUE_ATLAS_W = 512;
 const PLAQUE_ROW_H = 112;
 const PLAQUE_OUT_M = 0.14;
@@ -102,6 +112,106 @@ const VENDING_DISPLAY = new THREE.Color(0xf1f5f9);
 const WHITE_LABEL = new THREE.Color(0xf8fafc);
 
 const PROP_MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
+
+// Shared night-reactive materials for park bollard lamps & high-rise aviation warning beacons (O(1) update!)
+const BOLLARD_GLOW_MAT = new THREE.MeshLambertMaterial({
+  color: 0xe2e8f0,
+  emissive: 0xffc857,
+  emissiveIntensity: 0,
+});
+const AVIATION_BEACON_MAT = new THREE.MeshBasicMaterial({
+  color: 0xff2424,
+  toneMapped: false,
+  visible: false,
+});
+
+let bollardHaloMat: THREE.MeshBasicMaterial | null = null;
+let lastLivingNightness = 0;
+
+function getBollardHaloMaterial(): THREE.MeshBasicMaterial {
+  if (bollardHaloMat) return bollardHaloMat;
+  let tex: THREE.CanvasTexture | null = null;
+  if (typeof document !== 'undefined') {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const g = c.getContext('2d');
+    if (g) {
+      const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+      grad.addColorStop(0, 'rgba(255, 226, 140, 0.95)');
+      grad.addColorStop(0.55, 'rgba(255, 200, 96, 0.35)');
+      grad.addColorStop(1, 'rgba(255, 190, 80, 0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+    }
+    tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+  }
+  bollardHaloMat = new THREE.MeshBasicMaterial({
+    map: tex,
+    color: 0xffd27d,
+    transparent: true,
+    opacity: 0.32 * lastLivingNightness,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    visible: lastLivingNightness >= 0.15,
+  });
+  return bollardHaloMat;
+}
+
+/** Pure helper: rhythmic aviation red beacon brightness (0 when day, 0.25..1.0 pulsing at dusk/night) */
+export function aviationBeaconPulse(nightness: number, elapsedTime: number): number {
+  const k = Math.max(0, Math.min(1, nightness));
+  if (k < 0.15) return 0;
+  const wave = 0.5 + 0.5 * Math.sin(elapsedTime * 2.4);
+  return k * (0.28 + 0.72 * wave * wave);
+}
+
+/** Plans red rooftop aviation obstacle warning beacons on tall apartment & office towers (>= 25m) */
+export function planChunkAviationBeacons(chunk: ChunkData): AviationBeaconPlacement[] {
+  const out: AviationBeaconPlacement[] = [];
+  let buildingsCount = 0;
+  for (const b of chunk.buildings) {
+    if (buildingsCount >= MAX_BEACON_BUILDINGS_PER_CHUNK) break;
+    if (b.height < AVIATION_BEACON_MIN_HEIGHT_M || b.pts.length < 3) continue;
+    buildingsCount++;
+    const y = b.height + 0.46;
+    const span = Math.hypot(b.maxX - b.minX, b.maxZ - b.minZ);
+    if (span >= 18) {
+      // Place beacons at two opposite roof corners (furthest from centroid and opposite vertex)
+      let bestIdx = 0;
+      let bestDist = -1;
+      for (let i = 0; i < b.pts.length; i++) {
+        const d = Math.hypot(b.pts[i][0] - b.cx, b.pts[i][1] - b.cz);
+        if (d > bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      const p0 = b.pts[bestIdx];
+      let oppIdx = bestIdx;
+      let oppDist = -1;
+      for (let i = 0; i < b.pts.length; i++) {
+        const d = Math.hypot(b.pts[i][0] - p0[0], b.pts[i][1] - p0[1]);
+        if (d > oppDist) {
+          oppDist = d;
+          oppIdx = i;
+        }
+      }
+      const p1 = b.pts[oppIdx];
+      // Inset slightly (0.45m) inside roof parapet edge
+      for (const [px, pz] of [p0, p1]) {
+        const dx = b.cx - px;
+        const dz = b.cz - pz;
+        const dl = Math.hypot(dx, dz) || 1;
+        out.push({ x: px + (dx / dl) * 0.45, y, z: pz + (dz / dl) * 0.45 });
+      }
+    } else {
+      out.push({ x: b.cx, y, z: b.cz });
+    }
+  }
+  return out;
+}
 
 /** True when municipal crosswalk sunshade parasols should be spread open (fair spring/summer/autumn weather) */
 export function shouldOpenCrosswalkParasol(weather: WeatherMode, season: SeasonId | null): boolean {
@@ -495,8 +605,13 @@ function addRotatedBox(
   quad(ftl, ftr, btr, btl, 0, 1, 0);
 }
 
-/** Emits a Korean park pavilion (정자), wooden park bench, or pathway bollard lamp into baseBuf */
-function emitParkProp(buf: GeoBuffer, p: ParkPropPlacement): void {
+/** Emits a Korean park pavilion (정자), wooden park bench, or pathway bollard lamp (glow cap -> bollardGlowBuf) */
+function emitParkProp(
+  buf: GeoBuffer,
+  p: ParkPropPlacement,
+  bollardGlowBuf?: GeoBuffer,
+  bollardHaloBuf?: GeoBuffer,
+): void {
   const { x, z, heading } = p;
   if (p.kind === 'pavilion') {
     // Stone plinth & warm raised timber deck
@@ -547,14 +662,29 @@ function emitParkProp(buf: GeoBuffer, p: ParkPropPlacement): void {
     return;
   }
 
-  // Park pathway bollard lamp (공원 볼라드 등)
+  // Park pathway bollard lamp (공원 볼라드 등): dark post in baseBuf, night-glow lantern + warm ground halo separately!
   buf.color.copy(IRON_DARK);
   addRotatedBox(buf, x, z, heading, 0, 0, 0, 0.24, 0.12, 0.24);
   addRotatedBox(buf, x, z, heading, 0, 0.12, 0, 0.16, 0.62, 0.16);
-  buf.color.copy(LAMP_GLOW);
-  addRotatedBox(buf, x, z, heading, 0, 0.74, 0, 0.15, 0.18, 0.15);
+  if (bollardGlowBuf) {
+    addRotatedBox(bollardGlowBuf, x, z, heading, 0, 0.74, 0, 0.16, 0.18, 0.16);
+  } else {
+    buf.color.copy(LAMP_GLOW);
+    addRotatedBox(buf, x, z, heading, 0, 0.74, 0, 0.15, 0.18, 0.15);
+  }
   buf.color.copy(IRON_DARK);
   addRotatedBox(buf, x, z, heading, 0, 0.92, 0, 0.22, 0.07, 0.22);
+
+  if (bollardHaloBuf) {
+    const r = 1.45;
+    const y = 0.06;
+    bollardHaloBuf.vertex(x - r, y, z + r, 0, 1, 0, 0, 0);
+    bollardHaloBuf.vertex(x + r, y, z + r, 0, 1, 0, 1, 0);
+    bollardHaloBuf.vertex(x + r, y, z - r, 0, 1, 0, 1, 1);
+    bollardHaloBuf.vertex(x - r, y, z + r, 0, 1, 0, 0, 0);
+    bollardHaloBuf.vertex(x + r, y, z - r, 0, 1, 0, 1, 1);
+    bollardHaloBuf.vertex(x - r, y, z - r, 0, 1, 0, 0, 1);
+  }
 }
 
 /** Emits a KEPCO green utility box (한전 배전함), clothing donation bin (의류수거함), or beverage vending machine (자판기) */
@@ -875,6 +1005,27 @@ export class StreetLivingProps {
     }
   }
 
+  /** Smoothly lights park bollard lamps and pulses high-rise rooftop red aviation beacons from dusk to night (O(1)) */
+  public setNightness(nightness: number, elapsedTime = 0): void {
+    const k = Math.max(0, Math.min(1, nightness));
+    lastLivingNightness = k;
+    BOLLARD_GLOW_MAT.emissiveIntensity = 2.6 * k;
+    if (bollardHaloMat) {
+      bollardHaloMat.visible = k >= 0.15;
+      bollardHaloMat.opacity = 0.34 * k;
+    }
+    const pulse = aviationBeaconPulse(k, elapsedTime);
+    AVIATION_BEACON_MAT.visible = pulse > 0;
+    if (pulse > 0) {
+      AVIATION_BEACON_MAT.color.setRGB(pulse * 1.4, pulse * 0.12, pulse * 0.1);
+    }
+  }
+
+  /** True when night-only rooftop aviation beacons are currently active */
+  public get areBeaconsLit(): boolean {
+    return AVIATION_BEACON_MAT.visible;
+  }
+
   public update(ix: number, iz: number, version: number, getBuilt: () => readonly ChunkData[]): void {
     const key = `${ix},${iz},${version}`;
     if (key === this.lastKey) return;
@@ -903,12 +1054,14 @@ export class StreetLivingProps {
       const plaques = planChunkCivicPlaques(c, this.curbOffset);
       const parkProps = planChunkParkProps(c, this.curbOffset);
       const utilities = planChunkAlleyUtilities(c, this.nodes, edges, this.curbOffset);
+      const beacons = planChunkAviationBeacons(c);
       if (
         parasols.length === 0 &&
         fences.length === 0 &&
         plaques.length === 0 &&
         parkProps.length === 0 &&
-        utilities.length === 0
+        utilities.length === 0 &&
+        beacons.length === 0
       ) {
         continue;
       }
@@ -921,6 +1074,9 @@ export class StreetLivingProps {
       const baseBuf = new GeoBuffer(true);
       const openBuf = new GeoBuffer(true);
       const foldedBuf = new GeoBuffer(true);
+      const bollardGlowBuf = new GeoBuffer(false);
+      const bollardHaloBuf = new GeoBuffer(false);
+      const beaconBuf = new GeoBuffer(false);
 
       for (const p of parasols) {
         baseBuf.color.copy(BASE_COLOR);
@@ -935,16 +1091,37 @@ export class StreetLivingProps {
         emitFenceSpan(baseBuf, f);
       }
       for (const pp of parkProps) {
-        emitParkProp(baseBuf, pp);
+        emitParkProp(baseBuf, pp, bollardGlowBuf, bollardHaloBuf);
       }
       for (const u of utilities) {
         emitAlleyUtility(baseBuf, u);
+      }
+      for (const bc of beacons) {
+        // Dark rooftop antenna mast in baseBuf + glowing red aviation lantern in beaconBuf (night-only!)
+        baseBuf.color.copy(IRON_DARK);
+        addBox(baseBuf, bc.x, bc.y - 0.46, bc.z, 0.12, 0.46, 0.12);
+        addBox(beaconBuf, bc.x, bc.y, bc.z, 0.36, 0.36, 0.36);
       }
 
       const baseGeo = baseBuf.toGeometry();
       if (baseGeo) {
         group.add(new THREE.Mesh(baseGeo, PROP_MAT));
         disposers.push(() => baseGeo.dispose());
+      }
+      const bollardGlowGeo = bollardGlowBuf.toGeometry();
+      if (bollardGlowGeo) {
+        group.add(new THREE.Mesh(bollardGlowGeo, BOLLARD_GLOW_MAT));
+        disposers.push(() => bollardGlowGeo.dispose());
+      }
+      const bollardHaloGeo = bollardHaloBuf.toGeometry();
+      if (bollardHaloGeo) {
+        group.add(new THREE.Mesh(bollardHaloGeo, getBollardHaloMaterial()));
+        disposers.push(() => bollardHaloGeo.dispose());
+      }
+      const beaconGeo = beaconBuf.toGeometry();
+      if (beaconGeo) {
+        group.add(new THREE.Mesh(beaconGeo, AVIATION_BEACON_MAT));
+        disposers.push(() => beaconGeo.dispose());
       }
 
       let openCanopy: THREE.Mesh | null = null;

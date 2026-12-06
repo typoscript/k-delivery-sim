@@ -5,6 +5,8 @@ import {
   buildDetailedGasStation,
   buildDetailedRepairShop,
   classifyGasBrand,
+  isServiceStationNightLit,
+  setServiceStationNightness,
 } from './serviceStationBuilders';
 import { installCanvasStub } from '../test/sceneFingerprint';
 
@@ -36,9 +38,9 @@ describe('serviceStationBuilders', () => {
     const cvs = buildDetailedConvenienceStore(50, 60, -0.5, dummySignTex);
 
     for (const [built, expectedName, maxMeshes] of [
-      [gas, 'gas_station', 5],
-      [repair, 'repair_shop', 4],
-      [cvs, 'convenience_store', 4],
+      [gas, 'gas_station', 6],
+      [repair, 'repair_shop', 5],
+      [cvs, 'convenience_store', 5],
     ] as const) {
       expect(built.object.name).toBe(expectedName);
       const meshes: THREE.Mesh[] = [];
@@ -53,5 +55,11 @@ describe('serviceStationBuilders', () => {
       expect(merged.geometry.getAttribute('color')).toBeDefined();
       expect(() => built.dispose()).not.toThrow();
     }
+
+    setServiceStationNightness(0);
+    expect(isServiceStationNightLit()).toBe(false);
+    setServiceStationNightness(0.85);
+    expect(isServiceStationNightLit()).toBe(true);
+    setServiceStationNightness(0);
   });
 });

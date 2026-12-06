@@ -64,6 +64,7 @@ export function stepStreetAmbiance(ctx: GameContext, loop: LoopState, f: FrameSt
   const activeShopIds = new Set(delivery.activeMissions.map((m) => m.order.shop.id));
   ambWorld.updateStoreRiders(dt, rx, rz, false, activeShopIds);
   ambWorld.updateNightLandmarkLights(rx, rz, false);
+  world.streetLivingProps?.setNightness(world.sky.currentNightness, elapsed);
   ambWorld.updateSkyDome(elapsed, rx, rz, false);
   ambWorld.updateStreetStalls(dt, rx, rz, false);
   ambWorld.updateGroundSignalLeds(traffic.signalState, elapsed, ctx.weather.rainIntensity, rx, rz, false);
