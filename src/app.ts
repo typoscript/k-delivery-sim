@@ -6,7 +6,6 @@ import { setRouteEstimator } from './delivery/callDistance';
 import { SubtitleBar } from './ui/subtitles';
 import { motionScale, setColorSafe } from './game/accessibility';
 import { applyUiScale, computeUiScale } from './game/uiScale';
-import { baselineFromRuns, checkAgainstBaseline, formatDelta } from './game/perf/benchBaseline';
 import * as THREE from 'three';
 import { NO_MIRROR_LAYER } from './world/renderLayers';
 import './style.css';
@@ -57,8 +56,7 @@ import { dispatchCallbacks } from './game/app/dispatchCallbacks';
 import { modalCallbacks } from './game/app/modalCallbacks';
 import { phoneCallbacks } from './game/app/phoneCallbacks';
 import { GraphicsRuntime, qualityProfile } from './game/GraphicsRuntime';
-import { runBenchmarkSuite } from './game/BenchmarkSuite';
-import { PerfMonitor } from './game/PerfMonitor';
+import { installBenchmarkHarness } from './game/app/appBenchmarks';
 
 const app = document.getElementById('app')!;
 
@@ -418,82 +416,14 @@ startGameLoop(gameCtx, {
   graphics,
 });
 
-// Worst-case benchmark suite: `?bench=suite` (or `__benchSuite()`) - results in the F9 overlay & console
-const runSuite = async () => {
-  const perf = (window as unknown as { __perf: PerfMonitor }).__perf;
-  perf.toggleOverlay(true);
-  const rows = await runBenchmarkSuite(
-    {
-      perf,
-      teleport: (id) => teleportToDistrict(id),
-      isRiding: () => playerCtrl.state.mode === 'riding',
-      toggleMount: () => {
-        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }));
-        window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyF' }));
-      },
-      setNight: (on) => {
-        if (gameCtx.clock.isNight !== on) gameCtx.clock.toggleDayNight();
-        applyGameClock(gameCtx, false);
-      },
-      setWeather: (mode) => {
-        // Benchmark scenes pin the weather: keep the automatic schedule from changing it mid-run
-        gameCtx.weatherSchedule.override(mode);
-        gameCtx.weatherSchedule.remainingMin = Number.POSITIVE_INFINITY;
-        weather.setMode(mode);
-        world.setWeather(mode);
-        delivery.setWeatherPrecipitation(mode === 'rain' || mode === 'snow' ? mode : null);
-        traffic.setWeather(mode);
-        pedestrians.setWeather(mode);
-      },
-      setMapDetail: (detail) => world.setMapDetail(detail),
-      setSnowCover: (full) => world.updateSnowCover(1000, full),
-      restoreSettings: () => applyGameSettings(onboardingSettings.settings),
-      turnView: (dy) => {
-        camController.onFootYaw += dy;
-      },
-      pathTo: (x, z) => roadNavigator.findShortestPath(scooterPhysics.state.x, scooterPhysics.state.z, x, z).points,
-      placeScooter: (x, z, heading) => {
-        const st = scooterPhysics.state;
-        st.x = x;
-        st.z = z;
-        st.heading = heading;
-        st.speed = 0;
-      },
-      districtSpawn: (id) => districtSpawnOf(id)?.playerSpawn ?? { x: 0, z: 0 },
-      graphicsInfo: () => ({ pixelRatio: graphics.pixelRatio, antialias: ANTIALIAS }),
-    },
-    (msg) => (perf.statusLine = msg)
-  );
-  // regression watch: scene cost against the committed baseline (draw calls / triangles)
-  const checks = checkAgainstBaseline(rows);
-  perf.lastSuite = rows.map((r, i) => ({
-    ...r,
-    'Δ드로우': formatDelta(checks[i].drawCallsDelta),
-    'Δ삼각형': formatDelta(checks[i].trianglesDelta),
-    '회귀': checks[i].regressed ? '⚠️' : '',
-  })) as unknown as Array<Record<string, string | number | null>>;
-  const regressed = checks.filter((c) => c.regressed);
-  perf.statusLine = `벤치마크 완료 · MSAA ${ANTIALIAS ? 'ON' : 'OFF'} · DPR ${window.devicePixelRatio}${
-    regressed.length > 0 ? ` · ⚠️ 기준보다 크게 늘어난 장면 ${regressed.length}개` : ' · 기준 대비 회귀 없음'
-  }`;
-  if (regressed.length > 0) console.warn('[bench] 기준보다 드로우콜/삼각형이 크게 늘어난 장면:', regressed);
-  benchRuns.push(rows);
-  (window as unknown as { __benchResult: unknown }).__benchResult = {
-    antialias: ANTIALIAS,
-    dpr: window.devicePixelRatio,
-    rows,
-    checks,
-  };
-  return rows;
-};
-/** Suite runs of this session: `__benchBaseline()` averages them into a baseline to paste into benchBaseline.ts */
-const benchRuns: Array<Parameters<typeof baselineFromRuns>[0][number]> = [];
-(window as unknown as { __benchBaseline: unknown }).__benchBaseline = () =>
-  JSON.stringify(baselineFromRuns(benchRuns), null, 2);
-(window as unknown as { __benchSuite: unknown }).__benchSuite = runSuite;
-if (IS_UNIFIED_MAP && new URLSearchParams(window.location.search).get('bench') === 'suite') {
-  window.setTimeout(() => void runSuite(), 5000);
-}
+installBenchmarkHarness({
+  ctx: gameCtx,
+  graphics,
+  antialias: ANTIALIAS,
+  isUnifiedMap: IS_UNIFIED_MAP,
+  teleportToDistrict,
+  restoreSettings: () => applyGameSettings(onboardingSettings.settings),
+});
 
 // Dev-only handle for automated playtests (stripped from production builds)
 if (import.meta.env.DEV) {
