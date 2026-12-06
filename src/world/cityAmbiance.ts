@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { BusStopPoint, DeliveryLocation, LandmarkMarker, WeatherMode } from '../types';
 import type { BlackIceField } from './blackIce';
+import type { PuddleField } from './puddles';
 import type { WorldSky } from './worldSky';
 import type { SignalStateSnapshot } from './TrafficSystem';
+import { excludeFromMirrors } from './renderLayers';
 import { IceSheen } from './iceSheen';
 import { BusStopPassengers, DwellingBusSample } from './pedestrians/busStopPassengers';
 import { StoreRiders } from './storeRiders';
@@ -13,12 +15,16 @@ import { WetSprayParticles } from './wetSpray';
 import { GroundSignalLeds } from './traffic/groundSignalLeds';
 import { AmbulanceEvent, AmbulanceSystem } from './hazards/ambulance';
 
+/** Most puddles drawn at once (the nearest ones) */
+const PUDDLE_DRAW_MAX = 160;
+
 export interface CityAmbianceHost {
   readonly root: THREE.Group;
   readonly busStops: readonly BusStopPoint[];
   readonly locations: readonly DeliveryLocation[];
   readonly landmarks: readonly LandmarkMarker[];
   readonly blackIce: BlackIceField;
+  readonly puddles: PuddleField;
   readonly sky: WorldSky;
   readonly weatherMode: WeatherMode;
 }
@@ -42,6 +48,8 @@ export class CityAmbiance {
   private wetSpray: WetSprayParticles | null = null;
   private groundSignalLeds: GroundSignalLeds | null = null;
   private ambulance: AmbulanceSystem | null = null;
+  private puddleMesh: THREE.InstancedMesh | null = null;
+  private puddleDrawKey = '';
 
   constructor(private readonly host: CityAmbianceHost) {}
 
@@ -167,5 +175,41 @@ export class CityAmbiance {
   ): AmbulanceEvent {
     if (!this.ambulance) this.ambulance = new AmbulanceSystem(this.host.root);
     return this.ambulance.step(dt, elapsed, inCorridor, rider);
+  }
+
+  /** Draws the puddles within 160 m of the player (one instanced draw call; re-picked every 30 m or on change) */
+  public updatePuddleMeshes(px: number, pz: number): void {
+    const key = `${this.host.puddles.version}|${Math.round(px / 30)}|${Math.round(pz / 30)}`;
+    if (key === this.puddleDrawKey) return;
+    this.puddleDrawKey = key;
+    // built the first time it rains (a dry city builds exactly the same scene)
+    if (!this.puddleMesh && this.host.puddles.puddles.length === 0) return;
+    if (!this.puddleMesh) {
+      const geo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x1f2a37,
+        roughness: 0.04,
+        metalness: 0.55,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+      });
+      this.puddleMesh = new THREE.InstancedMesh(geo, mat, PUDDLE_DRAW_MAX);
+      this.puddleMesh.name = 'rain_puddles';
+      this.puddleMesh.frustumCulled = false;
+      this.puddleMesh.receiveShadow = true;
+      excludeFromMirrors(this.puddleMesh);
+      this.host.root.add(this.puddleMesh);
+    }
+    const near = this.host.puddles.near(px, pz, 160).slice(0, PUDDLE_DRAW_MAX);
+    const m = new THREE.Matrix4();
+    near.forEach((p, i) => {
+      m.makeScale(p.radius, 1, p.radius * 0.8).setPosition(p.x, 0.055, p.z);
+      this.puddleMesh!.setMatrixAt(i, m);
+    });
+    this.puddleMesh.count = near.length;
+    this.puddleMesh.instanceMatrix.needsUpdate = true;
   }
 }

@@ -1,15 +1,10 @@
 import type { StoreSigns } from './openworld/storeSigns';
 import type { AptDongSigns } from './openworld/aptDongNumbers';
-import { StreamFlood } from '../game/streamFlood';
-import { FloodOverlay } from './floodOverlay';
-import { BenchCustomers } from './benchCustomers';
-import { SIDEWALK_MIN_OFFSET_M } from '../game/trafficViolations';
-import { WALKWAY_M } from './streamPaths';
-import { EMBANKMENT_M } from './openworld/ChunkMeshBuilder';
+import type { StreamFlood } from '../game/streamFlood';
 import { CityAmbiance } from './cityAmbiance';
-import { StreamWater } from './streamWater';
-import { StreamStrollers } from './pedestrians/streamStrollers';
-import { isWadingAt } from './streamPaths';
+import { CityStreams } from './cityStreams';
+import type { StreamWater } from './streamWater';
+import type { StreamStrollers } from './pedestrians/streamStrollers';
 import type { WaterLineData } from './openworld/OpenWorldTypes';
 import * as THREE from 'three';
 import { planStreetProps, registerStreetProps } from './streetProps';
@@ -58,9 +53,6 @@ export const SEASON_SUN_ELEVATION_DEG: Record<SeasonId, number> = { summer: 68, 
 import { BlackIceField, IcePatch } from './blackIce';
 import { RoadStructureIndex } from './roadStructures';
 import { PuddleField } from './puddles';
-
-/** Most puddles drawn at once (the nearest ones) */
-const PUDDLE_DRAW_MAX = 160;
 import type { SeasonId } from '../game/seasons';
 import type { MapDetail } from './openworld/ChunkMeshBuilder';
 import { buildSuwonOsmRoads, SignalHazardZone } from './roadSurfaces';
@@ -438,7 +430,7 @@ export class CityWorld {
    */
   public updateStreaming(px: number, pz: number): void {
     NEARBY_INSTANCES.update(px, pz);
-    this.updatePuddleMeshes(px, pz);
+    this.ambiance.updatePuddleMeshes(px, pz);
     updateStreamingFn(this, px, pz);
   }
 
@@ -466,11 +458,10 @@ export class CityWorld {
     }
   }
 
-  private streamLines: WaterLineData[] = [];
-  private streamLinesVersion = -1;
-
-  /** Lazy outdoor ambiance, street-life NPCs, sky dome, ground LEDs, wet spray & 119 ambulance */
+  /** Lazy outdoor ambiance, street-life NPCs, sky dome, ground LEDs, wet spray, puddles & 119 ambulance */
   public readonly ambiance: CityAmbiance = new CityAmbiance(this);
+  /** Stream ecosystem: water lines, rain flooding, walkway strollers, wading & riverside bench customers */
+  public readonly streams: CityStreams = new CityStreams(this);
 
   /** Keeps the bridge-deck sheen in step with today's ice (cheap when nothing changed) */
   public syncIceSheen(): void {
@@ -490,44 +481,20 @@ export class CityWorld {
   /** Flowing stream water material (open world only) */
   streamWater?: StreamWater;
 
-  /** Metres from (x, z) to the nearest loaded stream's water edge (Infinity when none is loaded) */
-  public distanceToStream(x: number, z: number): number {
-    this.refreshStreamLines();
-    let best = Infinity;
-    for (const wl of this.streamLines) {
-      for (let i = 1; i < wl.pts.length; i++) {
-        const [px, pz] = wl.pts[i - 1];
-        const [qx, qz] = wl.pts[i];
-        const dx = qx - px;
-        const dz = qz - pz;
-        const l2 = dx * dx + dz * dz;
-        const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - px) * dx + (z - pz) * dz) / l2)) : 0;
-        best = Math.min(best, Math.hypot(x - (px + dx * t), z - (pz + dz * t)) - wl.width / 2);
-      }
-    }
-    return best;
+  /** Streams rise in the rain; above the closing level the walkways are under water (see game/streamFlood) */
+  public get streamFlood(): StreamFlood {
+    return this.streams.flood;
   }
 
-  /** Streams rise in the rain; above the closing level the walkways are under water (see game/streamFlood) */
-  public readonly streamFlood = new StreamFlood();
-  private floodOverlay: FloodOverlay | null = null;
+  /** Metres from (x, z) to the nearest loaded stream's water edge (Infinity when none is loaded) */
+  public distanceToStream(x: number, z: number): number {
+    return this.streams.distanceToStream(x, z);
+  }
 
   /** Keeps the flooded-walkway water sheet in step with the flood (every frame, cheap when nothing changed) */
   public syncFloodOverlay(): void {
-    if (!this.streamer || !this.streamWater) return;
-    if (!this.floodOverlay) {
-      if (!this.streamFlood.closed) return;
-      this.floodOverlay = new FloodOverlay(this.root, this.streamWater.material);
-    }
-    this.refreshStreamLines();
-    this.floodOverlay.sync(this.streamFlood.closed, this.streamLines, this.streamLinesVersion, this.curbOffsetFn);
-    this.mapInfo.streamsFlooded = this.streamFlood.closed;
+    this.streams.syncFloodOverlay();
   }
-
-  /** People strolling on the stream walkways (open world only, made on first use) */
-  private strollers: StreamStrollers | null = null;
-  /** One stable function (the strollers cache stone rows per road grid function) */
-  private readonly curbOffsetFn = (x: number, z: number) => activeRoadProximity().curbOffset(x, z);
 
   /** Steps the stream-walkway strollers around (px, pz); returns how many the scooter newly startled */
   public updateStreamStrollers(
@@ -536,48 +503,22 @@ export class CityWorld {
     pz: number,
     scooter?: { x: number; z: number; speed: number },
   ): number {
-    if (!this.streamer) return 0;
-    this.refreshStreamLines();
-    if (!this.strollers) {
-      if (this.streamLines.length === 0) return 0;
-      this.strollers = new StreamStrollers(this.root);
-    }
-    this.strollers.setWeather(this.weatherMode);
-    // flooded walkways: everybody has left them
-    return this.strollers.update(dt, px, pz, this.streamFlood.closed ? [] : this.streamLines, this.curbOffsetFn, scooter);
+    return this.streams.updateStrollers(dt, px, pz, scooter);
   }
 
   /** The stream-walkway strollers (null until a stream was near) */
   public get streamStrollers(): StreamStrollers | null {
-    return this.strollers;
+    return this.streams.streamStrollers;
   }
 
-  private refreshStreamLines(): void {
-    if (this.streamer && this.streamer.version !== this.streamLinesVersion) {
-      this.streamLinesVersion = this.streamer.version;
-      this.streamLines = this.streamer.getBuiltChunkData().flatMap((c) => c.waterLines);
-    }
-  }
-
-  /**
-   * On a stream walkway at (x, z): beside the water within the walkway and embankment strip, not on a road. Riding
-   * there counts as sidewalk riding.
-   */
+  /** On a stream walkway at (x, z): beside the water within the walkway and embankment strip, not on a road */
   public isOnStreamWalkway(x: number, z: number): boolean {
-    const d = this.distanceToStream(x, z);
-    // same road clearance as the sidewalk rule: riding at a road's edge beside a stream is not walkway riding
-    return d >= -0.3 && d <= WALKWAY_M + EMBANKMENT_M && activeRoadProximity().curbOffset(x, z) > SIDEWALK_MIN_OFFSET_M;
+    return this.streams.isOnWalkway(x, z);
   }
 
   /** Standing in a stream's water at (x, z) - not on a stepping stone, bridge or road (open world only) */
   public isWadingAt(x: number, z: number): boolean {
-    if (!this.streamer) return false;
-    this.refreshStreamLines();
-    if (this.streamLines.length === 0) return false;
-    const grid = activeRoadProximity();
-    // flooded: the walkways and the stepping stones are under water too
-    if (this.streamFlood.closed && grid.curbOffset(x, z) >= 0.3 && this.distanceToStream(x, z) <= WALKWAY_M + 0.2) return true;
-    return isWadingAt(this.streamLines, x, z, (px, pz) => grid.curbOffset(px, pz));
+    return this.streams.isWadingAt(x, z);
   }
 
   /**
@@ -747,9 +688,6 @@ export class CityWorld {
     this.deliveryProps.setLobbyDoorOpen(locationId);
   }
 
-  /** Customers waiting on the stream walkway benches (made on first use) */
-  private benchCustomers: BenchCustomers | null = null;
-
   /** Seats / stands / waves the riverside customers of the orders on their way (see benchCustomers.ts) */
   public syncBenchCustomers(
     dt: number,
@@ -758,11 +696,7 @@ export class CityWorld {
     waiting: readonly DeliveryLocation[],
     carryingTo: string | null,
   ): void {
-    if (!this.benchCustomers) {
-      if (waiting.length === 0) return;
-      this.benchCustomers = new BenchCustomers(this.root);
-    }
-    this.benchCustomers.update(dt, px, pz, waiting, carryingTo);
+    this.streams.syncBenchCustomers(dt, px, pz, waiting, carryingTo);
   }
 
   public syncShopPickupTrays(
@@ -814,50 +748,12 @@ export class CityWorld {
     setWeatherFn(this, mode);
   }
 
-  /** Draws the puddles within 160 m of the player (one instanced draw call; re-picked every 30 m or on change) */
-  private updatePuddleMeshes(px: number, pz: number): void {
-    const key = `${this.puddles.version}|${Math.round(px / 30)}|${Math.round(pz / 30)}`;
-    if (key === this.puddleDrawKey) return;
-    this.puddleDrawKey = key;
-    // built the first time it rains (a dry city builds exactly the same scene)
-    if (!this.puddleMesh && this.puddles.puddles.length === 0) return;
-    if (!this.puddleMesh) {
-      const geo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
-      const mat = new THREE.MeshStandardMaterial({
-        color: 0x1f2a37,
-        roughness: 0.04,
-        metalness: 0.55,
-        transparent: true,
-        opacity: 0.78,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-      });
-      this.puddleMesh = new THREE.InstancedMesh(geo, mat, PUDDLE_DRAW_MAX);
-      this.puddleMesh.name = 'rain_puddles';
-      this.puddleMesh.frustumCulled = false;
-      this.puddleMesh.receiveShadow = true;
-      excludeFromMirrors(this.puddleMesh);
-      this.root.add(this.puddleMesh);
-    }
-    const near = this.puddles.near(px, pz, 160).slice(0, PUDDLE_DRAW_MAX);
-    const m = new THREE.Matrix4();
-    near.forEach((p, i) => {
-      m.makeScale(p.radius, 1, p.radius * 0.8).setPosition(p.x, 0.055, p.z);
-      this.puddleMesh!.setMatrixAt(i, m);
-    });
-    this.puddleMesh.count = near.length;
-    this.puddleMesh.instanceMatrix.needsUpdate = true;
-  }
-
   /** Winter black ice on shaded side streets and ramps (see blackIce.ts) */
   public readonly blackIce = new BlackIceField(ACTIVE_MAP_DATA.nodes, ACTIVE_MAP_DATA.edges);
   /** Rain puddles by the curb (many more during 장마) - see puddles.ts */
   public readonly puddles = new PuddleField(ACTIVE_MAP_DATA.nodes, ACTIVE_MAP_DATA.edges);
   /** 장마 day (null until the game clock sets it) */
   public monsoon: boolean | null = null;
-  private puddleMesh: THREE.InstancedMesh | null = null;
-  private puddleDrawKey = '';
 
   /** Bridges / underpasses of the road graph (dry underpasses, icy bridges, phone map) */
   public readonly roadStructures = new RoadStructureIndex(ACTIVE_MAP_DATA.nodes, ACTIVE_MAP_DATA.edges);
