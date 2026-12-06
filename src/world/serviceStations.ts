@@ -3,10 +3,17 @@ import { ACTIVE_MAP_DATA } from '../data/suwonDistricts';
 import { SUWON_OPEN_WORLD } from '../data/suwonUnified';
 import { OsmServiceSpot } from '../data/suwonTypes';
 import { CITY_WORLD_LIMIT, ObstacleBox, ServiceStationInfo } from '../types';
+import {
+  BuiltStationProp,
+  buildDetailedConvenienceStore,
+  buildDetailedGasStation,
+  buildDetailedRepairShop,
+} from './serviceStationBuilders';
 
 /** What the station builder needs from CityWorld */
 export interface WorldPropHost {
   addProp(obj: THREE.Object3D, x: number, z: number, radiusChunks?: number, keep?: (o: THREE.Object3D) => boolean): void;
+  addLazyProp?(x: number, z: number, build: () => BuiltStationProp, radiusChunks?: number): void;
   createSignTexture(title: string, bg: string, fg?: string): THREE.CanvasTexture;
 }
 
@@ -63,37 +70,23 @@ export class ServiceStations {
     }
   }
 
-  /** Gas station: yellow pad, canopy with sign, pillars and a pump; the [E] fuel interaction works on the pad */
-  private buildGas(gas: OsmServiceSpot, signTitle: string, stationName: string): void {
-    const gasGroup = new THREE.Group();
-    gasGroup.position.set(gas.x, 0, gas.z);
-    gasGroup.rotation.y = gas.facingHeading;
-
-    const padMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.7 });
-    const gasPad = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.06, 4.4), padMat);
-    gasPad.position.set(0, 0.04, 1.4);
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 });
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.5, 4.8), canopyMat);
-    canopy.position.set(0, 3.85, 0.6);
-    const gasSign = new THREE.Mesh(
-      new THREE.BoxGeometry(6.2, 0.85, 0.18),
-      new THREE.MeshBasicMaterial({ map: this.host.createSignTexture(signTitle, '#eab308', '#0f172a') })
-    );
-    gasSign.position.set(0, 4.45, 2.95);
-
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.4, roughness: 0.4 });
-    for (const px of [-2.8, 2.8]) {
-      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.8, 0.35), pillarMat);
-      pil.position.set(px, 1.9, -1.2);
-      gasGroup.add(pil);
+  /** Registers a detailed station lazily on the open world (or builds once on legacy maps) */
+  private placeStation(x: number, z: number, build: () => BuiltStationProp): void {
+    if (this.host.addLazyProp) {
+      this.host.addLazyProp(x, z, build, 2);
+    } else {
+      const built = build();
+      this.host.addProp(built.object, x, z, 3);
     }
-    const pump = new THREE.Mesh(
-      new THREE.BoxGeometry(0.85, 1.65, 0.65),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 })
+  }
+
+  /** Branded Korean self-service gas station (canopy, LED price totem, dual pumps, office) */
+  private buildGas(gas: OsmServiceSpot, signTitle: string, stationName: string): void {
+    this.placeStation(gas.x, gas.z, () =>
+      buildDetailedGasStation(gas.x, gas.z, gas.facingHeading, signTitle, stationName, (t, bg, fg) =>
+        this.host.createSignTexture(t, bg, fg),
+      ),
     );
-    pump.position.set(0, 0.84, -0.7);
-    gasGroup.add(gasPad, canopy, gasSign, pump);
-    this.host.addProp(gasGroup, gas.x, gas.z, 3);
 
     this.stations.push({
       name: stationName,
@@ -121,28 +114,12 @@ export class ServiceStations {
     // 1. K-오일 셀프주유소 (a work district uses one of the map's own stations, built with the others)
     if (gas) this.buildGas(gas, `⛽ ${label} K-오일 셀프주유소`, `${label} K-오일 셀프주유소`);
 
-    // 2. <district> 번개 오토바이 센터
-    const repGroup = new THREE.Group();
-    repGroup.position.set(rep.x, 0, rep.z);
-    repGroup.rotation.y = rep.facingHeading;
-
-    const repPad = new THREE.Mesh(
-      new THREE.BoxGeometry(5.6, 0.06, 4.4),
-      new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.72 })
+    // 2. <district> 번개 오토바이 센터 (open shutter workshop bay, lift, tool cabinet, tire rack)
+    this.placeStation(rep.x, rep.z, () =>
+      buildDetailedRepairShop(rep.x, rep.z, rep.facingHeading, label, (t, bg, fg) =>
+        this.host.createSignTexture(t, bg, fg),
+      ),
     );
-    repPad.position.set(0, 0.04, 1.4);
-    const garage = new THREE.Mesh(
-      new THREE.BoxGeometry(6.2, 3.6, 2.4),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 })
-    );
-    garage.position.set(0, 1.8, -1.5);
-    const repSign = new THREE.Mesh(
-      new THREE.BoxGeometry(6.0, 0.9, 0.2),
-      new THREE.MeshBasicMaterial({ map: this.host.createSignTexture(`🔧 ${label} 번개 오토바이 센터`, '#ea580c', '#ffffff') })
-    );
-    repSign.position.set(0, 3.9, -0.25);
-    repGroup.add(repPad, garage, repSign);
-    this.host.addProp(repGroup, rep.x, rep.z, 3);
 
     this.stations.push({
       name: '번개 오토바이 센터',
@@ -201,78 +178,11 @@ export class ServiceStations {
       }
     }
 
-    const cvsGroup = new THREE.Group();
-    cvsGroup.position.set(cvsX, 0, cvsZ);
-    cvsGroup.rotation.y = cvsHeading;
-
-    const cvsPad = new THREE.Mesh(
-      new THREE.BoxGeometry(5.2, 0.06, 3.6),
-      new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.72 })
+    this.placeStation(cvsX, cvsZ, () =>
+      buildDetailedConvenienceStore(cvsX, cvsZ, cvsHeading, (t, bg, fg) =>
+        this.host.createSignTexture(t, bg, fg),
+      ),
     );
-    cvsPad.position.set(0, 0.04, 1.3);
-
-    const cvsBody = new THREE.Mesh(
-      new THREE.BoxGeometry(5.6, 3.3, 2.5),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 })
-    );
-    cvsBody.position.set(0, 1.65, -1.4);
-
-    // Brightly lit Korean convenience store showcase window
-    const cvsWindow = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 2.0, 0.08),
-      new THREE.MeshStandardMaterial({
-        color: 0xe0f2fe,
-        emissive: 0xfffbeb,
-        emissiveIntensity: 0.95,
-        roughness: 0.2,
-      })
-    );
-    cvsWindow.position.set(0, 1.22, -0.14);
-
-    // Signature 3-color Korean convenience store neon fascia stripes (emerald / sky / orange)
-    const stripe1 = new THREE.Mesh(
-      new THREE.BoxGeometry(5.75, 0.22, 0.24),
-      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.4 })
-    );
-    stripe1.position.set(0, 3.36, -0.15);
-    const stripe2 = new THREE.Mesh(
-      new THREE.BoxGeometry(5.75, 0.14, 0.24),
-      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0ea5e9, emissiveIntensity: 1.4 })
-    );
-    stripe2.position.set(0, 3.16, -0.15);
-    const stripe3 = new THREE.Mesh(
-      new THREE.BoxGeometry(5.75, 0.12, 0.24),
-      new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 1.4 })
-    );
-    stripe3.position.set(0, 3.01, -0.15);
-
-    const cvsSign = new THREE.Mesh(
-      new THREE.BoxGeometry(5.4, 0.85, 0.2),
-      new THREE.MeshBasicMaterial({
-        map: this.host.createSignTexture('🏪 K-24 편의점 · 24시간', '#047857', '#ecfdf5'),
-      })
-    );
-    cvsSign.position.set(0, 3.92, -0.15);
-
-    // Outdoor plastic table + blue umbrella parasol (classic Korean CVS!)
-    const tblPole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6),
-      new THREE.MeshStandardMaterial({ color: 0x64748b })
-    );
-    tblPole.position.set(2.1, 1.1, 0.75);
-    const tblTop = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.58, 0.58, 0.07, 10),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc })
-    );
-    tblTop.position.set(2.1, 0.76, 0.75);
-    const parasol = new THREE.Mesh(
-      new THREE.ConeGeometry(1.15, 0.45, 8),
-      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.7 })
-    );
-    parasol.position.set(2.1, 2.25, 0.75);
-
-    cvsGroup.add(cvsPad, cvsBody, cvsWindow, stripe1, stripe2, stripe3, cvsSign, tblPole, tblTop, parasol);
-    this.host.addProp(cvsGroup, cvsX, cvsZ, 3);
 
     this.stations.push({
       name: 'K-24 편의점 (24시)',

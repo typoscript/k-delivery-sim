@@ -156,6 +156,13 @@ export class CityWorld {
   /** addProp / sign textures for the world sub-builders (service stations, delivery props) */
   private readonly propHost: WorldPropHost = {
     addProp: (obj, x, z, radiusChunks, keep) => this.addProp(obj, x, z, radiusChunks, keep),
+    addLazyProp: (x, z, build, radiusChunks = 2) => {
+      if (this.culler) {
+        this.culler.registerLazy(this.root, x, z, build, radiusChunks, radiusChunks + 1);
+      } else {
+        this.addProp(build().object, x, z, radiusChunks);
+      }
+    },
     createSignTexture: (title, bg, fg) => createSignTexture(title, bg, fg),
   };
   /** Gas station / repair shop / convenience store sets (serviceStations.ts) */

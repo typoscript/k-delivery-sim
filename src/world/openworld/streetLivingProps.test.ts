@@ -5,8 +5,10 @@ import type { ChunkData, ChunkGridSpec } from './OpenWorldTypes';
 import {
   StreetLivingProps,
   classifyCivicBuilding,
+  planChunkAlleyUtilities,
   planChunkCivicPlaques,
   planChunkParasols,
+  planChunkParkProps,
   planChunkSchoolFences,
   shouldOpenCrosswalkParasol,
 } from './streetLivingProps';
@@ -69,7 +71,17 @@ const sampleChunk: ChunkData = {
       ],
     },
   ],
-  parks: [],
+  parks: [
+    {
+      name: '효원근린공원',
+      pts: [
+        [110, 110],
+        [170, 110],
+        [170, 170],
+        [110, 170],
+      ],
+    },
+  ],
   waters: [],
   waterLines: [],
   pedestrianPlazas: [],
@@ -103,6 +115,17 @@ describe('streetLivingProps', () => {
     expect(fences.length).toBeGreaterThanOrEqual(1);
     expect(plaques).toHaveLength(2);
     expect(plaques.map((p) => p.category).sort()).toEqual(['medical', 'school']);
+  });
+
+  it('plans park pavilions, benches, bollard lamps, and sidewalk KEPCO/clothing/vending utilities', () => {
+    const parkProps = planChunkParkProps(sampleChunk);
+    const utilities = planChunkAlleyUtilities(sampleChunk, nodes, edges);
+
+    expect(parkProps.some((p) => p.kind === 'pavilion')).toBe(true);
+    expect(parkProps.some((p) => p.kind === 'bench')).toBe(true);
+    expect(parkProps.some((p) => p.kind === 'bollard_lamp')).toBe(true);
+    expect(utilities.length).toBeGreaterThanOrEqual(1);
+    expect(['kepco_box', 'clothing_bin', 'vending_machine']).toContain(utilities[0].kind);
   });
 
   it('streams chunks, toggles open vs folded canopies cleanly, and disposes when leaving', () => {

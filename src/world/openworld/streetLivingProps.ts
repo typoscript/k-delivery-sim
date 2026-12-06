@@ -1,11 +1,14 @@
 /**
- * Chunk-streamed Korean street living props:
+ * Chunk-streamed Korean street & park living props:
  *  1. Crosswalk sunshade parasols (횡단보도 그늘막 파라솔) — open on fair spring-autumn days, folded in winter/rain/snow!
  *  2. School-zone yellow pedestrian safety guardrails & bollards (어린이보호구역 노란 안전 펜스)
  *  3. Named school / civic hall / library / hospital entrance plaques (학교·관공서·병원 대형 현판)
+ *  4. Park pavilions (정자), wooden park benches, and pathway bollard lamps (공원 정자·벤치·볼라드등)
+ *  5. Sidewalk / alley Korean utilities: KEPCO green transformer boxes (한전 배전함), clothing donation bins (의류수거함),
+ *     and street beverage vending machines (음료 자판기)
  *
- * Built only for the 3x3 chunks around the player (merged per chunk, excluded from mirrors, frozen static,
- * skipped on "낮음" graphics quality, disposed on unload).
+ * Built only for the 3x3 chunks around the player (merged per chunk into the single static prop mesh -> 0 extra draw calls,
+ * excluded from mirrors, frozen static, skipped on "낮음" graphics quality, disposed on unload).
  */
 import * as THREE from 'three';
 import type { OsmBuildingData, OsmGraphEdge, OsmGraphNode } from '../../data/suwonTypes';
@@ -47,9 +50,27 @@ export interface CivicPlaquePlacement {
   y1: number;
 }
 
+export interface ParkPropPlacement {
+  kind: 'pavilion' | 'bench' | 'bollard_lamp';
+  x: number;
+  z: number;
+  heading: number;
+}
+
+export interface AlleyUtilityPlacement {
+  kind: 'kepco_box' | 'clothing_bin' | 'vending_machine';
+  x: number;
+  z: number;
+  /** Facing direction (local +Z faces the street/pedestrian) */
+  heading: number;
+  variant: number;
+}
+
 const MAX_PARASOLS_PER_CHUNK = 5;
 const MAX_FENCE_SPANS_PER_CHUNK = 14;
 const MAX_PLAQUES_PER_CHUNK = 12;
+const MAX_PARK_PROPS_PER_CHUNK = 12;
+const MAX_UTILITIES_PER_CHUNK = 8;
 const PLAQUE_ATLAS_W = 512;
 const PLAQUE_ROW_H = 112;
 const PLAQUE_OUT_M = 0.14;
@@ -60,6 +81,25 @@ const BASE_COLOR = new THREE.Color(0x94a3b8);
 const FENCE_YELLOW = new THREE.Color(0xfacc15);
 const FENCE_DARK = new THREE.Color(0x1e293b);
 const CANOPY_TRIM = new THREE.Color(0xf8fafc);
+
+// Park & alley living prop colours (merged into baseBuf — 0 extra draw calls)
+const WOOD_WARM = new THREE.Color(0x9a5b2c);
+const WOOD_DARK = new THREE.Color(0x5c361a);
+const WOOD_LIGHT = new THREE.Color(0xc48a52);
+const ROOF_SLATE = new THREE.Color(0x334155);
+const ROOF_CAP = new THREE.Color(0x475569);
+const IRON_DARK = new THREE.Color(0x1f2937);
+const LAMP_GLOW = new THREE.Color(0xfef08a);
+const KEPCO_GREEN = new THREE.Color(0x3a6b52);
+const KEPCO_DARK = new THREE.Color(0x284d3a);
+const KEPCO_WARN = new THREE.Color(0xfacc15);
+const CONCRETE_BASE = new THREE.Color(0xb0b8c2);
+const CLOTHING_GREEN = new THREE.Color(0x15803d);
+const CLOTHING_ROOF = new THREE.Color(0x166534);
+const VENDING_RED = new THREE.Color(0xdc2626);
+const VENDING_BLUE = new THREE.Color(0x1d4ed8);
+const VENDING_DISPLAY = new THREE.Color(0xf1f5f9);
+const WHITE_LABEL = new THREE.Color(0xf8fafc);
 
 const PROP_MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
 
@@ -243,6 +283,344 @@ export function planChunkCivicPlaques(
     });
   }
   return out;
+}
+
+/** Standard ray-casting point-in-polygon test in XZ plane */
+function pointInPolygon(x: number, z: number, pts: readonly [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, zi] = pts[i];
+    const [xj, zj] = pts[j];
+    const intersect = zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi || 1e-9) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function insideAnyWater(x: number, z: number, chunk: ChunkData): boolean {
+  for (const w of chunk.waters) {
+    if (w.pts.length >= 3 && pointInPolygon(x, z, w.pts)) return true;
+  }
+  return false;
+}
+
+/** Plans Korean park pavilions (정자), wooden benches, and pathway bollard lamps inside chunk park polygons */
+export function planChunkParkProps(
+  chunk: ChunkData,
+  curbOffset?: (x: number, z: number) => number,
+): ParkPropPlacement[] {
+  if (chunk.parks.length === 0) return [];
+  const out: ParkPropPlacement[] = [];
+
+  for (const park of chunk.parks) {
+    if (out.length >= MAX_PARK_PROPS_PER_CHUNK) break;
+    if (park.pts.length < 3) continue;
+    const area = Math.abs(signedArea(park.pts));
+    if (area < 120) continue;
+
+    let sumX = 0;
+    let sumZ = 0;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const [px, pz] of park.pts) {
+      sumX += px;
+      sumZ += pz;
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (pz < minZ) minZ = pz;
+      if (pz > maxZ) maxZ = pz;
+    }
+    const cx = sumX / park.pts.length;
+    const cz = sumZ / park.pts.length;
+    const span = Math.min(maxX - minX, maxZ - minZ);
+    if (span < 10) continue;
+
+    const isClear = (x: number, z: number, minGap: number, bldgPad: number): boolean => {
+      if (!pointInPolygon(x, z, park.pts)) return false;
+      if (insideAnyBuilding(x, z, chunk.buildings, bldgPad)) return false;
+      if (insideAnyWater(x, z, chunk)) return false;
+      if (curbOffset && curbOffset(x, z) < 1.8) return false;
+      return !out.some((p) => Math.hypot(p.x - x, p.z - z) < minGap);
+    };
+
+    // Large parks get a traditional wooden park pavilion (정자) near the center
+    if (area >= 480 && out.length < MAX_PARK_PROPS_PER_CHUNK) {
+      const h = hash01(cx, cz, 31) * Math.PI * 2;
+      if (isClear(cx, cz, 8, 3.0)) {
+        out.push({ kind: 'pavilion', x: cx, z: cz, heading: h });
+      }
+    }
+
+    // Ring of wooden benches & low pathway bollard lamps inside the park
+    const radius = Math.min(span * 0.34, 18);
+    const count = area >= 1200 ? 6 : area >= 400 ? 4 : 2;
+    const baseAngle = hash01(cx, cz, 57) * Math.PI * 2;
+    for (let i = 0; i < count && out.length < MAX_PARK_PROPS_PER_CHUNK; i++) {
+      const ang = baseAngle + (i / count) * Math.PI * 2;
+      const r = radius * (0.65 + 0.3 * hash01(cx + i * 7, cz - i * 5, 73));
+      const px = cx + Math.cos(ang) * r;
+      const pz = cz + Math.sin(ang) * r;
+      const kind: ParkPropPlacement['kind'] = i % 2 === 0 ? 'bench' : 'bollard_lamp';
+      if (!isClear(px, pz, 5.2, 1.8)) continue;
+      // Benches face inward toward the park center
+      const heading = Math.atan2(cx - px, cz - pz);
+      out.push({ kind, x: px, z: pz, heading });
+    }
+  }
+  return out;
+}
+
+/** Plans Korean sidewalk/alley utility props: KEPCO green electrical boxes, clothing donation bins & vending machines */
+export function planChunkAlleyUtilities(
+  chunk: ChunkData,
+  nodes: readonly OsmGraphNode[],
+  edges: readonly OsmGraphEdge[],
+  curbOffset?: (x: number, z: number) => number,
+): AlleyUtilityPlacement[] {
+  const out: AlleyUtilityPlacement[] = [];
+
+  for (const e of edges) {
+    if (out.length >= MAX_UTILITIES_PER_CHUNK) break;
+    if (e.bridge || e.tunnel || e.width < 5) continue;
+    const a = nodes[e.a];
+    const b = nodes[e.b];
+    if (!a || !b) continue;
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 22) continue;
+
+    const fx = dx / len;
+    const fz = dz / len;
+    const rx = -fz;
+    const rz = fx;
+    const lat = e.width / 2 + 1.2;
+
+    // Sample 1 deterministic curbside point per edge (avoiding intersection corners)
+    const t = 0.28 + hash01(a.x + b.x, a.z + b.z, 113) * 0.44;
+    const side = hash01(a.x, b.z, 127) > 0.5 ? 1 : -1;
+    const px = a.x + dx * t + rx * side * lat;
+    const pz = a.z + dz * t + rz * side * lat;
+
+    if (curbOffset && curbOffset(px, pz) < 0.45) continue;
+    if (insideAnyBuilding(px, pz, chunk.buildings, 0.85)) continue;
+    if (insideAnyWater(px, pz, chunk)) continue;
+    if (out.some((u) => Math.hypot(u.x - px, u.z - pz) < 20)) continue;
+
+    // Front (+Z) faces the street
+    const heading = Math.atan2(-side * rx, -side * rz);
+    const pick = hash01(px, pz, 149);
+    let kind: AlleyUtilityPlacement['kind'];
+    if (e.width >= 10) {
+      kind = pick < 0.55 ? 'kepco_box' : pick < 0.85 ? 'vending_machine' : 'clothing_bin';
+    } else {
+      kind = pick < 0.42 ? 'clothing_bin' : pick < 0.78 ? 'kepco_box' : 'vending_machine';
+    }
+    out.push({
+      kind,
+      x: px,
+      z: pz,
+      heading,
+      variant: Math.floor(hash01(px, pz, 163) * 4),
+    });
+  }
+  return out;
+}
+
+/** Emits a Y-rotated box (local +Z faces heading, local +X is right-handed perpendicular) into a vertex-coloured GeoBuffer */
+function addRotatedBox(
+  buf: GeoBuffer,
+  cx: number,
+  cz: number,
+  heading: number,
+  lx: number,
+  y0: number,
+  lz: number,
+  w: number,
+  h: number,
+  d: number,
+): void {
+  const s = Math.sin(heading);
+  const c = Math.cos(heading);
+  const fx = s;
+  const fz = c;
+  const rx = c;
+  const rz = -s;
+
+  const ox = cx + rx * lx + fx * lz;
+  const oz = cz + rz * lx + fz * lz;
+  const hw = w / 2;
+  const hd = d / 2;
+  const y1 = y0 + h;
+
+  const pt = (sx: number, sy: number, sz: number): [number, number, number] => [
+    ox + rx * (sx * hw) + fx * (sz * hd),
+    sy,
+    oz + rz * (sx * hw) + fz * (sz * hd),
+  ];
+
+  const quad = (
+    a: [number, number, number],
+    b: [number, number, number],
+    cc: [number, number, number],
+    dd: [number, number, number],
+    nx: number,
+    ny: number,
+    nz: number,
+  ) => {
+    buf.vertex(a[0], a[1], a[2], nx, ny, nz, 0, 0);
+    buf.vertex(b[0], b[1], b[2], nx, ny, nz, 0, 0);
+    buf.vertex(cc[0], cc[1], cc[2], nx, ny, nz, 0, 0);
+    buf.vertex(a[0], a[1], a[2], nx, ny, nz, 0, 0);
+    buf.vertex(cc[0], cc[1], cc[2], nx, ny, nz, 0, 0);
+    buf.vertex(dd[0], dd[1], dd[2], nx, ny, nz, 0, 0);
+  };
+
+  const fbl = pt(-1, y0, 1);
+  const fbr = pt(1, y0, 1);
+  const ftr = pt(1, y1, 1);
+  const ftl = pt(-1, y1, 1);
+  const bbl = pt(-1, y0, -1);
+  const bbr = pt(1, y0, -1);
+  const btr = pt(1, y1, -1);
+  const btl = pt(-1, y1, -1);
+
+  // +Z front, -Z back, +X right, -X left, +Y top
+  quad(fbl, fbr, ftr, ftl, fx, 0, fz);
+  quad(bbr, bbl, btl, btr, -fx, 0, -fz);
+  quad(fbr, bbr, btr, ftr, rx, 0, rz);
+  quad(bbl, fbl, ftl, btl, -rx, 0, -rz);
+  quad(ftl, ftr, btr, btl, 0, 1, 0);
+}
+
+/** Emits a Korean park pavilion (정자), wooden park bench, or pathway bollard lamp into baseBuf */
+function emitParkProp(buf: GeoBuffer, p: ParkPropPlacement): void {
+  const { x, z, heading } = p;
+  if (p.kind === 'pavilion') {
+    // Stone plinth & warm raised timber deck
+    buf.color.copy(CONCRETE_BASE);
+    addRotatedBox(buf, x, z, heading, 0, 0, 0, 3.6, 0.22, 3.6);
+    buf.color.copy(WOOD_WARM);
+    addRotatedBox(buf, x, z, heading, 0, 0.22, 0, 3.3, 0.22, 3.3);
+    // 4 timber corner columns
+    buf.color.copy(WOOD_DARK);
+    for (const px of [-1.42, 1.42]) {
+      for (const pz of [-1.42, 1.42]) {
+        addRotatedBox(buf, x, z, heading, px, 0.44, pz, 0.2, 2.35, 0.2);
+      }
+    }
+    // Perimeter timber benches on 3 sides (open front step)
+    buf.color.copy(WOOD_LIGHT);
+    addRotatedBox(buf, x, z, heading, 0, 0.44, -1.32, 2.7, 0.36, 0.48);
+    addRotatedBox(buf, x, z, heading, -1.32, 0.44, 0, 0.48, 0.36, 2.4);
+    addRotatedBox(buf, x, z, heading, 1.32, 0.44, 0, 0.48, 0.36, 2.4);
+    // Top eave crossbeams + stepped traditional Korean slate hip roof
+    buf.color.copy(WOOD_DARK);
+    addRotatedBox(buf, x, z, heading, 0, 2.74, 0, 3.45, 0.16, 3.45);
+    buf.color.copy(ROOF_SLATE);
+    addRotatedBox(buf, x, z, heading, 0, 2.88, 0, 4.15, 0.24, 4.15);
+    buf.color.copy(ROOF_CAP);
+    addRotatedBox(buf, x, z, heading, 0, 3.12, 0, 2.95, 0.28, 2.95);
+    buf.color.copy(ROOF_SLATE);
+    addRotatedBox(buf, x, z, heading, 0, 3.4, 0, 1.65, 0.26, 1.65);
+    buf.color.copy(WOOD_WARM);
+    addRotatedBox(buf, x, z, heading, 0, 3.66, 0, 0.36, 0.18, 0.36);
+    return;
+  }
+
+  if (p.kind === 'bench') {
+    // Cast-iron legs
+    buf.color.copy(IRON_DARK);
+    addRotatedBox(buf, x, z, heading, -0.68, 0, 0, 0.08, 0.44, 0.46);
+    addRotatedBox(buf, x, z, heading, 0.68, 0, 0, 0.08, 0.44, 0.46);
+    // Backrest uprights
+    addRotatedBox(buf, x, z, heading, -0.68, 0.44, -0.22, 0.07, 0.44, 0.07);
+    addRotatedBox(buf, x, z, heading, 0.68, 0.44, -0.22, 0.07, 0.44, 0.07);
+    // Warm cedar seat slats & backrest slats
+    buf.color.copy(WOOD_WARM);
+    addRotatedBox(buf, x, z, heading, 0, 0.44, 0.02, 1.62, 0.07, 0.46);
+    buf.color.copy(WOOD_LIGHT);
+    addRotatedBox(buf, x, z, heading, 0, 0.62, -0.2, 1.62, 0.12, 0.06);
+    addRotatedBox(buf, x, z, heading, 0, 0.78, -0.2, 1.62, 0.12, 0.06);
+    return;
+  }
+
+  // Park pathway bollard lamp (공원 볼라드 등)
+  buf.color.copy(IRON_DARK);
+  addRotatedBox(buf, x, z, heading, 0, 0, 0, 0.24, 0.12, 0.24);
+  addRotatedBox(buf, x, z, heading, 0, 0.12, 0, 0.16, 0.62, 0.16);
+  buf.color.copy(LAMP_GLOW);
+  addRotatedBox(buf, x, z, heading, 0, 0.74, 0, 0.15, 0.18, 0.15);
+  buf.color.copy(IRON_DARK);
+  addRotatedBox(buf, x, z, heading, 0, 0.92, 0, 0.22, 0.07, 0.22);
+}
+
+/** Emits a KEPCO green utility box (한전 배전함), clothing donation bin (의류수거함), or beverage vending machine (자판기) */
+function emitAlleyUtility(buf: GeoBuffer, u: AlleyUtilityPlacement): void {
+  const { x, z, heading, variant } = u;
+  if (u.kind === 'kepco_box') {
+    // Concrete base plinth
+    buf.color.copy(CONCRETE_BASE);
+    addRotatedBox(buf, x, z, heading, 0, 0, 0, 1.32, 0.24, 0.92);
+    // Matte green steel transformer cabinet
+    buf.color.copy(KEPCO_GREEN);
+    addRotatedBox(buf, x, z, heading, 0, 0.24, 0, 1.18, 1.24, 0.78);
+    // Overhanging rain cap roof
+    buf.color.copy(KEPCO_DARK);
+    addRotatedBox(buf, x, z, heading, 0, 1.48, 0, 1.28, 0.12, 0.88);
+    // Front door divider & ventilation louver strip
+    addRotatedBox(buf, x, z, heading, 0, 0.34, 0.4, 0.05, 1.04, 0.03);
+    addRotatedBox(buf, x, z, heading, -0.3, 0.44, 0.4, 0.38, 0.24, 0.03);
+    addRotatedBox(buf, x, z, heading, 0.3, 0.44, 0.4, 0.38, 0.24, 0.03);
+    // Yellow KEPCO high-voltage warning badge
+    buf.color.copy(KEPCO_WARN);
+    addRotatedBox(buf, x, z, heading, 0.28, 1.04, 0.4, 0.24, 0.24, 0.03);
+    return;
+  }
+
+  if (u.kind === 'clothing_bin') {
+    // Feet
+    buf.color.copy(IRON_DARK);
+    addRotatedBox(buf, x, z, heading, -0.34, 0, 0, 0.1, 0.12, 0.62);
+    addRotatedBox(buf, x, z, heading, 0.34, 0, 0, 0.1, 0.12, 0.62);
+    // Emerald green steel body
+    buf.color.copy(CLOTHING_GREEN);
+    addRotatedBox(buf, x, z, heading, 0, 0.12, 0, 0.88, 1.36, 0.68);
+    // Sloped dark-green rain overhang
+    buf.color.copy(CLOTHING_ROOF);
+    addRotatedBox(buf, x, z, heading, 0, 1.48, 0.04, 0.96, 0.14, 0.78);
+    // Front drop-slot hood + white instruction sign panel
+    buf.color.copy(IRON_DARK);
+    addRotatedBox(buf, x, z, heading, 0, 1.16, 0.36, 0.62, 0.18, 0.1);
+    buf.color.copy(WHITE_LABEL);
+    addRotatedBox(buf, x, z, heading, 0, 0.56, 0.35, 0.62, 0.44, 0.03);
+    return;
+  }
+
+  // Korean street beverage vending machine (자판기)
+  const bodyColor = variant % 2 === 0 ? VENDING_RED : VENDING_BLUE;
+  buf.color.copy(IRON_DARK);
+  addRotatedBox(buf, x, z, heading, 0, 0, 0, 1.08, 0.08, 0.76);
+  buf.color.copy(bodyColor);
+  addRotatedBox(buf, x, z, heading, 0, 0.08, 0, 1.04, 1.78, 0.72);
+  // Bright illuminated beverage display window
+  buf.color.copy(VENDING_DISPLAY);
+  addRotatedBox(buf, x, z, heading, 0, 0.92, 0.365, 0.86, 0.76, 0.03);
+  // Tiny colored drink rows inside display
+  buf.color.copy(VENDING_RED);
+  addRotatedBox(buf, x, z, heading, 0, 1.44, 0.382, 0.76, 0.12, 0.02);
+  buf.color.copy(CLOTHING_GREEN);
+  addRotatedBox(buf, x, z, heading, 0, 1.22, 0.382, 0.76, 0.12, 0.02);
+  buf.color.copy(VENDING_BLUE);
+  addRotatedBox(buf, x, z, heading, 0, 1.0, 0.382, 0.76, 0.12, 0.02);
+  // Dark pickup dispensing slot at bottom
+  buf.color.copy(IRON_DARK);
+  addRotatedBox(buf, x, z, heading, -0.06, 0.24, 0.365, 0.68, 0.28, 0.04);
+  // Coin/card reader panel
+  buf.color.copy(CONCRETE_BASE);
+  addRotatedBox(buf, x, z, heading, 0.34, 0.64, 0.365, 0.18, 0.2, 0.03);
 }
 
 /** Emits an octagonal sunshade umbrella canopy (open) into a vertex-coloured GeoBuffer */
@@ -523,13 +901,23 @@ export class StreetLivingProps {
       const parasols = planChunkParasols(c, this.nodes, edges, this.curbOffset);
       const fences = planChunkSchoolFences(c, this.nodes, edges, this.curbOffset);
       const plaques = planChunkCivicPlaques(c, this.curbOffset);
-      if (parasols.length === 0 && fences.length === 0 && plaques.length === 0) continue;
+      const parkProps = planChunkParkProps(c, this.curbOffset);
+      const utilities = planChunkAlleyUtilities(c, this.nodes, edges, this.curbOffset);
+      if (
+        parasols.length === 0 &&
+        fences.length === 0 &&
+        plaques.length === 0 &&
+        parkProps.length === 0 &&
+        utilities.length === 0
+      ) {
+        continue;
+      }
 
       const group = new THREE.Group();
       group.name = `living_props_${k}`;
       const disposers: Array<() => void> = [];
 
-      // Static base props: parasol poles/bases + school-zone yellow safety guardrails (1 merged mesh!)
+      // Static base props: parasol poles/bases + school-zone guardrails + park props + alley utilities (1 merged mesh!)
       const baseBuf = new GeoBuffer(true);
       const openBuf = new GeoBuffer(true);
       const foldedBuf = new GeoBuffer(true);
@@ -545,6 +933,12 @@ export class StreetLivingProps {
       }
       for (const f of fences) {
         emitFenceSpan(baseBuf, f);
+      }
+      for (const pp of parkProps) {
+        emitParkProp(baseBuf, pp);
+      }
+      for (const u of utilities) {
+        emitAlleyUtility(baseBuf, u);
       }
 
       const baseGeo = baseBuf.toGeometry();
