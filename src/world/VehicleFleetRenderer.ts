@@ -1,8 +1,17 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mergeColoredParts } from './instancing';
 import { withPrivateRandom } from './PedestrianFactory';
 import type { CarBodyStyle } from './traffic/trafficTypes';
+import {
+  box,
+  buildBusGeos,
+  buildCarWheelGeo,
+  buildCompactGeos,
+  buildPorterGeos,
+  buildSedanGeos,
+  buildSuvGeos,
+  buildTaxiCapGeo,
+  mergePlain,
+} from './vehicleMeshes';
 
 /**
  * Draws every AI car (sedan, taxi, SUV, Korean 1-ton Porter truck, compact hatchback) and Suwon city bus
@@ -25,16 +34,6 @@ const TAXI_DAY = new THREE.Color(1.15, 0.85, 0.28);
 const TAXI_NIGHT = new THREE.Color(3.3, 0.42, 0.28);
 const SIGNAL_ON = new THREE.Color(2.8, 1.5, 0.18);
 const SIGNAL_OFF = new THREE.Color(0.38, 0.2, 0.05);
-
-const box = (w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry =>
-  new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-
-/** Merges same-material parts (already positioned in vehicle space) into one geometry */
-function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const g = mergeGeometries(parts, false);
-  if (!g) throw new Error('VehicleFleetRenderer: merge failed');
-  return g;
-}
 
 interface PartLayer {
   mesh: THREE.InstancedMesh;
@@ -61,7 +60,7 @@ export class VehicleFleetRenderer {
   private readonly carShared: Record<'head' | 'brake' | 'cap' | 'wheels' | 'sigL' | 'sigR', PartLayer>;
   private readonly styleBodies: Partial<Record<CarBodyStyle, { body: PartLayer; glass: PartLayer; extra?: PartLayer }>>;
   private readonly carSlot: Array<{ style: CarBodyStyle; slot: number }>;
-  private readonly busLayers: Record<'body' | 'stripe' | 'glass' | 'head' | 'brake' | 'sigL' | 'sigR' | 'wheels', PartLayer>;
+  private readonly busLayers: Record<'body' | 'stripe' | 'glass' | 'trim' | 'head' | 'brake' | 'sigL' | 'sigR' | 'wheels', PartLayer>;
   private readonly carIsTaxi: boolean[];
   private readonly m = new THREE.Matrix4();
   private readonly base = new THREE.Matrix4();
@@ -94,22 +93,6 @@ export class VehicleFleetRenderer {
     this.carIsTaxi = [...carIsTaxi];
     const cars = carColors.length;
     const styles: CarBodyStyle[] = carStyles ? [...carStyles] : carColors.map(() => 'sedan');
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.15, metalness: 0.55 });
-    const lightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const paintMat = () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.28 });
-
-    const layer = (geo: THREE.BufferGeometry, mat: THREE.Material, count: number, perVehicle = 1, cast = false): PartLayer => {
-      const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, count * perVehicle));
-      mesh.count = count * perVehicle;
-      mesh.castShadow = cast;
-      mesh.receiveShadow = cast;
-      // Vehicles move every frame: skip per-mesh bounds culling (they are always around the player)
-      mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      root.add(mesh);
-      return { mesh, perVehicle };
-    };
-
     // Assign each car an index within its body-style instanced group
     const styleColors: Record<CarBodyStyle, number[]> = { sedan: [], suv: [], porter: [], compact: [] };
     this.carSlot = styles.map((style, i) => {
@@ -118,124 +101,90 @@ export class VehicleFleetRenderer {
       return { style, slot };
     });
 
-    // --- 4 Korean car body styles (only instantiate styles actually present in the fleet)
-    this.styleBodies = {};
-    if (styleColors.sedan.length > 0) {
-      const sedanBody = layer(
-        merged([box(1.88, 0.68, 4.24, 0, 0.68, 0), box(1.66, 0.58, 2.16, 0, 1.28, -0.14)]),
-        paintMat(),
-        styleColors.sedan.length,
-        1,
-        true
-      );
-      const sedanGlass = layer(box(1.7, 0.44, 1.98, 0, 1.28, -0.14), glassMat, styleColors.sedan.length);
-      styleColors.sedan.forEach((hex, i) => sedanBody.mesh.setColorAt(i, new THREE.Color(hex)));
-      this.styleBodies.sedan = { body: sedanBody, glass: sedanGlass };
-    }
-    if (styleColors.suv.length > 0) {
-      const suvBody = layer(
-        merged([
-          box(1.94, 0.78, 4.38, 0, 0.78, 0),
-          box(1.78, 0.72, 2.85, 0, 1.48, -0.35),
-        ]),
-        paintMat(),
-        styleColors.suv.length,
-        1,
-        true
-      );
-      const suvGlass = layer(box(1.82, 0.52, 2.6, 0, 1.48, -0.35), glassMat, styleColors.suv.length);
-      const suvRails = layer(
-        merged([box(0.08, 0.08, 2.2, -0.74, 1.88, -0.35), box(0.08, 0.08, 2.2, 0.74, 1.88, -0.35)]),
-        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.5 }),
-        styleColors.suv.length
-      );
-      styleColors.suv.forEach((hex, i) => suvBody.mesh.setColorAt(i, new THREE.Color(hex)));
-      this.styleBodies.suv = { body: suvBody, glass: suvGlass, extra: suvRails };
-    }
-    if (styleColors.porter.length > 0) {
-      const porterBody = layer(
-        merged([
-          box(1.76, 1.42, 1.56, 0, 1.15, 1.32), // forward-control cab
-          box(1.78, 0.3, 2.66, 0, 0.65, -0.82), // chassis deck
-        ]),
-        paintMat(),
-        styleColors.porter.length,
-        1,
-        true
-      );
-      const porterGlass = layer(box(1.8, 0.58, 0.92, 0, 1.48, 1.62), glassMat, styleColors.porter.length);
-      const porterCargo = layer(
-        box(1.84, 1.48, 2.62, 0, 1.52, -0.82),
-        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65, metalness: 0.1 }),
-        styleColors.porter.length,
-        1,
-        true
-      );
-      styleColors.porter.forEach((hex, i) => porterBody.mesh.setColorAt(i, new THREE.Color(hex)));
-      this.styleBodies.porter = { body: porterBody, glass: porterGlass, extra: porterCargo };
-    }
-    if (styleColors.compact.length > 0) {
-      const compactBody = layer(
-        merged([
-          box(1.68, 0.68, 3.48, 0, 0.68, 0),
-          box(1.58, 0.72, 2.26, 0, 1.34, -0.22),
-        ]),
-        paintMat(),
-        styleColors.compact.length,
-        1,
-        true
-      );
-      const compactGlass = layer(box(1.62, 0.52, 2.02, 0, 1.36, -0.22), glassMat, styleColors.compact.length);
-      styleColors.compact.forEach((hex, i) => compactBody.mesh.setColorAt(i, new THREE.Color(hex)));
-      this.styleBodies.compact = { body: compactBody, glass: compactGlass };
-    }
+    const built = withPrivateRandom(() => {
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.15, metalness: 0.55 });
+      const lightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const paintMat = () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.28 });
 
-    // --- Shared car lights, taxi cap, wheels & turn signals
-    const tire = new THREE.CylinderGeometry(0.34, 0.34, 0.22, 10).rotateZ(Math.PI / 2);
-    const rim = new THREE.CylinderGeometry(0.19, 0.19, 0.24, 8).rotateZ(Math.PI / 2);
-    const identity = new THREE.Matrix4();
-    const wheelGeo = mergeColoredParts([
-      { geometry: tire, matrix: identity, color: 0x111827 },
-      { geometry: rim, matrix: identity, color: 0xcbd5e1 },
-    ]);
-    this.carShared = {
-      head: layer(merged([box(0.38, 0.16, 0.06, -0.62, 0.72, 2.13), box(0.38, 0.16, 0.06, 0.62, 0.72, 2.13)]), lightMat, cars),
-      brake: layer(box(1.32, 0.16, 0.06, 0, 0.76, -2.13), lightMat, cars),
-      cap: layer(box(0.56, 0.2, 0.26, 0, 1.66, -0.05), lightMat, cars),
-      wheels: layer(wheelGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.25 }), cars, 4),
-      // Left (+X) & Right (-X) amber turn signals (front + rear)
-      sigL: layer(merged([box(0.22, 0.15, 0.08, 0.84, 0.76, -2.14), box(0.2, 0.14, 0.08, 0.84, 0.72, 2.14)]), lightMat, cars),
-      sigR: layer(merged([box(0.22, 0.15, 0.08, -0.84, 0.76, -2.14), box(0.2, 0.14, 0.08, -0.84, 0.72, 2.14)]), lightMat, cars),
-    };
+      const layer = (geo: THREE.BufferGeometry, mat: THREE.Material, count: number, perVehicle = 1, cast = false): PartLayer => {
+        const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, count * perVehicle));
+        mesh.count = count * perVehicle;
+        mesh.castShadow = cast;
+        mesh.receiveShadow = cast;
+        // Vehicles move every frame: skip per-mesh bounds culling (they are always around the player)
+        mesh.frustumCulled = false;
+        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        root.add(mesh);
+        return { mesh, perVehicle };
+      };
 
-    // --- Suwon city buses
-    const busTire = new THREE.CylinderGeometry(0.34, 0.34, 0.22, 10).rotateZ(Math.PI / 2).scale(1.2, 1.2, 1.2);
-    this.busLayers = {
-      body: layer(
-        box(2.48, 2.55, 8.6, 0, 1.62, 0),
-        new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.42, metalness: 0.18 }),
-        busCount,
-        1,
-        true
-      ),
-      stripe: layer(box(2.52, 0.34, 8.64, 0, 1.25, 0), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }), busCount),
-      glass: layer(box(2.51, 0.95, 7.6, 0, 2.15, 0), glassMat, busCount),
-      head: layer(
-        merged(
-          withPrivateRandom(() => [
-            box(1.9, 0.24, 0.08, 0, 0.85, 4.32),
+      // --- 4 sculpted Korean car body styles (shared vertex-coloured trim layer for grilles/bumpers/mirrors/plates)
+      const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 });
+      const styleBodies: Partial<Record<CarBodyStyle, { body: PartLayer; glass: PartLayer; extra?: PartLayer }>> = {};
+      const buildStyleGroup = (
+        style: CarBodyStyle,
+        colors: readonly number[],
+        geos: { body: THREE.BufferGeometry; glass: THREE.BufferGeometry; trim: THREE.BufferGeometry },
+        castTrim = false,
+      ) => {
+        if (colors.length === 0) return;
+        const body = layer(geos.body, paintMat(), colors.length, 1, true);
+        const glass = layer(geos.glass, glassMat, colors.length);
+        const extra = layer(geos.trim, trimMat, colors.length, 1, castTrim);
+        colors.forEach((hex, i) => body.mesh.setColorAt(i, new THREE.Color(hex)));
+        styleBodies[style] = { body, glass, extra };
+      };
+
+      if (styleColors.sedan.length > 0) buildStyleGroup('sedan', styleColors.sedan, buildSedanGeos());
+      if (styleColors.suv.length > 0) buildStyleGroup('suv', styleColors.suv, buildSuvGeos());
+      if (styleColors.porter.length > 0) buildStyleGroup('porter', styleColors.porter, buildPorterGeos(), true);
+      if (styleColors.compact.length > 0) buildStyleGroup('compact', styleColors.compact, buildCompactGeos());
+
+      // --- Shared car lights, sculpted taxi cap, multi-part alloy wheels & turn signals
+      const wheelGeo = buildCarWheelGeo();
+      const carShared: Record<'head' | 'brake' | 'cap' | 'wheels' | 'sigL' | 'sigR', PartLayer> = {
+        head: layer(mergePlain([box(0.42, 0.16, 0.08, -0.64, 0.72, 2.13), box(0.42, 0.16, 0.08, 0.64, 0.72, 2.13)]), lightMat, cars),
+        brake: layer(mergePlain([box(0.56, 0.15, 0.08, -0.56, 0.78, -2.13), box(0.56, 0.15, 0.08, 0.56, 0.78, -2.13), box(0.76, 0.06, 0.06, 0, 0.8, -2.12)]), lightMat, cars),
+        cap: layer(buildTaxiCapGeo(), lightMat, cars),
+        wheels: layer(wheelGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.28 }), cars, 4),
+        // Left (+X) & Right (-X) amber turn signals (front + rear)
+        sigL: layer(mergePlain([box(0.22, 0.15, 0.09, 0.85, 0.76, -2.14), box(0.2, 0.14, 0.09, 0.85, 0.72, 2.14)]), lightMat, cars),
+        sigR: layer(mergePlain([box(0.22, 0.15, 0.09, -0.85, 0.76, -2.14), box(0.2, 0.14, 0.09, -0.85, 0.72, 2.14)]), lightMat, cars),
+      };
+
+      // --- Sculpted Suwon city buses (roof HVAC, doors, window pillars, mirror arms, yellow plates)
+      const bus = buildBusGeos();
+      const busLayers: Record<'body' | 'stripe' | 'glass' | 'trim' | 'head' | 'brake' | 'sigL' | 'sigR' | 'wheels', PartLayer> = {
+        body: layer(
+          bus.body,
+          new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.42, metalness: 0.18 }),
+          busCount,
+          1,
+          true
+        ),
+        stripe: layer(bus.stripe, new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }), busCount),
+        glass: layer(bus.glass, glassMat, busCount),
+        trim: layer(bus.trim, trimMat, busCount),
+        head: layer(
+          mergePlain([
+            box(0.52, 0.22, 0.09, -0.78, 0.86, 4.32),
+            box(0.52, 0.22, 0.09, 0.78, 0.86, 4.32),
             // Upper-windshield glowing Korean route-number LED header board (0 extra draw calls)
             box(1.42, 0.28, 0.07, 0, 2.6, 4.32),
           ]),
+          lightMat,
+          busCount,
         ),
-        lightMat,
-        busCount,
-      ),
-      brake: layer(box(1.8, 0.28, 0.08, 0, 0.95, -4.32), lightMat, busCount),
-      sigL: layer(merged([box(0.24, 0.22, 0.09, 1.08, 0.95, -4.33), box(0.22, 0.2, 0.09, 1.08, 0.85, 4.33)]), lightMat, busCount),
-      sigR: layer(merged([box(0.24, 0.22, 0.09, -1.08, 0.95, -4.33), box(0.22, 0.2, 0.09, -1.08, 0.85, 4.33)]), lightMat, busCount),
-      wheels: layer(busTire, new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 }), busCount, 4),
-    };
+        brake: layer(mergePlain([box(0.6, 0.26, 0.09, -0.78, 0.96, -4.32), box(0.6, 0.26, 0.09, 0.78, 0.96, -4.32)]), lightMat, busCount),
+        sigL: layer(mergePlain([box(0.24, 0.22, 0.09, 1.08, 0.95, -4.33), box(0.22, 0.2, 0.09, 1.08, 0.85, 4.33)]), lightMat, busCount),
+        sigR: layer(mergePlain([box(0.24, 0.22, 0.09, -1.08, 0.95, -4.33), box(0.22, 0.2, 0.09, -1.08, 0.85, 4.33)]), lightMat, busCount),
+        wheels: layer(bus.wheel, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.25 }), busCount, 4),
+      };
+      return { styleBodies, carShared, busLayers };
+    });
+    this.styleBodies = built.styleBodies;
+    this.carShared = built.carShared;
+    this.busLayers = built.busLayers;
   }
 
   public get drawCalls(): number {
@@ -296,6 +245,7 @@ export class VehicleFleetRenderer {
     this.place(L.body, index);
     this.place(L.stripe, index);
     this.place(L.glass, index);
+    this.place(L.trim, index);
     this.place(L.head, index);
     this.place(L.brake, index);
     this.place(L.sigL, index);

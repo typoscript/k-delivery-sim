@@ -11,7 +11,7 @@ exports[`ScooterPhysics behaviour > rides the same way every run 1`] = `
   ],
   "damage": 2,
   "fuel": 0,
-  "hash": 1273689995,
+  "hash": -1264131218,
   "outOfFuel": true,
 }
 `;

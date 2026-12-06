@@ -50,7 +50,7 @@ describe('VehicleFleetRenderer', () => {
     const fleet = new VehicleFleetRenderer(root, [0xffffff, 0x111111, 0xf97316], [false, false, true], 2);
     const instanced = meshes(root).filter((m) => (m as THREE.InstancedMesh).isInstancedMesh);
     expect(instanced).toHaveLength(fleet.drawCalls);
-    expect(fleet.drawCalls).toBe(16);
+    expect(fleet.drawCalls).toBe(18);
 
     const mixedRoot = new THREE.Group();
     const mixed = new VehicleFleetRenderer(
@@ -80,16 +80,16 @@ describe('VehicleFleetRenderer', () => {
     // wheels layer has 4 instances per car
     const wheels = all.find((x) => x.count === 8)!;
     expect(wheels).toBeDefined();
-    // car 1 braking -> brighter brake colour than car 0
-    const brake = all[3];
+    // car 1 braking -> brighter brake colour than car 0 (0:body, 1:glass, 2:trim, 3:head, 4:brake, 5:cap, 6:wheels, 7:sigL, 8:sigR)
+    const brake = all[4];
     const c0 = new THREE.Color();
     const c1 = new THREE.Color();
     brake.getColorAt(0, c0);
     brake.getColorAt(1, c1);
     expect(c1.r).toBeGreaterThan(c0.r * 2);
     // car 0 blinking left signal, car 1 blinking right signal
-    const sigL = all[6];
-    const sigR = all[7];
+    const sigL = all[7];
+    const sigR = all[8];
     sigL.getColorAt(0, c0);
     sigL.getColorAt(1, c1);
     expect(c0.r).toBeGreaterThan(c1.r * 2);
@@ -97,7 +97,7 @@ describe('VehicleFleetRenderer', () => {
     sigR.getColorAt(1, c1);
     expect(c1.r).toBeGreaterThan(c0.r * 2);
     // non-taxi car 0 has a collapsed (invisible) roof cap, taxi car 1 a real one
-    const cap = all[4];
+    const cap = all[5];
     cap.getMatrixAt(0, m);
     expect(new THREE.Vector3().setFromMatrixScale(m).x).toBe(0);
     cap.getMatrixAt(1, m);

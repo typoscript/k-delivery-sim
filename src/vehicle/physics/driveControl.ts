@@ -105,9 +105,9 @@ export function stepDrive(
 
   // Real-time fuel / EV battery burn while engine is running (scaled by bike model, Eco Tank upgrade & oil wear!)
   if (s.engineOn) {
-    const idleBurn = bikeSpec.isElectric ? 0.004 : 0.025;
+    const idleBurn = bikeSpec.isElectric ? 0.002 : 0.012;
     const burnRate =
-      (idleBurn + throttleAmt * (0.28 + speedRatio * 0.44)) *
+      (idleBurn + throttleAmt * (0.12 + speedRatio * 0.2)) *
       bikeSpec.fuelBurnMul *
       host.upgradeFuelBurnMul *
       wearFx.fuelBurnMul;
