@@ -10,7 +10,8 @@ export interface InteractEnv {
   isPlayerNearCargoBox: () => boolean;
   playerHasPhonePhysically: () => boolean;
   enterElevatorToCorridor: (missionId: string) => void;
-  exitCorridorToStreet: () => void;
+  useEmergencyStairsUp: () => void;
+  exitCorridorToStreet: (viaEmergencyStairs?: boolean) => void;
   finalizeCorridorSettlement: () => void;
   handleTakeDeliveryPhoto: () => void;
   /** 산책로 쉼터: hand the food to the customer on the bench and settle right there */

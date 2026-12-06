@@ -26,6 +26,8 @@ export interface InteractionContext {
   nearConvenienceStore: boolean;
   nearCorridorTargetDoor: boolean;
   nearCorridorElevator: boolean;
+  nearEmergencyStairs: boolean;
+  canUseEmergencyStairs: boolean;
   insideElevatorCabin: boolean;
   elevatorPhase: ElevatorPhase;
   elevatorCurrentFloor: number;

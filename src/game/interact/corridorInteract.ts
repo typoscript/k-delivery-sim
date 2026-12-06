@@ -1,22 +1,55 @@
 import type { InteractEnv } from './interactEnv';
 import { MIXUP_CLAIM_DEDUCTION } from '../../delivery/bagMixup';
+import { MIN_STAMINA_FOR_STAIRS } from '../../world/corridor/elevatorRush';
 
-/** Inside the building: elevator buttons, the stairwell, the target door (photo / knock / face-to-face), leaving */
+/** Inside the building: elevator buttons, emergency stairs, the stairwell, the target door, leaving */
 export function interactInCorridor(env: InteractEnv): void {
   const { corridorRoom, delivery, playerCtrl, audio, hud, modalUi } = env.ctx;
-  const { state, exitCorridorToStreet, finalizeCorridorSettlement } = env;
+  const { state, useEmergencyStairsUp, exitCorridorToStreet, finalizeCorridorSettlement } = env;
   const cm = delivery.getCorridorMission();
   const tm = delivery.getCorridorTargetMission();
   if (!cm || !tm) return;
   const isWrongBag = cm.order.id !== tm.order.id;
 
-  // 0. Real 3D Apartment Elevator Controls (Press target floor at 1F / Call elevator / Press 1F to descend!)
+  // 0. Real 3D Apartment Elevator Controls & Low-Floor (2F-4F) Emergency Stairs!
   if (!corridorRoom.isVillaMode) {
     const inCabin = corridorRoom.isInsideElevatorCabin(playerCtrl.state.x, playerCtrl.state.z);
+    const nearStairs = corridorRoom.isNearEmergencyStairs(playerCtrl.state.x, playerCtrl.state.z);
+
     if (corridorRoom.elevatorPhase === 'moving_up' || corridorRoom.elevatorPhase === 'moving_down') {
       hud.showToast(`🛗 엘리베이터 이동 중... (현재 ${corridorRoom.elevatorCurrentFloor}층)`, 1600);
       return;
     }
+
+    // 1F Peak-Hour Waiting Lobby: either take the left green emergency stairs (2F-4F) or board when doors open
+    if (corridorRoom.elevatorPhase === 'waiting_1f' || corridorRoom.elevatorPhase === 'doors_open_1f') {
+      if (nearStairs) {
+        useEmergencyStairsUp();
+        return;
+      }
+      if (inCabin && corridorRoom.elevatorPhase === 'doors_open_1f') {
+        if (corridorRoom.startElevatorRideUp()) {
+          audio.playKeypadBeep(true);
+          audio.playElevatorDoorSlide();
+          audio.setElevatorHum(true);
+          hud.showToast(`🛗 ${corridorRoom.elevatorTargetFloor}층 버튼을 눌렀습니다! 문이 닫히고 올라갑니다...`, 2800);
+        }
+        return;
+      }
+      if (corridorRoom.elevatorPhase === 'waiting_1f') {
+        const cur = corridorRoom.elevatorCurrentFloor;
+        hud.showToast(
+          corridorRoom.canUseEmergencyStairs()
+            ? `🔥 피크타임 대기 중 (현재 ${cur}층 ▼ 1층 이동) · 왼쪽 🏃 비상계단 문에서 [E]로 바로 올라갈 수 있습니다!`
+            : `🔥 피크타임 엘리베이터가 ${cur}층에서 1층으로 내려오고 있습니다... 잠시만 기다려주세요`,
+          2800,
+        );
+      } else {
+        hud.showToast('🚶 엘리베이터 문이 열렸습니다! 안으로 걸어 들어가 [E]를 눌러 층수 버튼을 누르세요', 2600);
+      }
+      return;
+    }
+
     if (inCabin && corridorRoom.elevatorPhase === 'idle_1f') {
       if (corridorRoom.startElevatorRideUp()) {
         audio.playKeypadBeep(true);
@@ -158,8 +191,23 @@ export function interactInCorridor(env: InteractEnv): void {
       return;
     }
 
-    // Real 3D Apartment Elevator Descent Sequence!
+    // Real 3D Apartment Elevator Descent OR Low-Floor (2F-4F) Emergency Stairs Exit!
     const inCabin = corridorRoom.isInsideElevatorCabin(playerCtrl.state.x, playerCtrl.state.z);
+    const nearStairs = corridorRoom.isNearEmergencyStairs(playerCtrl.state.x, playerCtrl.state.z);
+    if (nearStairs) {
+      if (!corridorRoom.canUseEmergencyStairs()) {
+        hud.showToast(
+          `🪜 ${corridorRoom.elevatorTargetFloor}층에서는 비상계단으로 내려가기엔 너무 높습니다! 엘리베이터를 호출하세요`,
+          3400,
+        );
+      } else if (playerCtrl.state.stamina < MIN_STAMINA_FOR_STAIRS) {
+        hud.showToast('😮‍💨 체력이 부족합니다! 잠시 숨을 돌리거나 엘리베이터를 이용하세요', 3000);
+      } else {
+        exitCorridorToStreet(true);
+      }
+      return;
+    }
+
     if (inCabin) {
       if (corridorRoom.startElevatorRideDown()) {
         audio.playKeypadBeep(true);
@@ -168,18 +216,39 @@ export function interactInCorridor(env: InteractEnv): void {
         hud.showToast('🛗 1층 버튼을 눌렀습니다! 문이 닫히고 1층 로비로 내려갑니다...', 2800);
       }
     } else if (corridorRoom.isNearElevator(playerCtrl.state.x, playerCtrl.state.z, playerCtrl.state.y)) {
-      if (!corridorRoom.isElevatorDoorsOpen()) {
-        if (corridorRoom.openElevatorForExit()) {
+      if (corridorRoom.elevatorPhase === 'calling_exit') {
+        hud.showToast(
+          corridorRoom.canUseEmergencyStairs()
+            ? `🛗 엘리베이터가 ${corridorRoom.elevatorCurrentFloor}층 → ${corridorRoom.elevatorTargetFloor}층으로 이동 중... (왼쪽 🏃 비상계단으로 바로 하강 가능!)`
+            : `🛗 엘리베이터가 ${corridorRoom.elevatorCurrentFloor}층에서 ${corridorRoom.elevatorTargetFloor}층으로 이동 중입니다...`,
+          2600,
+        );
+      } else if (!corridorRoom.isElevatorDoorsOpen()) {
+        const res = corridorRoom.openElevatorForExit(delivery.demandPhase.isPeak);
+        if (res) {
           audio.playKeypadBeep(true);
-          audio.playElevatorDing();
-          audio.playElevatorDoorSlide();
-          hud.showToast('🛗 엘리베이터 문이 열립니다! 안으로 걸어 들어가 [E]로 1층 버튼을 누르세요', 3400);
+          if (res === 'calling') {
+            hud.showToast(
+              corridorRoom.canUseEmergencyStairs()
+                ? `🔥 엘리베이터 호출! 현재 ${corridorRoom.elevatorCurrentFloor}층에서 이동 중 · 왼쪽 🏃 비상계단으로 바로 내려갈 수도 있습니다`
+                : `🔥 엘리베이터 호출! 현재 ${corridorRoom.elevatorCurrentFloor}층에서 ${corridorRoom.elevatorTargetFloor}층으로 이동 중입니다...`,
+              3800,
+            );
+          } else {
+            audio.playElevatorDing();
+            audio.playElevatorDoorSlide();
+            hud.showToast('🛗 엘리베이터 문이 열립니다! 안으로 걸어 들어가 [E]로 1층 버튼을 누르세요', 3400);
+          }
         }
       } else {
         hud.showToast('🚶 엘리베이터 안으로 걸어 들어가 [E]를 눌러 1층으로 내려가세요', 2600);
       }
     } else {
-      hud.showToast('복도 끝 엘리베이터 앞으로 이동해서 [E]로 호출하세요');
+      hud.showToast(
+        corridorRoom.canUseEmergencyStairs()
+          ? '복도 끝 엘리베이터 호출 [E] 또는 왼쪽 🏃 비상계단 [E]으로 1층에 내려가세요'
+          : '복도 끝 엘리베이터 앞으로 이동해서 [E]로 호출하세요',
+      );
     }
     return;
   }

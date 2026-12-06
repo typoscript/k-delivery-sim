@@ -70,6 +70,9 @@ export function stepGuidanceFrame(
         inCorridor && corridorRoom.isNearTargetDoor(playerCtrl.state.x, playerCtrl.state.z, playerCtrl.state.y),
       nearCorridorElevator:
         inCorridor && corridorRoom.isNearElevator(playerCtrl.state.x, playerCtrl.state.z, playerCtrl.state.y),
+      nearEmergencyStairs:
+        inCorridor && corridorRoom.isNearEmergencyStairs(playerCtrl.state.x, playerCtrl.state.z),
+      canUseEmergencyStairs: inCorridor && corridorRoom.canUseEmergencyStairs(),
       insideElevatorCabin: inCorridor && corridorRoom.isInsideElevatorCabin(playerCtrl.state.x, playerCtrl.state.z),
       elevatorPhase: corridorRoom.elevatorPhase,
       elevatorCurrentFloor: corridorRoom.elevatorCurrentFloor,

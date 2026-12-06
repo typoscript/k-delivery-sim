@@ -1,6 +1,7 @@
 import { isBenchHandoff } from '../../delivery/riversideHandoff';
 /** Contextual [E] / [F] interaction prompt: corridor, on foot outdoors, riding hints and mount / dismount */
 import { NO_GROUND_PARK_LIMIT_M, NO_GROUND_WALK_BONUS, isNoGroundVehicleComplex, scooterInsideComplex } from '../../delivery/apartmentRules';
+import { stairClimbStaminaCost } from '../../world/corridor/elevatorRush';
 import type { InteractionContext } from '../Hud';
 import { PlayerState } from '../../player/PlayerController';
 import { ScooterState } from '../../vehicle/ScooterPhysics';
@@ -22,13 +23,31 @@ export function computePrompt(
   const corridorM = delivery.getCorridorMission();
   const targetM = delivery.getCorridorTargetMission() ?? corridorM;
   if (player.inCorridor && corridorM && targetM) {
-    // Real 3D Apartment Elevator Cabin Prompts!
+    // Real 3D Apartment Elevator Cabin, Peak-Hour Lobby Wait & 2F-4F Emergency Stairs Prompts!
     if (!ctx.isVillaCorridor) {
       if (ctx.elevatorPhase === 'moving_up') {
         return `🛗 엘리베이터 상승 중... ▲ ${ctx.elevatorCurrentFloor}F / 목표 ${ctx.elevatorTargetFloor}F`;
       }
       if (ctx.elevatorPhase === 'moving_down') {
         return `🛗 엘리베이터 하강 중... ▼ ${ctx.elevatorCurrentFloor}F → 1F 로비`;
+      }
+      if (ctx.elevatorPhase === 'waiting_1f' || ctx.elevatorPhase === 'doors_open_1f') {
+        if (ctx.nearEmergencyStairs) {
+          if (ctx.canUseEmergencyStairs) {
+            const cost = stairClimbStaminaCost(ctx.elevatorTargetFloor, 'up', player.energyBuffTimer > 0);
+            return `<kbd>E</kbd> 🏃 비상계단으로 ${ctx.elevatorTargetFloor}층 바로 올라가기 (체력 -${cost}% · 대기 생략)`;
+          }
+          return `🪜 ${ctx.elevatorTargetFloor}층은 비상계단 이용 불가 (2~4층만 가능) · 엘리베이터를 기다리세요`;
+        }
+        if (ctx.insideElevatorCabin && ctx.elevatorPhase === 'doors_open_1f') {
+          return `<kbd>E</kbd> 🛗 엘리베이터 [${ctx.elevatorTargetFloor}층] 버튼 누르기 (${targetM.order.unitNumber})`;
+        }
+        if (ctx.elevatorPhase === 'doors_open_1f') {
+          return `🚶 1층 엘리베이터 도착! 안으로 걸어 들어가 [${ctx.elevatorTargetFloor}층] 버튼을 누르세요`;
+        }
+        return ctx.canUseEmergencyStairs
+          ? `🔥 피크타임 엘리베이터 대기 중 (현재 ▼ ${ctx.elevatorCurrentFloor}F → 1F) · 왼쪽 🏃 비상계단 <kbd>E</kbd> 바로 오르기`
+          : `🔥 피크타임 엘리베이터 대기 중 (현재 ▼ ${ctx.elevatorCurrentFloor}F → 1F 로비 도착 대기)`;
       }
       if (ctx.insideElevatorCabin && ctx.elevatorPhase === 'idle_1f') {
         return `<kbd>E</kbd> 🛗 엘리베이터 [${ctx.elevatorTargetFloor}층] 버튼 누르기 (${targetM.order.unitNumber})`;
@@ -37,8 +56,21 @@ export function computePrompt(
         return `🚶 ${ctx.elevatorCurrentFloor}층 도착! 앞으로 걸어 나가 ${targetM.order.unitNumber}로 이동하세요`;
       }
       if (corridorM.phase === 'corridor_exit') {
+        if (ctx.nearEmergencyStairs) {
+          if (ctx.canUseEmergencyStairs) {
+            const cost = stairClimbStaminaCost(ctx.elevatorTargetFloor, 'down', player.energyBuffTimer > 0);
+            return `<kbd>E</kbd> 🏃 비상계단으로 1층 로비까지 바로 내려가기 (체력 -${cost}%)`;
+          }
+          return `🪜 ${ctx.elevatorTargetFloor}층은 비상계단 이용 불가 (2~4층만 가능) · 엘리베이터를 호출하세요`;
+        }
         if (ctx.insideElevatorCabin) {
           return `<kbd>E</kbd> 🛗 엘리베이터 [1층] 버튼 누르기 (1층 로비로 하강)`;
+        }
+        if (ctx.elevatorPhase === 'calling_exit') {
+          const arrow = ctx.elevatorCurrentFloor < ctx.elevatorTargetFloor ? '▲' : '▼';
+          return ctx.canUseEmergencyStairs
+            ? `🛗 엘리베이터 이동 중 (${arrow} ${ctx.elevatorCurrentFloor}F → ${ctx.elevatorTargetFloor}F) · 왼쪽 🏃 비상계단 <kbd>E</kbd> 즉시 하강`
+            : `🛗 엘리베이터 호출 대기 중 (${arrow} ${ctx.elevatorCurrentFloor}F → ${ctx.elevatorTargetFloor}F)`;
         }
         if (ctx.nearCorridorElevator) {
           return ctx.elevatorDoorsOpen

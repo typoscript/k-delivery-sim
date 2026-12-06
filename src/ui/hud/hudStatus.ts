@@ -53,9 +53,16 @@ export function syncStatusPills(
     const ordNo = corridorM ? `#${corridorM.order.orderNumber} ` : '';
     if (ctx.isVillaCorridor) {
       host.modeBadge.textContent = `🏠 원룸·빌라 계단 ${ctx.villaCurrentFloor}F (${ordNo}${unit})`;
+    } else if (ctx.elevatorPhase === 'waiting_1f') {
+      host.modeBadge.textContent = `🔥 1F 로비 대기 · 🛗 ▼${ctx.elevatorCurrentFloor}F (목표 ${ctx.elevatorTargetFloor}F)`;
+    } else if (ctx.elevatorPhase === 'doors_open_1f' && !ctx.insideElevatorCabin) {
+      host.modeBadge.textContent = `🛗 1F 엘리베이터 도착 (목표 ${ctx.elevatorTargetFloor}F)`;
     } else if (ctx.insideElevatorCabin) {
       const dir = ctx.elevatorPhase === 'moving_up' ? '▲ ' : ctx.elevatorPhase === 'moving_down' ? '▼ ' : '';
       host.modeBadge.textContent = `🛗 엘리베이터 ${dir}${ctx.elevatorCurrentFloor}F (목표 ${ctx.elevatorTargetFloor}F)`;
+    } else if (ctx.elevatorPhase === 'calling_exit') {
+      const dir = ctx.elevatorCurrentFloor < ctx.elevatorTargetFloor ? '▲' : '▼';
+      host.modeBadge.textContent = `🏢 ${ctx.elevatorTargetFloor}F 복도 · 🛗 호출 중 ${dir}${ctx.elevatorCurrentFloor}F`;
     } else {
       host.modeBadge.textContent = `🏢 아파트 ${ctx.elevatorCurrentFloor}F 복도 (${ordNo}${unit})`;
     }
@@ -117,7 +124,17 @@ export function syncMissionHud(
     host.cookingHudBar.classList.add('hidden');
   }
 
-  // Walk-up Villa Stairwell Floor & Stamina HUD
+  // Walk-up Villa Stairwell OR Peak-Hour Apartment Elevator Wait / Emergency Stairs Stamina HUD
+  const showAptRushHud =
+    player.inCorridor &&
+    !ctx.isVillaCorridor &&
+    corridorM &&
+    targetM &&
+    (ctx.elevatorPhase === 'waiting_1f' ||
+      ctx.elevatorPhase === 'doors_open_1f' ||
+      ctx.elevatorPhase === 'calling_exit' ||
+      player.stamina < 99);
+
   if (player.inCorridor && ctx.isVillaCorridor && corridorM && targetM) {
     host.villaStairHud.classList.remove('hidden');
     const stPct = Math.round(player.stamina);
@@ -125,6 +142,26 @@ export function syncMissionHud(
       corridorM.phase === 'corridor_exit'
         ? `🏠 원룸·빌라 ${ctx.villaCurrentFloor}F · 1F 출구로 하강`
         : `🏠 원룸·빌라 ${ctx.villaCurrentFloor}F · 목표 ${targetM.order.unitNumber}`;
+    host.vsStaminaVal.textContent = stPct < 20 ? `😮‍💨 숨참 (${stPct}%)` : `체력 ${stPct}%`;
+    host.vsStaminaFill.style.width = `${stPct}%`;
+    host.vsStaminaFill.className = stPct < 25 ? 'vs-fill danger' : stPct < 55 ? 'vs-fill warn' : 'vs-fill';
+  } else if (showAptRushHud && corridorM && targetM) {
+    host.villaStairHud.classList.remove('hidden');
+    const stPct = Math.round(player.stamina);
+    if (ctx.elevatorPhase === 'waiting_1f') {
+      host.vsFloorText.textContent = ctx.canUseEmergencyStairs
+        ? `🔥 피크 대기 ▼ ${ctx.elevatorCurrentFloor}F → 1F · 🏃 비상계단(${ctx.elevatorTargetFloor}F) 가능`
+        : `🔥 피크 대기 ▼ ${ctx.elevatorCurrentFloor}F → 1F (목표 ${targetM.order.unitNumber})`;
+    } else if (ctx.elevatorPhase === 'doors_open_1f') {
+      host.vsFloorText.textContent = `🔔 1F 엘리베이터 도착 · 탑승 후 ${ctx.elevatorTargetFloor}F 이동`;
+    } else if (ctx.elevatorPhase === 'calling_exit') {
+      const dir = ctx.elevatorCurrentFloor < ctx.elevatorTargetFloor ? '▲' : '▼';
+      host.vsFloorText.textContent = ctx.canUseEmergencyStairs
+        ? `🛗 호출 대기 ${dir} ${ctx.elevatorCurrentFloor}F → ${ctx.elevatorTargetFloor}F · 🏃 비상계단 하강 가능`
+        : `🛗 엘리베이터 호출 중 ${dir} ${ctx.elevatorCurrentFloor}F → ${ctx.elevatorTargetFloor}F`;
+    } else {
+      host.vsFloorText.textContent = `🏃 비상계단 이동 · ${ctx.elevatorTargetFloor}F (${targetM.order.unitNumber})`;
+    }
     host.vsStaminaVal.textContent = stPct < 20 ? `😮‍💨 숨참 (${stPct}%)` : `체력 ${stPct}%`;
     host.vsStaminaFill.style.width = `${stPct}%`;
     host.vsStaminaFill.className = stPct < 25 ? 'vs-fill danger' : stPct < 55 ? 'vs-fill warn' : 'vs-fill';

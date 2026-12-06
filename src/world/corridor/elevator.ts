@@ -1,5 +1,10 @@
-/** Apartment elevator: LED floor display, cabin / door checks and the ride up / down */
+/** Apartment elevator: LED floor display, cabin / door checks, peak wait, emergency stairs and rides */
 import type { CorridorRoom } from '../CorridorRoom';
+import {
+  EXIT_CALL_SEC_PER_FLOOR,
+  canUseEmergencyStairs,
+  computeExitCallStartFloor,
+} from './elevatorRush';
 
 /** Redraws the live glowing red/amber LED floor indicator inside & outside the 3D apartment elevator */
 /** @internal corridor/* */
@@ -36,23 +41,76 @@ export function isElevatorDoorsOpen(host: CorridorRoom): boolean {
 
 /** Player presses floor button inside the 3D elevator cabin at 1F -> doors close, rides up to target floor! */
 export function startElevatorRideUp(host: CorridorRoom): boolean {
-  if (host.isVillaMode || host.elevatorPhase !== 'idle_1f') return false;
+  if (host.isVillaMode) return false;
+  if (host.elevatorPhase !== 'idle_1f' && host.elevatorPhase !== 'doors_open_1f') return false;
   host.elevatorPhase = 'moving_up';
   host.elevatorStepTimer = 0;
   host.elevDoorOpenTarget = 0;
   host.elevBtnGlowMat.emissiveIntensity = 3.2;
+  host.elevCallBtnMat.emissiveIntensity = 0.35;
   host.redrawElevatorLedDisplay(host.elevatorCurrentFloor, 'up');
   return true;
 }
 
-/** Player presses corridor call button after delivery -> elevator doors slide open! */
-export function openElevatorForExit(host: CorridorRoom): boolean {
-  if (host.isVillaMode) return false;
-  if (host.elevatorPhase === 'doors_open_exit' && host.elevDoorOpenTarget > 0.5) return false;
+/**
+ * Low-floor (2F-4F) emergency stairs shortcut from 1F lobby straight onto the target floor corridor,
+ * skipping the peak-hour elevator wait and ride.
+ */
+export function enterCorridorViaStairs(
+  host: CorridorRoom,
+): { x: number; y: number; z: number; heading: number } | null {
+  if (host.isVillaMode) return null;
+  if (!canUseEmergencyStairs(host.elevatorTargetFloor)) return null;
+  if (host.elevatorPhase !== 'waiting_1f' && host.elevatorPhase !== 'doors_open_1f') return null;
+
+  host.usedEmergencyStairsUp = true;
+  host.elevatorPhase = 'arrived_floor';
+  host.elevatorCurrentFloor = host.elevatorTargetFloor;
+  host.elevatorStepTimer = 0;
+  host.elevDoorOpenCur = 0;
+  host.elevDoorOpenTarget = 0;
+  host.elevDoorL.position.x = -0.46;
+  host.elevDoorR.position.x = 0.46;
+  host.elevCallBtnMat.emissiveIntensity = 0.4;
+  host.targetHighlightRing.visible = true;
+  host.redrawElevatorLedDisplay(host.elevatorTargetFloor, 'idle');
+  return host.stairLandingSpawn;
+}
+
+/**
+ * Player presses corridor call button after delivery.
+ * - Off-peak & rode the elevator up: doors open immediately ('opened').
+ * - Peak rush OR rode up via emergency stairs: elevator travels from another floor first ('calling').
+ */
+export function openElevatorForExit(
+  host: CorridorRoom,
+  isPeak = host.isPeakElevatorRush,
+): 'opened' | 'calling' | null {
+  if (host.isVillaMode) return null;
+  if (host.elevatorPhase === 'calling_exit') return null;
+  if (host.elevatorPhase === 'doors_open_exit' && host.elevDoorOpenTarget > 0.5) return null;
+
+  const startFloor = computeExitCallStartFloor(
+    host.elevatorTargetFloor,
+    isPeak,
+    host.usedEmergencyStairsUp,
+    host.elevatorSeedKey,
+  );
+  if (startFloor !== host.elevatorTargetFloor) {
+    host.elevatorCurrentFloor = startFloor;
+    host.elevatorPhase = 'calling_exit';
+    host.elevatorStepTimer = 0;
+    host.elevatorWaitSecPerFloor = EXIT_CALL_SEC_PER_FLOOR;
+    host.elevDoorOpenTarget = 0;
+    host.elevCallBtnMat.emissiveIntensity = 2.8;
+    host.redrawElevatorLedDisplay(startFloor, startFloor < host.elevatorTargetFloor ? 'up' : 'down');
+    return 'calling';
+  }
+
   host.elevatorPhase = 'doors_open_exit';
   host.elevDoorOpenTarget = 1;
   host.elevCallBtnMat.emissiveIntensity = 2.8;
-  return true;
+  return 'opened';
 }
 
 /** Player presses 1F button inside the 3D elevator cabin -> doors close, rides down to 1F! */

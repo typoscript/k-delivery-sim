@@ -120,7 +120,59 @@ export function buildApartmentCorridor(host: CorridorRoom): void {
   });
   const callBtn = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.32, 0.06), host.elevCallBtnMat);
   callBtn.position.set(1.32, 1.15, -length / 2 + 0.05);
-  host.aptGroup.add(frameL, frameR, frameTop, host.elevDoorL, host.elevDoorR, elevCorridorLed, callBtn);
+
+  // Korean Apartment Emergency Stairs Fire Door (비상계단 방화문) on left of elevator (x = -1.92, z = -8.0)
+  const stairX = -1.92;
+  const stairZ = -length / 2 + 0.04;
+  const stairFrame = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.26, 0.1), frameMat);
+  stairFrame.position.set(stairX, 1.13, stairZ);
+  const stairDoorPanel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.94, 2.16, 0.08),
+    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.52, metalness: 0.38 }),
+  );
+  stairDoorPanel.position.set(stairX, 1.08, stairZ + 0.03);
+  const stairPushBar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.08), steelMat);
+  stairPushBar.position.set(stairX, 1.0, stairZ + 0.09);
+  const stairPlaque = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.56, 0.3),
+    new THREE.MeshBasicMaterial({
+      map: createPlaqueTexture('비상계단\n2~4층 이용', '#065f46', '#d1fae5', 256),
+    }),
+  );
+  stairPlaque.position.set(stairX, 1.58, stairZ + 0.075);
+
+  // Overhead illuminated green EXIT / 비상계단 sign (brighter on 2F-4F, dimmer on 5F+)
+  host.stairSignMat = new THREE.MeshStandardMaterial({
+    color: 0x10b981,
+    emissive: 0x10b981,
+    emissiveIntensity: 1.4,
+    roughness: 0.3,
+  });
+  const stairSignBox = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.08), host.stairSignMat);
+  stairSignBox.position.set(stairX, 2.46, stairZ + 0.04);
+  const stairSignFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.62, 0.19),
+    new THREE.MeshBasicMaterial({
+      map: createPlaqueTexture('🏃 비상계단', '#047857', '#ecfdf5', 256),
+    }),
+  );
+  stairSignFace.position.set(stairX, 2.46, stairZ + 0.085);
+
+  host.aptGroup.add(
+    frameL,
+    frameR,
+    frameTop,
+    host.elevDoorL,
+    host.elevDoorR,
+    elevCorridorLed,
+    callBtn,
+    stairFrame,
+    stairDoorPanel,
+    stairPushBar,
+    stairPlaque,
+    stairSignBox,
+    stairSignFace,
+  );
 
   // Walkable 3D Elevator Cabin Enclosure (x in [-1.14, 1.14], z in [-10.4, -8.0], h = 2.62)
   const cabinW = 2.28;

@@ -4,6 +4,11 @@ import * as THREE from 'three';
 import { InteriorStyle, pickInteriorStyle } from '../interiorThemes';
 import { ResidenceKind, clamp } from '../../types';
 import {
+  PEAK_ELEVATOR_WAIT_SEC_PER_FLOOR,
+  canUseEmergencyStairs,
+  computePeakWaitStartFloor,
+} from './elevatorRush';
+import {
   APT_LIGHT_INTENSITY,
   APT_PROP_SLOTS,
   VILLA_PROP_SLOTS,
@@ -103,6 +108,7 @@ export function configureForUnit(
   targetUnitNumber: string,
   residenceKind: ResidenceKind = 'apartment',
   building?: { id: string; name: string },
+  isPeak = false,
 ): void {
   host.isVillaMode = residenceKind === 'walkup_villa';
   host.aptGroup.visible = !host.isVillaMode;
@@ -165,22 +171,28 @@ export function configureForUnit(
     const unitIdx = clamp(unitNum - 1, 0, 3);
     host.targetDoorIndex = unitIdx;
 
-    // Reset real 3D Apartment Elevator Cabin at 1F ready to ride up to target floor!
+    // Reset real 3D Apartment Elevator Cabin (off-peak: inside cabin at 1F; peak rush: waiting in 1F lobby!)
     host.elevatorTargetFloor = clamp(floor, 2, 20);
-    host.elevatorCurrentFloor = 1;
-    host.elevatorPhase = 'idle_1f';
+    host.isPeakElevatorRush = isPeak;
+    host.usedEmergencyStairsUp = false;
+    host.elevatorSeedKey = `${building?.id ?? 'apt'}:${targetUnitNumber}`;
+    const startFloor = computePeakWaitStartFloor(isPeak, host.elevatorSeedKey);
+    host.elevatorCurrentFloor = startFloor;
+    host.elevatorPhase = startFloor > 1 ? 'waiting_1f' : 'idle_1f';
     host.elevatorStepTimer = 0;
     const floorsDelta = Math.max(1, host.elevatorTargetFloor - 1);
     // Total ride time smoothly scaled between ~2.0s (low floors) and ~3.4s (high floors)
     host.elevatorSecPerFloor = clamp(2.8 / floorsDelta, 0.18, 0.55);
+    host.elevatorWaitSecPerFloor = PEAK_ELEVATOR_WAIT_SEC_PER_FLOOR;
     host.elevDoorOpenCur = 0;
     host.elevDoorOpenTarget = 0;
     host.elevRideVibeY = 0;
     host.elevDoorL.position.x = -0.46;
     host.elevDoorR.position.x = 0.46;
     host.elevBtnGlowMat.emissiveIntensity = 0.3;
-    host.elevCallBtnMat.emissiveIntensity = 0.4;
-    host.redrawElevatorLedDisplay(1, 'idle');
+    host.elevCallBtnMat.emissiveIntensity = startFloor > 1 ? 2.4 : 0.4;
+    host.stairSignMat.emissiveIntensity = canUseEmergencyStairs(host.elevatorTargetFloor) ? 1.9 : 0.25;
+    host.redrawElevatorLedDisplay(startFloor, startFloor > 1 ? 'down' : 'idle');
 
     for (let i = 0; i < doors.length; i++) {
       doors[i].doorPivot.rotation.y = 0;
@@ -207,5 +219,5 @@ export function configureForUnit(
   host.npcGroup.rotation.set(0, 0, 0);
 
   host.targetHighlightRing.position.set(target.matX, target.y + 0.032, target.matZ);
-  host.targetHighlightRing.visible = true;
+  host.targetHighlightRing.visible = host.isVillaMode || host.elevatorPhase !== 'waiting_1f';
 }

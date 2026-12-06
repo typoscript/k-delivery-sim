@@ -6,7 +6,12 @@ import type { InteractEnv } from './interact/interactEnv';
 import { interactServiceStations } from './interact/serviceStations';
 import { interactInCorridor } from './interact/corridorInteract';
 import { interactOutdoors } from './interact/outdoorInteract';
-import { enterElevatorToCorridor as enterCorridorFn, exitCorridorToStreet as exitCorridorFn, pickupWrongDoorBag } from './flow/corridorFlow';
+import {
+  enterElevatorToCorridor as enterCorridorFn,
+  exitCorridorToStreet as exitCorridorFn,
+  pickupWrongDoorBag,
+  useEmergencyStairsUp as useEmergencyStairsUpFn,
+} from './flow/corridorFlow';
 import {
   finalizeCorridorSettlement as finalizeSettlementFn,
   handleRiversideHandoff as riversideHandoffFn,
@@ -53,7 +58,8 @@ export function createDeliveryFlow(ctx: GameContext, deps: DeliveryFlowDeps) {
   };
 
   const enterElevatorToCorridor = (missionId: string) => enterCorridorFn(ctx, missionId);
-  const exitCorridorToStreet = () => exitCorridorFn(ctx);
+  const useEmergencyStairsUp = () => useEmergencyStairsUpFn(ctx);
+  const exitCorridorToStreet = (viaEmergencyStairs = false) => exitCorridorFn(ctx, viaEmergencyStairs);
   const finalizeCorridorSettlement = () => finalizeSettlementFn(ctx, state);
   const handleTakeDeliveryPhoto = () => takeDeliveryPhoto(ctx, state);
   const handlePickupWrongDoorBag = () => pickupWrongDoorBag(ctx);
@@ -70,6 +76,7 @@ export function createDeliveryFlow(ctx: GameContext, deps: DeliveryFlowDeps) {
     isPlayerNearCargoBox,
     playerHasPhonePhysically,
     enterElevatorToCorridor,
+    useEmergencyStairsUp,
     exitCorridorToStreet,
     finalizeCorridorSettlement,
     handleTakeDeliveryPhoto,
@@ -153,6 +160,7 @@ export function createDeliveryFlow(ctx: GameContext, deps: DeliveryFlowDeps) {
     isPlayerNearCargoBox,
     playerHasPhonePhysically,
     enterElevatorToCorridor,
+    useEmergencyStairsUp,
     exitCorridorToStreet,
     finalizeCorridorSettlement,
     handleTakeDeliveryPhoto,

@@ -11,19 +11,29 @@ import {
 import { buildApartmentCorridor } from './corridor/apartmentCorridor';
 import { buildWalkupVillaStairwell } from './corridor/villaStairwell';
 
+import {
+  PEAK_ELEVATOR_WAIT_SEC_PER_FLOOR,
+  canUseEmergencyStairs as canUseEmergencyStairsFn,
+} from './corridor/elevatorRush';
+
 export const CORRIDOR_ORIGIN_Y = -500;
 
 export type ElevatorPhase =
+  | 'waiting_1f' // Peak-hour 1F lobby: elevator busy on upper floor, descending -> 1F (or take 2F-4F stairs!)
+  | 'doors_open_1f' // Peak-hour 1F lobby: elevator arrived at 1F, doors open -> step into cabin & press [E]
   | 'idle_1f' // Standing inside 3D elevator cabin at 1F -> press [E] to push target floor button!
   | 'moving_up' // Doors closed, motor humming, LED floor ticking 1F -> targetFloor!
   | 'arrived_floor' // Arrived on target floor, doors slide open -> walk out into corridor!
-  | 'doors_open_exit' // Delivery complete, called elevator -> doors open to step back into cabin!
+  | 'calling_exit' // Delivery complete, called elevator -> traveling from another floor to targetFloor!
+  | 'doors_open_exit' // Delivery complete, elevator arrived -> doors open to step back into cabin!
   | 'moving_down'; // Doors closed, riding down targetFloor -> 1F!
 
 export interface ElevatorEvents {
   onFloorTick?: (floor: number) => void;
   onDoorSlide?: (opening: boolean) => void;
+  onArrivedWaitingLobby?: () => void;
   onArrivedTargetFloor?: (floor: number) => void;
+  onExitElevatorArrived?: (floor: number) => void;
   onArrivedGroundFloor?: () => void;
 }
 
@@ -36,6 +46,7 @@ import {
   isInsideElevatorCabin as isInsideElevatorCabinFn,
   isElevatorDoorsOpen as isElevatorDoorsOpenFn,
   startElevatorRideUp as startElevatorRideUpFn,
+  enterCorridorViaStairs as enterCorridorViaStairsFn,
   openElevatorForExit as openElevatorForExitFn,
   startElevatorRideDown as startElevatorRideDownFn,
 } from './corridor/elevator';
@@ -145,10 +156,18 @@ export class CorridorRoom {
   public elevatorPhase: ElevatorPhase = 'idle_1f';
   public elevatorCurrentFloor = 1;
   public elevatorTargetFloor = 14;
+  /** True when the current apartment visit started during lunch / dinner peak rush */
+  public isPeakElevatorRush = false;
+  /** True when the rider bypassed the 1F elevator wait by climbing the 2F-4F emergency stairs */
+  public usedEmergencyStairsUp = false;
   /** @internal corridor/* */
   elevatorStepTimer = 0;
   /** @internal corridor/* */
   elevatorSecPerFloor = 0.25;
+  /** @internal corridor/* */
+  elevatorWaitSecPerFloor = PEAK_ELEVATOR_WAIT_SEC_PER_FLOOR;
+  /** @internal corridor/* */
+  elevatorSeedKey = '';
   /** @internal corridor/* */
   elevDoorOpenCur = 0; // 0 = closed, 1 = fully open
   /** @internal corridor/* */
@@ -162,6 +181,8 @@ export class CorridorRoom {
   /** @internal corridor/* */
   elevCallBtnMat!: THREE.MeshStandardMaterial;
   /** @internal corridor/* */
+  stairSignMat!: THREE.MeshStandardMaterial;
+  /** @internal corridor/* */
   elevLedCanvas!: HTMLCanvasElement;
   /** @internal corridor/* */
   elevLedCtx!: CanvasRenderingContext2D;
@@ -170,9 +191,12 @@ export class CorridorRoom {
   /** @internal corridor/* */
   elevRideVibeY = 0;
 
-  // Player spawns INSIDE the 3D apartment elevator cabin at 1F (facing doors & button panel!)
+  // Player spawns INSIDE the 3D apartment elevator cabin at 1F (off-peak) or in front of doors in 1F lobby (peak!)
   public readonly elevatorSpawn = { x: 0, y: CORRIDOR_ORIGIN_Y, z: -9.2, heading: 0 };
+  public readonly lobbyWaitSpawn = { x: 0, y: CORRIDOR_ORIGIN_Y, z: -5.8, heading: Math.PI };
+  public readonly stairLandingSpawn = { x: -1.65, y: CORRIDOR_ORIGIN_Y, z: -6.2, heading: 0 };
   public readonly elevatorTrigger = { x: 0, z: -7.1, radius: 1.9 };
+  public readonly emergencyStairsTrigger = { x: -1.92, z: -7.1, radius: 1.45 };
   public readonly villaSpawn = { x: 0, y: CORRIDOR_ORIGIN_Y, z: -8.6, heading: 0 };
   public readonly villaExitTrigger = { x: 0, z: -9.3, radius: 2.0 };
 
@@ -232,9 +256,24 @@ export class CorridorRoom {
   public configureForUnit(
     targetUnitNumber: string,
     residenceKind: ResidenceKind = 'apartment',
-    building?: { id: string; name: string }
+    building?: { id: string; name: string },
+    isPeak = false,
   ): void {
-    configureForUnitFn(this, targetUnitNumber, residenceKind, building);
+    configureForUnitFn(this, targetUnitNumber, residenceKind, building, isPeak);
+  }
+
+  /** True when this apartment delivery is on a low floor (2F-4F) reachable by the emergency stairs */
+  public canUseEmergencyStairs(): boolean {
+    return !this.isVillaMode && canUseEmergencyStairsFn(this.elevatorTargetFloor);
+  }
+
+  /** True when standing in front of the green emergency stair door beside the apartment elevator */
+  public isNearEmergencyStairs(px: number, pz: number): boolean {
+    if (this.isVillaMode || px > -0.95) return false;
+    return (
+      Math.hypot(px - this.emergencyStairsTrigger.x, pz - this.emergencyStairsTrigger.z) <=
+      this.emergencyStairsTrigger.radius
+    );
   }
 
   /** Redraws the live glowing red/amber LED floor indicator inside & outside the 3D apartment elevator */
@@ -256,9 +295,14 @@ export class CorridorRoom {
     return startElevatorRideUpFn(this);
   }
 
-  /** Player presses corridor call button after delivery -> elevator doors slide open! */
-  public openElevatorForExit(): boolean {
-    return openElevatorForExitFn(this);
+  /** Low-floor shortcut: climb the emergency stairs from 1F lobby straight onto targetFloor corridor */
+  public enterCorridorViaStairs(): { x: number; y: number; z: number; heading: number } | null {
+    return enterCorridorViaStairsFn(this);
+  }
+
+  /** Player presses corridor call button after delivery -> opens immediately or calls busy elevator! */
+  public openElevatorForExit(isPeak = this.isPeakElevatorRush): 'opened' | 'calling' | null {
+    return openElevatorForExitFn(this, isPeak);
   }
 
   /** Player presses 1F button inside the 3D elevator cabin -> doors close, rides down to 1F! */
@@ -267,7 +311,11 @@ export class CorridorRoom {
   }
 
   public getSpawnPoint(): { x: number; y: number; z: number; heading: number } {
-    return this.isVillaMode ? this.villaSpawn : this.elevatorSpawn;
+    if (this.isVillaMode) return this.villaSpawn;
+    if (this.elevatorPhase === 'waiting_1f' || this.elevatorPhase === 'doors_open_1f') {
+      return this.lobbyWaitSpawn;
+    }
+    return this.elevatorSpawn;
   }
 
   /**
@@ -275,7 +323,12 @@ export class CorridorRoom {
    * behind the player, so respawning inside the cabin would trap them -> drop them in the corridor instead.
    */
   public getRescuePoint(): { x: number; y: number; z: number; heading: number } {
-    if (!this.isVillaMode && this.elevatorPhase === 'arrived_floor') {
+    if (
+      !this.isVillaMode &&
+      (this.elevatorPhase === 'arrived_floor' ||
+        this.elevatorPhase === 'calling_exit' ||
+        this.elevatorPhase === 'doors_open_exit')
+    ) {
       return { x: 0, y: CORRIDOR_ORIGIN_Y, z: -4.6, heading: 0 };
     }
     return this.getSpawnPoint();
@@ -373,18 +426,21 @@ export class CorridorRoom {
     if (this.isVillaMode) {
       return [clamp(x, -2.15, 2.15), clamp(z, -9.4, 12.85)];
     }
+    // While waiting on 1F during peak rush, keep the rider in the 1F elevator/stair lobby (cannot walk down upper unit hallway yet)
+    const maxCorridorZ =
+      this.elevatorPhase === 'waiting_1f' || this.elevatorPhase === 'doors_open_1f' ? -4.5 : 7.4;
     const doorsOpen = this.elevDoorOpenCur > 0.65;
     if (doorsOpen) {
       if (z < -7.45) {
-        return [clamp(x, -0.78, 0.78), clamp(z, -9.95, 7.4)];
+        return [clamp(x, -0.78, 0.78), clamp(z, -9.95, maxCorridorZ)];
       }
-      return [clamp(x, -2.15, 2.15), clamp(z, -9.95, 7.4)];
+      return [clamp(x, -2.15, 2.15), clamp(z, -9.95, maxCorridorZ)];
     }
     // Doors closed: keep player cleanly inside cabin OR inside corridor (no walking through closed steel doors!)
     if (z < -7.95) {
       return [clamp(x, -0.78, 0.78), clamp(z, -9.95, -8.35)];
     }
-    return [clamp(x, -2.15, 2.15), clamp(z, -7.4, 7.4)];
+    return [clamp(x, -2.15, 2.15), clamp(z, -7.4, maxCorridorZ)];
   }
 
   public updateVisual(

@@ -11,9 +11,46 @@ export function updateVisual(
   if (!host.root.visible) return;
   const step = Math.min(1, dt * 5.2);
 
-  // 1. Live 3D Apartment Elevator Ride & Sliding Steel Doors
+  // 1. Live 3D Apartment Elevator Ride, Peak-Hour Call Wait & Sliding Steel Doors
   if (!host.isVillaMode) {
-    if (host.elevatorPhase === 'moving_up') {
+    if (host.elevatorPhase === 'waiting_1f') {
+      host.elevRideVibeY = 0;
+      host.elevatorStepTimer += dt;
+      if (host.elevatorStepTimer >= host.elevatorWaitSecPerFloor) {
+        host.elevatorStepTimer -= host.elevatorWaitSecPerFloor;
+        host.elevatorCurrentFloor = Math.max(1, host.elevatorCurrentFloor - 1);
+        if (host.elevatorCurrentFloor <= 1) {
+          host.elevatorPhase = 'doors_open_1f';
+          host.elevDoorOpenTarget = 1;
+          host.elevCallBtnMat.emissiveIntensity = 0.4;
+          host.redrawElevatorLedDisplay(1, 'idle');
+          events?.onDoorSlide?.(true);
+          events?.onArrivedWaitingLobby?.();
+        } else {
+          host.redrawElevatorLedDisplay(host.elevatorCurrentFloor, 'down');
+          events?.onFloorTick?.(host.elevatorCurrentFloor);
+        }
+      }
+    } else if (host.elevatorPhase === 'calling_exit') {
+      host.elevRideVibeY = 0;
+      host.elevatorStepTimer += dt;
+      if (host.elevatorStepTimer >= host.elevatorWaitSecPerFloor) {
+        host.elevatorStepTimer -= host.elevatorWaitSecPerFloor;
+        const stepDir = host.elevatorCurrentFloor < host.elevatorTargetFloor ? 1 : -1;
+        host.elevatorCurrentFloor += stepDir;
+        if (host.elevatorCurrentFloor === host.elevatorTargetFloor) {
+          host.elevatorPhase = 'doors_open_exit';
+          host.elevDoorOpenTarget = 1;
+          host.elevCallBtnMat.emissiveIntensity = 0.4;
+          host.redrawElevatorLedDisplay(host.elevatorTargetFloor, 'idle');
+          events?.onDoorSlide?.(true);
+          events?.onExitElevatorArrived?.(host.elevatorTargetFloor);
+        } else {
+          host.redrawElevatorLedDisplay(host.elevatorCurrentFloor, stepDir > 0 ? 'up' : 'down');
+          events?.onFloorTick?.(host.elevatorCurrentFloor);
+        }
+      }
+    } else if (host.elevatorPhase === 'moving_up') {
       host.elevRideVibeY = Math.sin(elapsedTime * 34) * 0.0045;
       host.elevatorStepTimer += dt;
       if (host.elevatorStepTimer >= host.elevatorSecPerFloor) {
@@ -24,6 +61,7 @@ export function updateVisual(
           host.elevRideVibeY = 0;
           host.elevDoorOpenTarget = 1;
           host.elevBtnGlowMat.emissiveIntensity = 0.25;
+          host.targetHighlightRing.visible = true;
           host.redrawElevatorLedDisplay(host.elevatorCurrentFloor, 'idle');
           events?.onDoorSlide?.(true);
           events?.onArrivedTargetFloor?.(host.elevatorCurrentFloor);
