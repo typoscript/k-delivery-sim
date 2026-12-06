@@ -55,7 +55,7 @@ import type { AppRefs } from './game/app/appRefs';
 import { dispatchCallbacks } from './game/app/dispatchCallbacks';
 import { modalCallbacks } from './game/app/modalCallbacks';
 import { phoneCallbacks } from './game/app/phoneCallbacks';
-import { GraphicsRuntime } from './game/GraphicsRuntime';
+import { GraphicsRuntime, qualityProfile } from './game/GraphicsRuntime';
 import { runBenchmarkSuite } from './game/BenchmarkSuite';
 import { PerfMonitor } from './game/PerfMonitor';
 
@@ -72,9 +72,9 @@ function resolveAntialias(): boolean {
 }
 const ANTIALIAS = resolveAntialias();
 
-// Renderer
-const renderer = new THREE.WebGLRenderer({ antialias: ANTIALIAS });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Renderer (request discrete GPU on dual-GPU PCs; cap initial pixel ratio to 1080p)
+const renderer = new THREE.WebGLRenderer({ antialias: ANTIALIAS, powerPreference: 'high-performance' });
+renderer.setPixelRatio(qualityProfile('high', window.devicePixelRatio, window.innerHeight).maxPixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -353,6 +353,7 @@ const pressed = installKeyboardInput(gameCtx, {
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  graphics.onResize();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 

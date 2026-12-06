@@ -1,4 +1,4 @@
-import { InputActivity, targetFps } from './PowerSaver';
+import { FramePacer, InputActivity, targetFps } from './PowerSaver';
 import { BusLaneWatch, SchoolZoneWatch } from './specialLanes';
 import { ParkingWatch, type ParkSpot } from './parkingEnforcement';
 import { GraphicsRuntime } from './GraphicsRuntime';
@@ -127,8 +127,10 @@ export function startGameLoop(ctx: GameContext, hooks: GameLoopHooks): void {
     const st = world.streamingStats;
     const p = playerCtrl.state;
     const g = hooks.graphics;
+    const renderW = Math.round(window.innerWidth * g.pixelRatio);
+    const renderH = Math.round(window.innerHeight * g.pixelRatio);
     const gfx = {
-      해상도: `${g.pixelRatio.toFixed(2)}x${g.autoResolution ? ' (자동)' : ''}`,
+      해상도: `${renderW}×${renderH} (${g.pixelRatio.toFixed(2)}x${g.autoResolution ? ' 자동' : ''})`,
       목표fps: currentTargetFps < MAX_FPS ? `${currentTargetFps} (절전)` : `${currentTargetFps}`,
       그림자: g.profile.shadows ? `${g.profile.shadowMapSize}px/${g.profile.shadowInterval}f` : '끔',
     };
@@ -138,9 +140,9 @@ export function startGameLoop(ctx: GameContext, hooks: GameLoopHooks): void {
   });
   (window as unknown as { __perf: PerfMonitor }).__perf = perf;
   const loop: LoopState = { roadProximity, sidewalkMonitor, wrongWayMonitor, parkingWatch: new ParkingWatch(), parkSpotAt: null, hasRidden: false, schoolZoneWatch: new SchoolZoneWatch(), busLaneWatch: new BusLaneWatch(), riderAlerts, safeStops, nearSignalIds, issuePatrolTicket, NEUTRAL_SCOOTER_INPUT, perf, wadingHintShown: false, windHintShown: false, iceTipShown: false };
-  // 60fps cap: on 120Hz (ProMotion) / 144Hz displays rAF fires 2x+ as often; skipping the extra
-  // callbacks roughly halves GPU/CPU load (and laptop heat) with no visible difference.
-  // 1.5ms of slack so a 60Hz display's slightly early callbacks are never dropped.
+  // 60fps cap: phase-accumulating pacer keeps 60fps on 60/75/120/144/165/240Hz displays without
+  // dropping 144Hz to 48fps or 75Hz to 37.5fps while still skipping redundant high-Hz callbacks.
+  const pacer = new FramePacer();
   let lastFrameAt = -Infinity;
   // Idle / menu power saving: 30fps while nothing needs 60 (decided at the end of each frame)
   const activity = new InputActivity();
@@ -153,7 +155,7 @@ export function startGameLoop(ctx: GameContext, hooks: GameLoopHooks): void {
     requestAnimationFrame(animate);
     // Fresh input while power-saving -> render at the 60fps pace right away (no 33ms wait)
     const pace = activity.secondsSince(now) < 0.1 ? MAX_FPS : currentTargetFps;
-    if (now - lastFrameAt < 1000 / pace - 1.5) return;
+    if (!pacer.shouldRender(now, pace)) return;
     const frameIntervalMs = lastFrameAt > 0 ? now - lastFrameAt : 16.7;
     lastFrameAt = now;
     perf.beginFrame(now);

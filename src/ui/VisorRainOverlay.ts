@@ -45,9 +45,10 @@ export class VisorRainOverlay {
   private resize(): void {
     this.width = window.innerWidth;
     this.height = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    this.canvas.width = Math.floor(this.width * dpr);
-    this.canvas.height = Math.floor(this.height * dpr);
+    // Cap internal canvas height to 1080p so QHD/4K monitors don't multiply 2D overlay fill cost
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5, 1080 / Math.max(1, this.height));
+    this.canvas.width = Math.max(1, Math.floor(this.width * dpr));
+    this.canvas.height = Math.max(1, Math.floor(this.height * dpr));
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 

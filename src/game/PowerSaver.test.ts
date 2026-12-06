@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIVE_FPS, IDLE_SECONDS, POWER_SAVE_FPS, PowerSaveInputs, targetFps } from './PowerSaver';
+import { ACTIVE_FPS, FramePacer, IDLE_SECONDS, POWER_SAVE_FPS, PowerSaveInputs, targetFps } from './PowerSaver';
 
 const base: PowerSaveInputs = {
   enabled: true,
@@ -33,5 +33,49 @@ describe('power saving frame rate', () => {
   it('keeps 60fps in photo mode and when the setting is off', () => {
     expect(targetFps({ ...base, photoMode: true, menuOpen: true, secondsSinceInput: 99 })).toBe(ACTIVE_FPS);
     expect(targetFps({ ...base, enabled: false, menuOpen: true, secondsSinceInput: 99 })).toBe(ACTIVE_FPS);
+  });
+});
+
+function measureFps(displayHz: number, capFps: number, seconds = 2): number {
+  const pacer = new FramePacer();
+  const totalTicks = Math.round(displayHz * seconds);
+  let rendered = 0;
+  for (let i = 0; i < totalTicks; i++) {
+    const now = (i * 1000) / displayHz;
+    if (pacer.shouldRender(now, capFps)) rendered++;
+  }
+  return rendered / seconds;
+}
+
+describe('FramePacer across display refresh rates', () => {
+  it.each([60, 59.94, 60.2, 75, 100, 120, 144, 165, 240])(
+    'maintains ~60fps on a %sHz display (no 48fps/37.5fps drop)',
+    (hz) => {
+      const fps = measureFps(hz, ACTIVE_FPS);
+      expect(fps).toBeGreaterThanOrEqual(59);
+      expect(fps).toBeLessThanOrEqual(61);
+    },
+  );
+
+  it.each([60, 75, 120, 144, 165, 240])('maintains ~30fps power-save pace on a %sHz display', (hz) => {
+    const fps = measureFps(hz, POWER_SAVE_FPS);
+    expect(fps).toBeGreaterThanOrEqual(29.5);
+    expect(fps).toBeLessThanOrEqual(30.5);
+  });
+
+  it('wakes up immediately when switching from 30fps back to 60fps', () => {
+    const pacer = new FramePacer();
+    expect(pacer.shouldRender(0, 30)).toBe(true);
+    // 17ms later, user input restores 60fps -> renders right away without waiting for 33.3ms
+    expect(pacer.shouldRender(17, 60)).toBe(true);
+  });
+
+  it('does not burst frames after a background tab pause', () => {
+    const pacer = new FramePacer();
+    expect(pacer.shouldRender(0, 60)).toBe(true);
+    // Tab hidden for 5 seconds
+    expect(pacer.shouldRender(5000, 60)).toBe(true);
+    // Next 144Hz tick 6.94ms later must be skipped, not burst
+    expect(pacer.shouldRender(5006.94, 60)).toBe(false);
   });
 });
