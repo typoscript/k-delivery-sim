@@ -1,17 +1,9 @@
-import { GARAGE_VISIT_COUNTER, GarageLevel, garageLevel, repairDebtDueDay, repairLateFee } from './repairCredit';
+import { GARAGE_VISIT_COUNTER, GarageLevel, garageLevel, repairDebtDueDay } from './repairCredit';
 import { DeliveryLocation } from '../types';
 import type { SeasonId } from '../game/seasons';
 import { indexComplexes } from './apartmentRules';
-import { pastWeeks, QUICK_REPLY_COUNTER } from './careerHistory';
-import {
-  CUSTOMER_REPLIES,
-  LATE_ASK_SEC,
-  LATE_REPLIES,
-  Messenger,
-  loadMessengerSave,
-  storeMessengerSave,
-} from './messenger';
-import { getInstructionMeta as instructionMetaOf } from './deliveryTypes';
+import { pastWeeks } from './careerHistory';
+import { Messenger, loadMessengerSave, storeMessengerSave } from './messenger';
 import { DemandPhase, SHIFT_START_MINUTE, demandPhaseAt } from '../game/GameClock';
 import { RoadNavigator } from '../world/RoadNavigator';
 import { ScooterState } from '../vehicle/ScooterPhysics';
@@ -24,13 +16,9 @@ import {
   getRiderTier,
   getUpgradeEffects,
   loadRiderCareer,
-  saveRiderCareer,
 } from './RiderCareer';
 import {
-  SAFE_STOP_COUNTER,
   VIOLATION_COUNTER,
-  SAFE_STOP_RATING_DAILY_MAX,
-  SAFE_STOP_RATING_GAIN,
   SHIFT_LEDGER_KEYS,
   ShiftGoalSpec,
   ShiftGoalStatus,
@@ -113,26 +101,17 @@ import {
   weekOfDay,
   weekSummary,
 } from './careerHistory';
-import { CrashSeverity, applyCrashToCargo, applySpeedBumpToCargo, createCustomerChatEvent, stepFoodCondition } from './cargoCare';
+import { CrashSeverity, applyCrashToCargo, applySpeedBumpToCargo, stepFoodCondition } from './cargoCare';
 
 import { ShiftProgress } from './shiftProgress';
 import { RiderRecords } from './riderRecords';
-import {
-  WeekGoalSpec,
-  WeekGoalStatus,
-  rotatingWeekGoalIds,
-  weekGoalStatuses,
-  weekGoalsFor,
-  weekGoalsFromIds,
-} from './weeklyGoals';
+import { WeekGoalSpec, WeekGoalStatus, weekGoalStatuses } from './weeklyGoals';
 
-import { buildDailyLedger, pickShiftLedger } from './dailyLedger';
-
+import { buildDailyLedger } from './dailyLedger';
 
 import {
   awardDueGoals as awardDueGoalsFn,
   clockOut as clockOutFn,
-  historyWithToday as historyWithTodayFn,
 } from './shiftClose';
 
 import {
@@ -145,9 +124,7 @@ import {
   takeAvailableOrderByRival as takeAvailableOrderByRivalFn,
 } from './orderBoard';
 
-import {
-  completePhotoSettlement as completePhotoSettlementFn,
-} from './photoSettlement';
+import { completePhotoSettlement as completePhotoSettlementFn } from './photoSettlement';
 
 import {
   applyTrafficTicket as applyTrafficTicketFn,
@@ -156,10 +133,36 @@ import {
   recordFuelExpense as recordFuelExpenseFn,
   recordRepairExpense as recordRepairExpenseFn,
   recordConvenienceExpense as recordConvenienceExpenseFn,
+  recordGarageVisit as recordGarageVisitFn,
+  repairOnCredit as repairOnCreditFn,
+  applyRepairLateFee as applyRepairLateFeeFn,
+  repayRepairDebt as repayRepairDebtFn,
 } from './finesAndExpenses';
 
-/** Trust rating lost for soaking pedestrians from a puddle */
-export const PUDDLE_SPLASH_RATING_PENALTY = 0.1;
+import {
+  PUDDLE_SPLASH_RATING_PENALTY,
+  adjustRiderRating as adjustRiderRatingFn,
+  awardBonus as awardBonusFn,
+  buyUpgrade as buyUpgradeFn,
+  collectNewlyMetWeekGoals as collectNewlyMetWeekGoalsFn,
+  getWeekGoalsLive as getWeekGoalsLiveFn,
+  penalizePuddleSplash as penalizePuddleSplashFn,
+  persistCareer as persistCareerFn,
+  recordSafeStop as recordSafeStopFn,
+  weekGoalSpecs as weekGoalSpecsFn,
+} from './careerSync';
+
+import {
+  clockLabelOf,
+  postOrderAssigned as postOrderAssignedFn,
+  postSettlementReview as postSettlementReviewFn,
+  postShopMessage as postShopMessageFn,
+  replyToChat as replyToChatFn,
+  stepCustomerChatEvents as stepCustomerChatEventsFn,
+  stepMissionTimers as stepMissionTimersFn,
+} from './deliveryMessenger';
+
+export { PUDDLE_SPLASH_RATING_PENALTY };
 
 
 export class DeliveryManager {
@@ -238,7 +241,8 @@ export class DeliveryManager {
   orderSeq = 1;
 
   /** Week goals already announced (see collectNewlyMetWeekGoals) */
-  private weekGoalsSeen: { week: number; ids: Set<string> } = { week: 0, ids: new Set() };
+  /** @internal split modules */
+  weekGoalsSeen: { week: number; ids: Set<string> } = { week: 0, ids: new Set() };
 
   /** Cached / throttled route plan (recomputed when missions change or the rider moves or turns) */
   private readonly routePlanner = new MissionRoutePlanner();
@@ -276,14 +280,12 @@ export class DeliveryManager {
 
   /** Splashed pedestrians from a puddle: trust rating -0.1 (rude riding, like a near miss) */
   public penalizePuddleSplash(): number {
-    const before = this.riderRating;
-    this.riderRating = Math.max(0, Math.round((this.riderRating - PUDDLE_SPLASH_RATING_PENALTY) * 10) / 10);
-    this.persistCareer();
-    return Math.round((before - this.riderRating) * 10) / 10;
+    return penalizePuddleSplashFn(this);
   }
 
   /** Set once a backup was loaded: nothing of this session may overwrite it before the reload */
-  private savesFrozen = false;
+  /** @internal split modules */
+  savesFrozen = false;
 
   /** Stops every save of this session (career, chats) - a loaded backup must survive the reload */
   public freezeSaves(): void {
@@ -292,31 +294,7 @@ export class DeliveryManager {
   }
 
   public persistCareer(): void {
-    if (this.savesFrozen) return;
-    this.career.walletBalance = Math.round(this.totalEarnings);
-    if (this.repairDebt > 0) {
-      this.career.repairDebt = this.repairDebt;
-      this.career.repairDebtSince = this.repairDebtSince;
-    } else {
-      delete this.career.repairDebt;
-      delete this.career.repairDebtSince;
-    }
-    this.career.lifetimeCompleted = this.lifetimeCompleted;
-    this.career.riderRating = Math.round(this.riderRating * 10) / 10;
-    this.career.shift = {
-      day: this.shiftDay,
-      clockMinute: Math.floor(this.shiftClockMinute),
-      counters: { ...this.progress.counters },
-      claimed: [...this.progress.claimed],
-      ledger: this.ledgerSnapshot(),
-      rotatingGoals: this.progress.rotatingGoalIds(this.shiftDay),
-    };
-    this.weekGoalSpecs(); // pins the current week's goals (a new week pins its own)
-    saveRiderCareer(this.career);
-  }
-
-  private ledgerSnapshot(): ShiftLedger {
-    return pickShiftLedger(this);
+    persistCareerFn(this);
   }
 
   /** @internal split modules */
@@ -349,56 +327,24 @@ export class DeliveryManager {
     return weekGoalStatuses(this.getWeekSummary(), this.weekGoalSpecs());
   }
 
-  /**
-   * This week's goals counting today's work so far: what the week-end clock-out would pay if today ended now.
-   * The phone shows these while riding; getWeekGoals() is finished days only.
-   */
+  /** This week's goals counting today's work so far (shown in the phone while riding) */
   public getWeekGoalsLive(): WeekGoalStatus[] {
-    const w = weekSummary(historyWithTodayFn(this), this.shiftDay);
-    return weekGoalStatuses(w, this.weekGoalSpecs(), w.lastDay - this.shiftDay);
+    return getWeekGoalsLiveFn(this);
   }
 
-  /**
-   * Week goals met for the first time since the last call (toast once per goal and week). Goals already met when a
-   * save is loaded are not announced again; a week that starts during play announces everything it meets.
-   */
+  /** Week goals met for the first time since the last call (toast once per goal and week) */
   public collectNewlyMetWeekGoals(): WeekGoalStatus[] {
-    const week = weekOfDay(this.shiftDay);
-    if (this.weekGoalsSeen.week !== week) this.weekGoalsSeen = { week, ids: new Set() };
-    const fresh = this.getWeekGoalsLive().filter((g) => g.met && !this.weekGoalsSeen.ids.has(g.id));
-    for (const g of fresh) this.weekGoalsSeen.ids.add(g.id);
-    return fresh;
+    return collectNewlyMetWeekGoalsFn(this);
   }
 
-  /**
-   * The rider stopped (red light) or slowed down (pedestrian) after a warning: counts toward the safe-stop goal
-   * (paid right away when it completes) and gives back a little rider rating, a few times a day.
-   */
+  /** Rider stopped / slowed after a warning: counts toward safe-stop goal and restores trust rating */
   public recordSafeStop(): { count: number; ratingGain: number; newRating: number; goals: ShiftGoalSpec[]; bonus: number } {
-    this.progress.bump(SAFE_STOP_COUNTER);
-    const count = this.progress.counters[SAFE_STOP_COUNTER] ?? 0;
-    let ratingGain = 0;
-    if (count <= SAFE_STOP_RATING_DAILY_MAX && this.riderRating < 5) {
-      const next = Math.min(5, Math.round((this.riderRating + SAFE_STOP_RATING_GAIN) * 10) / 10);
-      ratingGain = Math.round((next - this.riderRating) * 10) / 10;
-      this.riderRating = next;
-    }
-    const { goals, bonus } = this.awardDueGoals('delivery');
-    this.persistCareer();
-    return { count, ratingGain, newRating: this.riderRating, goals, bonus };
+    return recordSafeStopFn(this);
   }
 
-  /**
-   * This week's goals: pinned in the career save the first time the week's goals are needed, so goals added or
-   * reordered in an update never change a week in progress (a pinned goal that no longer exists: drawn again).
-   */
+  /** This week's goals (pinned in career save the first time the week's goals are needed) */
   public weekGoalSpecs(week = weekOfDay(this.shiftDay)): WeekGoalSpec[] {
-    const pin = this.career.weekGoals;
-    const pinned = pin && pin.week === week ? weekGoalsFromIds(pin.ids) : null;
-    if (pinned) return pinned;
-    const goals = weekGoalsFor(week);
-    this.career.weekGoals = { week, ids: rotatingWeekGoalIds(goals) };
-    return goals;
+    return weekGoalSpecsFn(this, week);
   }
 
   /** Traffic violations today (speeding / red light / sidewalk riding) */
@@ -450,13 +396,7 @@ export class DeliveryManager {
   }
 
   public buyUpgrade(id: UpgradeId, cost: number): boolean {
-    if (this.hasUpgrade(id)) return false;
-    const rounded = Math.max(0, Math.round(cost / 100) * 100);
-    this.career.upgrades.push(id);
-    this.upgradeExpense += rounded;
-    this.totalEarnings -= rounded;
-    this.persistCareer();
-    return true;
+    return buyUpgradeFn(this, id, cost);
   }
 
   public getShopPickupCount(shopId: string): number {
@@ -623,130 +563,35 @@ export class DeliveryManager {
 
   public acceptOrder(orderId: string): DeliveryOrder | null {
     const o = acceptOrderFn(this, orderId);
-    if (o) this.postOrderAssigned(o);
+    if (o) postOrderAssignedFn(this, o);
     return o;
   }
 
   /** Accepts 1 (SINGLE) or 2 (ALTTLE_BUNDLE) orders simultaneously from OrderDispatchManager */
   public acceptDispatchedOffer(orders: DeliveryOrder[]): boolean {
     const ok = acceptDispatchedOfferFn(this, orders);
-    if (ok) for (const o of orders) this.postOrderAssigned(o);
+    if (ok) for (const o of orders) postOrderAssignedFn(this, o);
     return ok;
   }
 
   /** Game clock "HH:MM" for messenger timestamps */
   public clockLabel(): string {
-    const m = ((Math.floor(this.shiftClockMinute) % 1440) + 1440) % 1440;
-    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  }
-
-  /** Messenger: the customer's chat opens when an order is assigned to the rider */
-  private postOrderAssigned(o: DeliveryOrder): void {
-    const time = this.clockLabel();
-    const chat = { kind: 'customer' as const, title: `${o.customer.name} ${o.unitNumber}`, icon: '🙋', missionId: o.id };
-    this.messenger.post(`c:${o.id}`, chat, {
-      from: 'system',
-      text: `🛵 [#${o.orderNumber}] ${o.shop.name} → ${o.customer.name} ${o.unitNumber} 배정 · ${o.menuName}`,
-      time,
-    });
-    this.messenger.post(`c:${o.id}`, chat, {
-      from: 'them',
-      text: `요청사항: ${instructionMetaOf(o.deliveryInstruction).detailText} 감사합니다!`,
-      time,
-    });
-    // regulars say hello; on rainy / snowy days some customers worry about the rider
-    if (o.regularCustomer) {
-      this.messenger.post(`c:${o.id}`, chat, { from: 'them', text: '또 뵙네요 😊 늘 빠르게 와주셔서 감사해요!', time });
-    } else if ((this.isWeatherRaining || this.isWeatherSnowing) && o.orderNumber.charCodeAt(o.orderNumber.length - 1) % 2 === 0) {
-      this.messenger.post(`c:${o.id}`, chat, {
-        from: 'them',
-        text: this.isWeatherSnowing ? '눈길 미끄러우니 천천히 오세요 ❄️' : '비 오는데 조심히 오세요 ☔',
-        time,
-      });
-    }
+    return clockLabelOf(this.shiftClockMinute);
   }
 
   /** Messenger: a message from the order's shop */
   public postShopMessage(m: ActiveMission, text: string): void {
-    this.messenger.post(
-      `s:${m.order.shop.id}`,
-      { kind: 'shop', title: m.order.shop.name, icon: m.order.shop.emoji },
-      { from: 'them', text, time: this.clockLabel() },
-    );
+    postShopMessageFn(this, m, text);
   }
 
-  /**
-   * The rider answers a customer's message with a quick reply (messenger app). Answering a mid-ride request before
-   * the delivery earns the 빠른 답장 tip at the settlement. Returns false when that reply is not offered.
-   */
+  /** Rider answers a customer's message with a quick reply (messenger app) */
   public replyToChat(threadId: string, replyId: string): boolean {
-    const t = this.messenger.reply(threadId, replyId, this.clockLabel());
-    if (!t) return false;
-    const m = t.missionId ? this.getMissionById(t.missionId) : null;
-    if (m) {
-      // an apology for running late softens the review; answering a request earns the 빠른 답장 tip
-      if (LATE_REPLIES.some((r) => r.id === replyId)) m.lateApologized = true;
-      else {
-        m.chatReplied = true;
-        this.progress.bump(QUICK_REPLY_COUNTER);
-      }
-    }
-    return true;
+    return replyToChatFn(this, threadId, replyId);
   }
 
   /** Steps active mission delivery countdowns & peak-time cooking delay timers */
   public stepTimers(dt: number, onCookingReady?: (mission: ActiveMission) => void): void {
-    for (const m of this.activeMissions) {
-      if (m.phase === 'corridor_exit') continue;
-      m.remainingTimeSec = Math.max(0, m.remainingTimeSec - dt);
-      // running late: the customer asks where the food is (once)
-      if (!m.lateAsked && m.pickedUp && m.remainingTimeSec < LATE_ASK_SEC && m.phase !== 'photo_mode') {
-        m.lateAsked = true;
-        const o = m.order;
-        this.messenger.post(
-          `c:${o.id}`,
-          { kind: 'customer', title: `${o.customer.name} ${o.unitNumber}`, icon: '🙋', missionId: o.id },
-          { from: 'them', text: '언제 오세요? 시간이 거의 다 됐어요 😥', time: this.clockLabel() },
-          LATE_REPLIES,
-        );
-      }
-
-      if (m.phase === 'cooking_wait') {
-        m.cookingRemainingSec = Math.max(0, m.cookingRemainingSec - dt);
-        if (m.cookingRemainingSec <= 0) {
-          m.phase = 'pickup_ready';
-          m.cookingRemainingSec = 0;
-          m.readyWaitSec = 0;
-          this.invalidateNavCache();
-          this.messenger.post(
-            `s:${m.order.shop.id}`,
-            { kind: 'shop', title: m.order.shop.name, icon: m.order.shop.emoji },
-            { from: 'them', text: `[#${m.order.orderNumber}] ${m.order.menuName} 조리 완료! 픽업대에 올려뒀어요 🛍️`, time: this.clockLabel() },
-          );
-          if (onCookingReady) {
-            onCookingReady(m);
-          }
-        }
-      } else if (m.phase === 'pickup_ready') {
-        // Food sitting uncollected on the outdoor pickup tray starts slowly cooling after 15s
-        m.readyWaitSec = (m.readyWaitSec ?? 0) + dt;
-        if (m.readyWaitSec > 15) {
-          m.foodTemp = Math.max(0, m.foodTemp - 0.22 * dt);
-        }
-        if (m.readyWaitSec >= 25 && !m.readyCoolWarned) {
-          m.readyCoolWarned = true;
-          this.messenger.post(
-            `s:${m.order.shop.id}`,
-            { kind: 'shop', title: m.order.shop.name, icon: m.order.shop.emoji },
-            {
-              from: 'them',
-              text: `♨️ [#${m.order.orderNumber}] 음식이 픽업대에서 식고 있어요! 어서 수령해 가세요`,
-              time: this.clockLabel(),
-            },
-          );
-        }
-      }
-    }
+    stepMissionTimersFn(this, dt, onCookingReady);
   }
 
   public getCookingMissions(): ActiveMission[] {
@@ -826,12 +671,7 @@ export class DeliveryManager {
     const r = completePhotoSettlementFn(this);
     if (r) {
       this.lastDebtRepaid = this.repayRepairDebt(r.earned);
-      const o = r.order;
-      this.messenger.post(
-        `c:${o.id}`,
-        { kind: 'customer', title: `${o.customer.name} ${o.unitNumber}`, icon: '🙋', missionId: o.id },
-        { from: 'them', text: `${'⭐'.repeat(r.review.stars)} ${r.review.comment}`, time: this.clockLabel() },
-      );
+      postSettlementReviewFn(this, r);
     }
     return r;
   }
@@ -846,24 +686,12 @@ export class DeliveryManager {
 
   /** A repair was done at the shop (paid or on credit): counts toward the garage level */
   public recordGarageVisit(): void {
-    this.progress.bump(GARAGE_VISIT_COUNTER);
-    this.persistCareer();
+    recordGarageVisitFn(this);
   }
 
-  /**
-   * 외상 수리: fixes the scooter now and owes the cost. One credit at a time (none while a debt is open) and the
-   * owed part within the garage level's limit; the wallet pays what it can right away.
-   */
+  /** 외상 수리: fixes the scooter now and owes the remaining cost within the garage level's limit */
   public repairOnCredit(cost: number): 'ok' | 'debt_open' | 'over_limit' | 'nothing' {
-    if (cost <= 0) return 'nothing';
-    if (this.repairDebt > 0) return 'debt_open';
-    const paidNow = Math.max(0, Math.min(cost, Math.floor(this.totalEarnings / 100) * 100));
-    if (cost - paidNow > this.garageLevel.limit) return 'over_limit';
-    if (paidNow > 0) this.recordRepairExpense(paidNow);
-    this.repairDebt = cost - paidNow;
-    this.repairDebtSince = this.shiftDay;
-    this.persistCareer();
-    return 'ok';
+    return repairOnCreditFn(this, cost);
   }
 
   /** Working days left to pay the debt back without a late fee (0 = today is the last day) */
@@ -873,21 +701,12 @@ export class DeliveryManager {
 
   /** At clock-out: an overdue debt grows by the late fee (returned, 0 when none) */
   public applyRepairLateFee(closingDay: number): number {
-    const fee = repairLateFee(this.repairDebt, this.repairDebtSince, closingDay);
-    if (fee > 0) this.repairDebt += fee;
-    return fee;
+    return applyRepairLateFeeFn(this, closingDay);
   }
 
   /** Pays the repair debt back from a settlement's earnings (today's 외상 상환 line) */
   public repayRepairDebt(earned: number): number {
-    if (this.repairDebt <= 0 || earned <= 0) return 0;
-    const pay = Math.min(this.repairDebt, Math.round(earned / 100) * 100);
-    if (pay <= 0) return 0;
-    this.debtRepayExpense += pay;
-    this.totalEarnings -= pay;
-    this.repairDebt -= pay;
-    this.persistCareer();
-    return pay;
+    return repayRepairDebtFn(this, earned);
   }
 
   public finishAfterCorridorExit(): void {
@@ -944,28 +763,9 @@ export class DeliveryManager {
     dt: number,
     inCorridor: boolean,
     isRiding: boolean,
-    onChatEvent: (ev: CustomerChatEvent) => void
+    onChatEvent: (ev: CustomerChatEvent) => void,
   ): void {
-    if (inCorridor || !isRiding) return;
-    const clampedDt = Math.min(dt, 0.05);
-    for (const m of this.activeMissions) {
-      if (m.phase !== 'cargo_loaded' || m.chatEventTriggered || m.chatTriggerDelaySec <= 0) continue;
-      m.chatLoadedElapsedSec += clampedDt;
-      if (m.chatLoadedElapsedSec < m.chatTriggerDelaySec) continue;
-      m.chatEventTriggered = true;
-      const ev = createCustomerChatEvent(m, this.isWeatherRaining || this.isWeatherSnowing);
-      this.invalidateNavCache();
-      const o = m.order;
-      this.messenger.post(
-        `c:${o.id}`,
-        { kind: 'customer', title: `${o.customer.name} ${o.unitNumber}`, icon: '🙋', missionId: o.id },
-        { from: 'them', text: ev.message, time: this.clockLabel() },
-        CUSTOMER_REPLIES,
-      );
-      this.messenger.post(`c:${o.id}`, { kind: 'customer', title: '', icon: '' }, { from: 'system', text: ev.effectBadge, time: this.clockLabel() });
-      onChatEvent(ev);
-      break;
-    }
+    stepCustomerChatEventsFn(this, dt, inCorridor, isRiding, onChatEvent);
   }
 
   /** Applies crash impact damage to ALL food bags currently loaded in the 3 cargo box slots */
@@ -985,19 +785,12 @@ export class DeliveryManager {
 
   /** Credits a special bonus (e.g. 119 ambulance yield, Suwon landmark stamp) directly to today's bonus ledger & wallet */
   public awardBonus(amount: number): number {
-    const rounded = Math.max(0, Math.round(amount / 100) * 100);
-    if (rounded <= 0) return 0;
-    this.missionBonusTotal += rounded;
-    this.totalEarnings += rounded;
-    this.persistCareer();
-    return rounded;
+    return awardBonusFn(this, amount);
   }
 
   /** Adjusts rider trust rating clamped within [0.0, 5.0] */
   public adjustRiderRating(delta: number): number {
-    this.riderRating = Math.max(0, Math.min(5, Math.round((this.riderRating + delta) * 10) / 10));
-    this.persistCareer();
-    return this.riderRating;
+    return adjustRiderRatingFn(this, delta);
   }
 
   /**
