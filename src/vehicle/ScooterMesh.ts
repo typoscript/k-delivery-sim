@@ -11,6 +11,7 @@ import {
 
 
 import { ScooterBuildMats, buildFrontLights, buildRearBody, buildSteeringAssembly } from './scooter/scooterBody';
+import { RiderHandlebarHands } from './scooter/riderHands';
 
 import {
   sync as syncFn,
@@ -46,6 +47,9 @@ export class ScooterMesh {
   /** Live rear-view side mirrors (render targets, cameras, mirror heads) */
   /** @internal scooter/* */
   readonly mirrors = new SideMirrors();
+  /** Animated 1st-person gloved handlebar hands & chrome brake levers */
+  /** @internal scooter/* */
+  readonly riderHands: RiderHandlebarHands;
 
   // 3D Handlebar Instrument Cluster (Fuel Gauge & Low-Fuel Warning LED)
   private readonly dashCanvas: HTMLCanvasElement;
@@ -245,6 +249,7 @@ export class ScooterMesh {
     this.bodyTiltGroup.add(this.riderMountPoint);
 
     this.mergeStaticParts();
+    this.riderHands = new RiderHandlebarHands(this.handlebarGroup, chromeMat);
     scene.add(this.root);
   }
 
@@ -274,9 +279,10 @@ export class ScooterMesh {
     elapsedTime: number,
     dt = 0.016,
     isNight = false,
-    rainIntensity = 0
+    rainIntensity = 0,
+    rightHandBusy = false,
   ): void {
-    syncFn(this, state, elapsedTime, dt, isNight, rainIntensity);
+    syncFn(this, state, elapsedTime, dt, isNight, rainIntensity, rightHandBusy);
   }
 
   public applyCustomization(modelId: ScooterModelId, paintId: ScooterPaintId): void {

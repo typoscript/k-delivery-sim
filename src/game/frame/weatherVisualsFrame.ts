@@ -1,5 +1,6 @@
 /** Weather and sound each frame: rain particles, visor droplets, wet roads, flowing streams, snow cover, rain / water / engine audio */
 import { streamSoundLevel } from '../../world/streamWater';
+import { ridingWindLevel } from '../../audio/ambience';
 import { seasonOfDay } from '../seasons';
 import type { GameContext } from '../GameContext';
 import type { FrameState } from '../gameLoop';
@@ -26,6 +27,7 @@ export function stepWeatherVisuals(ctx: GameContext, f: FrameState): void {
   }
   // snow keeps settling (and melting) while the rider is indoors too
   world.updateSnowCover(dt, weather.isSnowing);
+  audio.setRideWind(ridingWindLevel(scooterPhysics.state.speed, isRiding && !scooterPhysics.state.crashed, inCorridor));
   audio.updateWeatherAudio(weather.rainIntensity, inCorridor);
   audio.update(scooterPhysics.state, elapsed);
 }

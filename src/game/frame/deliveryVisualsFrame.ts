@@ -42,7 +42,9 @@ export function stepDeliveryVisuals(ctx: GameContext, f: FrameState, navPlan: Na
     });
     hud.setSignalCountdown(sigAhead);
 
-    scooterMesh.sync(scooterPhysics.state, elapsed, dt, world.isNight, weather.rainIntensity);
+    const rightHandBusy =
+      hud.phoneMap.is3DHandActive || handheldPhone3D.isHoldingPhoneDuringMountAnim();
+    scooterMesh.sync(scooterPhysics.state, elapsed, dt, world.isNight, weather.rainIntensity, rightHandBusy);
     scooterMesh.setCargoSlotsVisual(delivery.getCargoSlotOccupiedFlags());
     scooterMesh.setPhoneMounted(
       hud.phoneMap.placement === 'mounted' &&

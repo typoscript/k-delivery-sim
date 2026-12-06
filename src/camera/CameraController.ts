@@ -6,9 +6,40 @@ import { clamp, wrapAngle } from '../types';
 import { ACTIVE_MAP_DATA } from '../data/suwonDistricts';
 
 /**
+ * Computes dynamic 1st-person riding FOV (deg): calm at baseFov below 40 km/h, smoothly expanding up to
+ * +9 deg at 112 km/h for an authentic high-speed rush (scaled down when reduced-motion is enabled).
+ */
+export function ridingSpeedFov(speedMps: number, baseFov: number, motionScale = 1): number {
+  const kmh = Math.abs(speedMps) * 3.6;
+  if (kmh <= 40) return baseFov;
+  const t = clamp((kmh - 40) / 72, 0, 1);
+  // Smooth ease-in curve so 40->60 is subtle while 70->110 really opens up peripheral speed!
+  const boost = (t * t * (3 - 2 * t)) * 9.0 * (0.35 + 0.65 * clamp(motionScale, 0, 1));
+  return baseFov + boost;
+}
+
+/**
+ * Subtle high-speed aero & road-surface cockpit buzz above 55 km/h (strictly scaled by motionScale).
+ */
+export function highSpeedVibSample(
+  speedMps: number,
+  phase: number,
+  motionScale = 1,
+): { dy: number; dRoll: number } {
+  const kmh = Math.abs(speedMps) * 3.6;
+  if (kmh <= 55 || motionScale <= 0) return { dy: 0, dRoll: 0 };
+  const intensity = clamp((kmh - 55) / 55, 0, 1);
+  const k = intensity * intensity * clamp(motionScale, 0, 1);
+  const dy = (Math.sin(phase * 29) * 0.65 + Math.sin(phase * 47) * 0.35) * 0.0085 * k;
+  const dRoll = Math.sin(phase * 23 + 1.1) * 0.0028 * k;
+  return { dy, dRoll };
+}
+
+/**
  * Always First-Person Camera Controller:
  * - On-Foot: Eye-level 1st-person view with natural walk bob & 360° mouse-drag / arrow-key look
- * - Riding: Helmet 1st-person view looking over turning handlebars with dynamic horizon lean roll
+ * - Riding: Helmet 1st-person view looking over turning handlebars with dynamic horizon lean roll,
+ *           high-speed FOV expansion & subtle aero vibration
  * - Knockdown: Dramatic asphalt tumble & stand-up recovery camera when over-leaning in a corner
  */
 export class CameraController {
@@ -36,6 +67,8 @@ export class CameraController {
   /** Short damped vertical + micro-roll road jolt (bridge joints, speed bumps, harsh braking) */
   private roadJolt = 0;
   private roadJoltPhase = 0;
+  private baseFov = 0;
+  private speedVibPhase = 0;
 
   private readonly tmpEye = new THREE.Vector3();
   private readonly tmpTarget = new THREE.Vector3();
@@ -120,6 +153,17 @@ export class CameraController {
     dt: number
   ): void {
     const clampedDt = Math.min(dt, 0.05);
+    if (this.baseFov <= 0) this.baseFov = camera.fov;
+
+    const targetFov =
+      player.mode === 'riding' && !scooter.crashed
+        ? ridingSpeedFov(scooter.speed, this.baseFov, this.motionScale)
+        : this.baseFov;
+    const nextFov = camera.fov + (targetFov - camera.fov) * Math.min(1, clampedDt * 5.5);
+    if (Math.abs(nextFov - camera.fov) > 0.015) {
+      camera.fov = nextFov;
+      camera.updateProjectionMatrix();
+    }
 
     // 1. Knockdown / Lowside Crash 1st-Person Camera
     if (player.mode === 'knockdown') {
@@ -183,10 +227,13 @@ export class CameraController {
       this.tmpEye.y += kick * 0.052;
       joltRoll = kick * 0.018;
     }
+    this.speedVibPhase += clampedDt;
+    const speedVib = highSpeedVibSample(scooter.speed, this.speedVibPhase, this.motionScale);
+    this.tmpEye.y += speedVib.dy;
     this.smoothedEyeY = this.tmpEye.y;
 
     // Horizon tilts smoothly with the scooter's physical cornering lean (~62% roll)
-    const targetRoll = (scooter.leanAngle * 0.62 + this.windRoll) * this.motionScale + joltRoll;
+    const targetRoll = (scooter.leanAngle * 0.62 + this.windRoll) * this.motionScale + joltRoll + speedVib.dRoll;
     this.smoothedRoll += (targetRoll - this.smoothedRoll) * Math.min(1, clampedDt * 14);
 
     // Slight look-into-turn head turn + pitch

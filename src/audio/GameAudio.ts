@@ -63,6 +63,7 @@ import {
 } from './engineSound';
 import {
   setElevatorHum as setElevatorHumFn,
+  setRideWindAmbience as setRideWindAmbienceFn,
   setWaterAmbience as setWaterAmbienceFn,
   setWindAmbience as setWindAmbienceFn,
   updateWeatherAudio as updateWeatherAudioFn,
@@ -444,6 +445,10 @@ export class GameAudio {
   /** Running water of a nearby stream (0 = none) */
   public setWater(level: number): void {
     setWaterAmbienceFn(this, level);
+  }
+
+  public setRideWind(level: number): void {
+    setRideWindAmbienceFn(this, level);
   }
 
   /** Continuous low traction-motor hum while riding the 3D apartment elevator */

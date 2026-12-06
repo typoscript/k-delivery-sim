@@ -9,6 +9,7 @@ export function sync(
   dt = 0.016,
   isNight = false,
   rainIntensity = 0,
+  rightHandBusy = false,
 ): void {
   if (host.cargoLidTimer > 0) {
     host.cargoLidTimer = Math.max(0, host.cargoLidTimer - dt);
@@ -27,6 +28,7 @@ export function sync(
   host.bodyTiltGroup.rotation.x = state.pitchAngle;
 
   host.handlebarGroup.rotation.y = state.steerAngle;
+  host.riderHands.sync(state, dt, rightHandBusy);
   host.frontWheel.rotation.x = state.wheelSpin;
   host.rearWheel.rotation.x = state.wheelSpin;
 

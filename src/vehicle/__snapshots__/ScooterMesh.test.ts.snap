@@ -2,36 +2,36 @@
 
 exports[`ScooterMesh > builds the same cub scooter every time 1`] = `
 {
-  "colorHash": -314935500,
-  "hash": 994729272,
+  "colorHash": 1453074228,
+  "hash": -1007384449,
   "instances": 0,
-  "meshes": 49,
+  "meshes": 57,
   "sceneChildren": 1,
-  "vertices": 3232,
-  "visible": 39,
+  "vertices": 4126,
+  "visible": 43,
 }
 `;
 
 exports[`ScooterMesh > builds the same electric scooter every time 1`] = `
 {
-  "colorHash": 2045907034,
-  "hash": 994729272,
+  "colorHash": 1786637402,
+  "hash": -1007384449,
   "instances": 0,
-  "meshes": 49,
+  "meshes": 57,
   "sceneChildren": 1,
-  "vertices": 3232,
-  "visible": 37,
+  "vertices": 4126,
+  "visible": 41,
 }
 `;
 
 exports[`ScooterMesh > builds the same pcx scooter every time 1`] = `
 {
-  "colorHash": -932498176,
-  "hash": 994729272,
+  "colorHash": -1543105536,
+  "hash": -1007384449,
   "instances": 0,
-  "meshes": 49,
+  "meshes": 57,
   "sceneChildren": 1,
-  "vertices": 3232,
-  "visible": 38,
+  "vertices": 4126,
+  "visible": 42,
 }
 `;

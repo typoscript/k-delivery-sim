@@ -4,7 +4,16 @@
  * Peak gains of the noise beds, balanced against the rain bed (0.34 at full rain): the wind of a strong gust sits
  * just under heavy rain, a stream at the water's edge well under it - both under the engine and the voice
  */
-export const AMBIENCE_MIX = { wind: 0.26, water: 0.18 } as const;
+export const AMBIENCE_MIX = { wind: 0.26, water: 0.18, rideWind: 0.24 } as const;
+
+/** Normalized helmet wind-rush level (0..1) from riding speed: silent below 32 km/h, full rush near 105 km/h */
+export function ridingWindLevel(speedMps: number, mounted: boolean, inCorridor: boolean): number {
+  if (!mounted || inCorridor) return 0;
+  const kmh = Math.abs(speedMps) * 3.6;
+  if (kmh <= 32) return 0;
+  const t = Math.min(1, (kmh - 32) / 73);
+  return Math.pow(t, 1.45);
+}
 import type { GameAudio } from './GameAudio';
 
 /** Continuous low traction-motor hum while riding the 3D apartment elevator */
@@ -111,4 +120,14 @@ export function setWaterAmbience(host: GameAudio, level: number): void {
   const now = host.ctx.currentTime;
   const l = host.muted ? 0 : Math.max(0, Math.min(1, level));
   bed.gain.gain.setTargetAtTime(AMBIENCE_MIX.water * host.ambienceVolume * l, now, 0.4);
+}
+
+/** High-speed helmet wind rush while riding (`level` 0..1 from ridingWindLevel) */
+export function setRideWindAmbience(host: GameAudio, level: number): void {
+  const bed = level > 0.01 || beds.get(host)?.has('rideWind') ? noiseBed(host, 'rideWind', 'bandpass', 520, 0.75) : null;
+  if (!bed || !host.ctx) return;
+  const now = host.ctx.currentTime;
+  const l = host.muted ? 0 : Math.max(0, Math.min(1, level));
+  bed.gain.gain.setTargetAtTime(AMBIENCE_MIX.rideWind * host.ambienceVolume * l, now, 0.16);
+  bed.filter.frequency.setTargetAtTime(320 + 980 * l, now, 0.18);
 }

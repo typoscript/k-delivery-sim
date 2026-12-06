@@ -196,6 +196,10 @@ export class PhoneMap {
   readonly callbacks: PhoneCallbacks;
   public placement: PhonePlacement = 'pocket';
   public isZoomed = false;
+  /** True while the 1st-person touching/dragging finger is active over the 3D in-world phone */
+  public get is3DHandActive(): boolean {
+    return this.touchHandEl.classList.contains('active');
+  }
   public battery = 88; // 0..100% live smartphone battery
   /** Power saving (battery at 15% or less, not charging): dimmer screen, slower refresh, slower drain */
   public powerSave = false;
