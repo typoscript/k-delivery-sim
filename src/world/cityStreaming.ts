@@ -1,5 +1,7 @@
 import { StoreSigns } from './openworld/storeSigns';
 import { AptDongSigns } from './openworld/aptDongNumbers';
+import { StreetTrafficSigns } from './openworld/streetTrafficSigns';
+import { StreetLivingProps } from './openworld/streetLivingProps';
 import { chunkCoordOf } from './openworld/ChunkGrid';
 import { gridSpecOf } from './openworld/OpenWorldTypes';
 import { steppingStoneRows } from './streamPaths';
@@ -105,7 +107,9 @@ export function updateStreaming(host: CityWorld, px: number, pz: number): void {
   // one heavy job per frame: when a chunk was just built, the props of new chunks wait (time-sliced mode only)
   host.culler?.update(px, pz, false, host.streamer.lastBuilds === 0);
   host.placeSunStabilized(px, pz);
-  // real shop names on the storefronts and large dong numbers on apartment walls around the player
+  const spec = gridSpecOf(SUWON_OPEN_WORLD);
+  const curbOf = (x: number, z: number) => activeRoadProximity().curbOffset(x, z);
+  // real shop names, apartment dong numbers, Korean street/traffic signs & street living props around the player
   if (!host.storeSigns) {
     host.storeSigns = new StoreSigns(host.root);
     host.storeSigns.setNightness(host.sky?.currentNightness ?? 0);
@@ -114,10 +118,34 @@ export function updateStreaming(host: CityWorld, px: number, pz: number): void {
     host.aptDongSigns = new AptDongSigns(host.root, ACTIVE_MAP_DATA.residences);
     host.aptDongSigns.root.visible = host.mapDetail !== 'low';
   }
-  const pc = chunkCoordOf(gridSpecOf(SUWON_OPEN_WORLD), px, pz);
+  if (!host.streetTrafficSigns) {
+    host.streetTrafficSigns = new StreetTrafficSigns(
+      host.root,
+      SUWON_OPEN_WORLD.nodes,
+      SUWON_OPEN_WORLD.edges,
+      spec,
+      curbOf,
+    );
+    host.streetTrafficSigns.root.visible = host.mapDetail !== 'low';
+  }
+  if (!host.streetLivingProps) {
+    host.streetLivingProps = new StreetLivingProps(
+      host.root,
+      SUWON_OPEN_WORLD.nodes,
+      SUWON_OPEN_WORLD.edges,
+      spec,
+      curbOf,
+    );
+    host.streetLivingProps.setConditions(host.weatherMode, host.sky?.season ?? null);
+    host.streetLivingProps.root.visible = host.mapDetail !== 'low';
+  }
+  const pc = chunkCoordOf(spec, px, pz);
   const streamer = host.streamer;
-  host.storeSigns.update(pc.ix, pc.iz, streamer.version, () => streamer.getBuiltChunkData());
-  host.aptDongSigns.update(pc.ix, pc.iz, streamer.version, () => streamer.getBuiltChunkData());
+  const getBuilt = () => streamer.getBuiltChunkData();
+  host.storeSigns.update(pc.ix, pc.iz, streamer.version, getBuilt);
+  host.aptDongSigns.update(pc.ix, pc.iz, streamer.version, getBuilt);
+  host.streetTrafficSigns.update(pc.ix, pc.iz, streamer.version, getBuilt);
+  host.streetLivingProps.update(pc.ix, pc.iz, streamer.version, getBuilt);
   if (host.streamer.version !== host.streamerVersionSeen) {
     host.streamerVersionSeen = host.streamer.version;
     const chunks = host.streamer.getBuiltChunkData();

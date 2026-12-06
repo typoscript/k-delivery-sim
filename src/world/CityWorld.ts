@@ -1,5 +1,7 @@
 import type { StoreSigns } from './openworld/storeSigns';
 import type { AptDongSigns } from './openworld/aptDongNumbers';
+import type { StreetTrafficSigns } from './openworld/streetTrafficSigns';
+import type { StreetLivingProps } from './openworld/streetLivingProps';
 import type { StreamFlood } from '../game/streamFlood';
 import { CityAmbiance } from './cityAmbiance';
 import { CityStreams } from './cityStreams';
@@ -452,6 +454,8 @@ export class CityWorld {
     this.mapDetail = detail;
     this.streamer?.setDetail(detail);
     if (this.aptDongSigns) this.aptDongSigns.root.visible = detail !== 'low';
+    if (this.streetTrafficSigns) this.streetTrafficSigns.root.visible = detail !== 'low';
+    if (this.streetLivingProps) this.streetLivingProps.root.visible = detail !== 'low';
     if (this.culler) {
       this.culler.rebuildLazy(this.streetPropsGroup);
       this.culler.rebuildLazy(this.streetPropPoolsGroup);
@@ -477,6 +481,10 @@ export class CityWorld {
   storeSigns?: StoreSigns;
   /** Large painted dong numbers on upper apartment walls around the player (open world only) */
   aptDongSigns?: AptDongSigns;
+  /** Blue road name signs, school-zone 30 signs & one-way / no-entry signs around the player */
+  streetTrafficSigns?: StreetTrafficSigns;
+  /** Crosswalk sunshade parasols, school-zone yellow fences & named school/civic/hospital plaques */
+  streetLivingProps?: StreetLivingProps;
 
   /** Flowing stream water material (open world only) */
   streamWater?: StreamWater;

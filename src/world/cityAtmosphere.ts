@@ -41,6 +41,7 @@ export function updateWeatherVisuals(host: CityWorld, rainIntensity: number, ela
 export function applySkyTheme(host: CityWorld): void {
   host.sky.apply(host.weatherMode, host.isNight);
   host.storeSigns?.setNightness(host.sky.currentNightness);
+  host.streetLivingProps?.setConditions(host.weatherMode, host.sky.season);
 }
 
 /**
