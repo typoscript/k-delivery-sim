@@ -8,6 +8,7 @@ import {
   parseKeyBindings,
 } from '../game/keyBindings';
 import { AccessibilityPrefs, DEFAULT_ACCESSIBILITY, parseAccessibility } from '../game/accessibility';
+import { parseUiScaleMode } from '../game/uiScale';
 import { DEFAULT_NOTIFICATION_PREFS, NotificationPrefs, parseNotificationPrefs } from './phone/notificationPrefs';
 
 /** Settings toggles #set-notif-<key> */
@@ -45,6 +46,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   mouseSensitivity: 1.0,
   graphicsQuality: 'high',
   autoResolution: true,
+  uiScale: 'auto',
   powerSaving: true,
   avoidIceRoutes: true,
   keyBindings: {},
@@ -80,6 +82,7 @@ export class OnboardingAndSettings {
   private readonly sensInput = document.getElementById('set-sensitivity') as HTMLInputElement;
   private readonly sensValEl = document.getElementById('set-sensitivity-val')!;
   private readonly gfxSelect = document.getElementById('set-graphics') as HTMLSelectElement;
+  private readonly uiScaleSelect = document.getElementById('set-ui-scale') as HTMLSelectElement | null;
   private readonly autoResToggle = document.getElementById('set-auto-res') as HTMLInputElement | null;
   private readonly powerSaveToggle = document.getElementById('set-power-save') as HTMLInputElement | null;
   private readonly importFileEl = document.getElementById('set-import-file') as HTMLInputElement;
@@ -181,6 +184,11 @@ export class OnboardingAndSettings {
 
     this.gfxSelect.addEventListener('change', () => {
       this.settings.graphicsQuality = this.gfxSelect.value as GraphicsQuality;
+      this.persistAndApply();
+    });
+
+    this.uiScaleSelect?.addEventListener('change', () => {
+      this.settings.uiScale = parseUiScaleMode(this.uiScaleSelect!.value);
       this.persistAndApply();
     });
 
@@ -289,6 +297,7 @@ export class OnboardingAndSettings {
             : DEFAULT_GAME_SETTINGS.graphicsQuality,
         autoResolution:
           typeof parsed.autoResolution === 'boolean' ? parsed.autoResolution : DEFAULT_GAME_SETTINGS.autoResolution,
+        uiScale: parseUiScaleMode(parsed.uiScale),
         powerSaving: typeof parsed.powerSaving === 'boolean' ? parsed.powerSaving : DEFAULT_GAME_SETTINGS.powerSaving,
         avoidIceRoutes:
           typeof parsed.avoidIceRoutes === 'boolean' ? parsed.avoidIceRoutes : DEFAULT_GAME_SETTINGS.avoidIceRoutes,
@@ -387,6 +396,7 @@ export class OnboardingAndSettings {
     this.sensInput.value = String(this.settings.mouseSensitivity);
     this.sensValEl.textContent = `${this.settings.mouseSensitivity.toFixed(1)}x`;
     this.gfxSelect.value = this.settings.graphicsQuality;
+    if (this.uiScaleSelect) this.uiScaleSelect.value = this.settings.uiScale;
     if (this.autoResToggle) this.autoResToggle.checked = this.settings.autoResolution;
     if (this.powerSaveToggle) this.powerSaveToggle.checked = this.settings.powerSaving;
     const iceToggle = document.getElementById('set-avoid-ice') as HTMLInputElement | null;

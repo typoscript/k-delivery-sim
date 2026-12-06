@@ -1,11 +1,56 @@
-/* Accessibility overrides (large text scaling) - imported last */
+/* Accessibility, viewport UI scaling and low-graphics CSS effect overrides - imported last */
 
-/* ♿ 글씨 크게: the HUD's text-heavy pieces, toasts, popups and the modals grow ~1.2x (layout kept) */
-body.a11y-large-text #hud .hud-panel,
-body.a11y-large-text .toast,
-body.a11y-large-text .fine-ticket-popup,
-body.a11y-large-text .customer-chat-popup,
-body.a11y-large-text .onboarding-card,
-body.a11y-large-text .modal-backdrop > * {
+/* 🔎 UI 크기 배율 & ♿ 글씨 크게: scales HUD panels, notifications, modals and zoomed phone consistently across QHD/4K */
+body.ui-scaled #hud .hud-panel,
+body.ui-scaled #hud .pocket-pill,
+body.ui-scaled #hud .interact-prompt,
+body.ui-scaled #hud .visor-wipe-hint,
+body.ui-scaled #hud .villa-stair-hud,
+body.ui-scaled #hud .cooking-hud-bar,
+body.ui-scaled #hud .slip-warning,
+body.ui-scaled #hud .accident-banner,
+body.ui-scaled .toast,
+body.ui-scaled .fine-ticket-popup,
+body.ui-scaled .customer-chat-popup,
+body.ui-scaled .onboarding-card,
+body.ui-scaled .subtitle-bar,
+body.ui-scaled .district-intro-card,
+body.ui-scaled .modal-backdrop > *,
+body.ui-scaled .phone-device.zoomed-center {
+  zoom: var(--ui-scale, 1);
+}
+
+/* Keep the zoomed phone within the viewport height even at high UI scale + large text */
+body.ui-scaled .phone-device.zoomed-center {
+  height: min(670px, calc((100vh - 68px) / var(--ui-scale, 1)));
+}
+
+/* Fallback when only a11y-large-text is toggled directly without --ui-scale */
+body.a11y-large-text:not(.ui-scaled) #hud .hud-panel,
+body.a11y-large-text:not(.ui-scaled) .toast,
+body.a11y-large-text:not(.ui-scaled) .fine-ticket-popup,
+body.a11y-large-text:not(.ui-scaled) .customer-chat-popup,
+body.a11y-large-text:not(.ui-scaled) .onboarding-card,
+body.a11y-large-text:not(.ui-scaled) .modal-backdrop > * {
   zoom: 1.18;
+}
+
+/* 🖥️ 그래픽 '낮음': disable expensive CSS backdrop-filter blurs over the WebGL canvas (boosts low-end / software GPUs) */
+body.gfx-low-fx,
+body.gfx-low-fx * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+body.gfx-low-fx .hud-panel,
+body.gfx-low-fx .pocket-pill,
+body.gfx-low-fx .onboarding-card,
+body.gfx-low-fx .toast,
+body.gfx-low-fx .cooking-hud-bar {
+  background-color: rgba(13, 20, 30, 0.94);
+}
+
+body.gfx-low-fx .modal-backdrop,
+body.gfx-low-fx .phone-zoom-backdrop {
+  background-color: rgba(8, 13, 22, 0.72);
 }

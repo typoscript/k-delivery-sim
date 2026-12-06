@@ -186,3 +186,30 @@ describe('key settings (DOM)', () => {
     expect(ob.settings.keyBindings).toEqual({});
   });
 });
+
+describe('UI scale setting (DOM)', () => {
+  beforeEach(() => loadGamePageDom());
+
+  it('defaults older saves to auto, persists selection, and updates CSS custom property', async () => {
+    const { applyUiScale, computeUiScale } = await import('../game/uiScale');
+    window.localStorage.setItem('k_delivery_settings_v1', JSON.stringify({ graphicsQuality: 'low' }));
+    const applied: string[] = [];
+    const ob = new OnboardingAndSettings({ ...callbacks, onApplySettings: (s) => applied.push(s.uiScale) });
+    expect(ob.settings.uiScale).toBe('auto');
+    const select = document.getElementById('set-ui-scale') as HTMLSelectElement;
+    expect(select.value).toBe('auto');
+
+    select.value = '130';
+    select.dispatchEvent(new Event('change'));
+    expect(ob.settings.uiScale).toBe('130');
+    expect(applied.at(-1)).toBe('130');
+    expect(new OnboardingAndSettings(callbacks).settings.uiScale).toBe('130');
+
+    applyUiScale(computeUiScale('auto', 2560, 1440, false));
+    expect(document.documentElement.style.getPropertyValue('--ui-scale')).toBe('1.33');
+    expect(document.body.classList.contains('ui-scaled')).toBe(true);
+
+    applyUiScale(computeUiScale('100', 2560, 1440, false));
+    expect(document.body.classList.contains('ui-scaled')).toBe(false);
+  });
+});

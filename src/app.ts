@@ -5,6 +5,7 @@ import { DistrictIntroCard } from './ui/districtIntroCard';
 import { setRouteEstimator } from './delivery/callDistance';
 import { SubtitleBar } from './ui/subtitles';
 import { motionScale, setColorSafe } from './game/accessibility';
+import { applyUiScale, computeUiScale } from './game/uiScale';
 import { baselineFromRuns, checkAgainstBaseline, formatDelta } from './game/perf/benchBaseline';
 import * as THREE from 'three';
 import { NO_MIRROR_LAYER } from './world/renderLayers';
@@ -198,6 +199,8 @@ const applyGameSettings = (s: GameSettings) => {
   // accessibility: camera motion, HUD text size, colour-safe signals
   camController.motionScale = motionScale(s.accessibility);
   document.body.classList.toggle('a11y-large-text', s.accessibility.largeText);
+  applyUiScale(computeUiScale(s.uiScale, window.innerWidth, window.innerHeight, s.accessibility.largeText));
+  document.body.classList.toggle('gfx-low-fx', s.graphicsQuality === 'low');
   setColorSafe(s.accessibility.colorSafe);
   traffic.setSignalColorSafe(s.accessibility.colorSafe);
   subtitles.enabled = s.accessibility.subtitles;
@@ -355,6 +358,8 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   graphics.onResize();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  const s = onboardingSettings.settings;
+  applyUiScale(computeUiScale(s.uiScale, window.innerWidth, window.innerHeight, s.accessibility.largeText));
 });
 
 hud.showToast(

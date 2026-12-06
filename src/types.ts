@@ -1,5 +1,6 @@
 import type { NotificationPrefs } from './ui/phone/notificationPrefs';
 import type { AccessibilityPrefs } from './game/accessibility';
+import type { UiScaleMode } from './game/uiScale';
 import type { KeyBindings } from './game/keyBindings';
 import { ACTIVE_MAP_DATA } from './data/suwonDistricts';
 export const CITY_ROAD_LINES = [-200, -120, -40, 40, 120, 200] as const;
@@ -119,6 +120,7 @@ export interface RivalRiderMarker {
 }
 
 export type GraphicsQuality = 'high' | 'medium' | 'low';
+export type { UiScaleMode };
 
 export interface GameSettings {
   masterVolume: number; // 0..1
@@ -129,6 +131,8 @@ export interface GameSettings {
   graphicsQuality: GraphicsQuality;
   /** Dynamic resolution: lower the render resolution automatically when the GPU can't keep 60fps */
   autoResolution: boolean;
+  /** HUD / modal UI scaling ('auto' scales proportionally on QHD/4K, or fixed 100/115/130%) */
+  uiScale: UiScaleMode;
   /** Power saving: 30fps while idle / in menus, 60fps as soon as the player acts */
   powerSaving: boolean;
   /** Navigation detours around frozen (black ice) segments when a reasonable way around exists */
