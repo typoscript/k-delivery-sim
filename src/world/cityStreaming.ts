@@ -106,7 +106,10 @@ export function updateStreaming(host: CityWorld, px: number, pz: number): void {
   host.culler?.update(px, pz, false, host.streamer.lastBuilds === 0);
   host.placeSunStabilized(px, pz);
   // real shop names on the storefronts and large dong numbers on apartment walls around the player
-  if (!host.storeSigns) host.storeSigns = new StoreSigns(host.root);
+  if (!host.storeSigns) {
+    host.storeSigns = new StoreSigns(host.root);
+    host.storeSigns.setNightness(host.sky?.currentNightness ?? 0);
+  }
   if (!host.aptDongSigns) {
     host.aptDongSigns = new AptDongSigns(host.root, ACTIVE_MAP_DATA.residences);
     host.aptDongSigns.root.visible = host.mapDetail !== 'low';

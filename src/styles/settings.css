@@ -91,7 +91,12 @@
 
 /* Settings Modal Card */
 .settings-card {
-  width: min(410px, calc(100vw - 28px));
+  width: min(440px, calc(100vw - 28px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: linear-gradient(160deg, #0f172a, #1e293b);
   border: 1.5px solid rgba(148, 163, 184, 0.35);
   border-radius: 18px;
@@ -100,11 +105,27 @@
   box-shadow: 0 24px 56px rgba(0, 0, 0, 0.6);
 }
 
+.settings-card > .keypad-header,
+.settings-card > .set-close-btn {
+  flex: 0 0 auto;
+}
+
+.settings-card > .set-close-btn {
+  margin-top: 10px;
+}
+
 .settings-body {
-  margin-top: 12px;
+  margin-top: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 11px;
 }
 
 .set-row {
@@ -205,12 +226,23 @@
 
 .district-card {
   width: min(460px, calc(100vw - 28px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: linear-gradient(160deg, #0f172a, #1e293b);
   border: 1.5px solid rgba(45, 212, 191, 0.45);
   border-radius: 18px;
   padding: 16px 18px;
   color: #f8fafc;
   box-shadow: 0 24px 56px rgba(0, 0, 0, 0.62);
+}
+
+.district-card > .keypad-header,
+.district-card > .district-sub,
+.district-card > .st-ok-btn {
+  flex: 0 0 auto;
 }
 
 .district-sub {
@@ -222,6 +254,13 @@
 
 .district-list {
   margin-top: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
   display: flex;
   flex-direction: column;
   gap: 10px;

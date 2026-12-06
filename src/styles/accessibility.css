@@ -20,9 +20,15 @@ body.ui-scaled .phone-device.zoomed-center {
   zoom: var(--ui-scale, 1);
 }
 
-/* Keep the zoomed phone within the viewport height even at high UI scale + large text */
+/* Keep the zoomed phone and all modal cards within the viewport height even at high UI scale + large text */
 body.ui-scaled .phone-device.zoomed-center {
   height: min(670px, calc((100vh - 68px) / var(--ui-scale, 1)));
+}
+
+body.ui-scaled .modal-backdrop > * {
+  max-height: calc((100vh - 32px) / var(--ui-scale, 1));
+  max-height: calc((100dvh - 32px) / var(--ui-scale, 1));
+  max-width: calc((100vw - 32px) / var(--ui-scale, 1));
 }
 
 /* Fallback when only a11y-large-text is toggled directly without --ui-scale */
@@ -33,6 +39,12 @@ body.a11y-large-text:not(.ui-scaled) .customer-chat-popup,
 body.a11y-large-text:not(.ui-scaled) .onboarding-card,
 body.a11y-large-text:not(.ui-scaled) .modal-backdrop > * {
   zoom: 1.18;
+}
+
+body.a11y-large-text:not(.ui-scaled) .modal-backdrop > * {
+  max-height: calc((100vh - 32px) / 1.18);
+  max-height: calc((100dvh - 32px) / 1.18);
+  max-width: calc((100vw - 32px) / 1.18);
 }
 
 /* 🖥️ 그래픽 '낮음': disable expensive CSS backdrop-filter blurs over the WebGL canvas (boosts low-end / software GPUs) */

@@ -8,6 +8,7 @@ import {
 } from '../cityTextures';
 import { withPrivateRandom } from '../PedestrianFactory';
 import { ChunkMaterials, ROAD_TEXT_ROWS } from './ChunkMeshBuilder';
+import { createStorefrontSignAtlas } from './storefrontSignAtlas';
 
 /** Shared (never per-chunk) materials for streamed open-world chunks — same facades as CityWorld */
 export function createOpenWorldMaterials(): ChunkMaterials {
@@ -67,36 +68,39 @@ export function createRoadEdgeMaterials(): { roadMarkings: THREE.Material } {
 const SHOP_INTERIOR_LIGHT = new THREE.Color(1.0, 0.62, 0.28);
 
 /**
- * Ground-floor shopfronts (glass + signboards): lit vertex colours by day; at night (`setStorefrontNightGlow`)
- * the signboards light up in their own colour and the dark glass glows with warm interior light. The glow is
- * added in the shader (emissive = vertex colour x glow), so it stays one material / one draw call per chunk.
+ * Ground-floor shopfronts (glass + Korean signboard atlas): lit colours & crisp Korean signs by day; at night
+ * (`setStorefrontNightGlow`) the textured signboards & vertical blades light up like backlit LED signs and the
+ * dark glass glows with warm interior light — all in one shared material / one draw call per chunk.
  */
 export function createStorefrontMaterials(): { storefront: THREE.Material } {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const atlas = createStorefrontSignAtlas();
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: atlas });
   const uniforms = { uSignGlow: { value: 0 }, uInteriorLight: { value: new THREE.Color(0, 0, 0) } };
   mat.userData.nightGlow = uniforms;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vShopPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShopPos = position;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vShopPos;\nvarying vec2 vSignUv;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShopPos = position;\nvSignUv = uv;');
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform float uSignGlow;\nuniform vec3 uInteriorLight;\nvarying vec3 vShopPos;',
+        '#include <common>\nuniform float uSignGlow;\nuniform vec3 uInteriorLight;\nvarying vec3 vShopPos;\nvarying vec2 vSignUv;',
       )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         #ifdef USE_COLOR
-          // Saturated commercial signboards (1F/2F/3F & projecting vertical signs) glow with vibrant Korean neon LED light at night;
-          // 1st-floor dark shopfront glass shows aluminum door/window mullions, ceiling lamp bands & varied cafe/mart interior glow.
+          // Textured Korean signboards (vSignUv.y >= 0.035) glow cleanly in their atlas colour at night;
+          // untextured glass (vSignUv.y < 0.035, dark vertex colour) shows mullions, ceiling lamps & warm interior glow.
+          float isTexturedSign = step(0.035, vSignUv.y);
+          vec3 signBase = mix(vColor.rgb, diffuseColor.rgb, isTexturedSign);
           float shopLum = dot(vColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-          float maxC = max(vColor.r, max(vColor.g, vColor.b));
-          float minC = min(vColor.r, min(vColor.g, vColor.b));
+          float maxC = max(signBase.r, max(signBase.g, signBase.b));
+          float minC = min(signBase.r, min(signBase.g, signBase.b));
           float chroma = maxC - minC;
-          float neonBoost = 0.65 + 1.45 * smoothstep(0.06, 0.35, chroma);
-          float isGlass = 1.0 - smoothstep(0.02, 0.08, shopLum);
+          float neonBoost = mix(0.65 + 1.45 * smoothstep(0.06, 0.35, chroma), 0.95 + 0.55 * smoothstep(0.08, 0.4, chroma), isTexturedSign);
+          float isGlass = (1.0 - isTexturedSign) * (1.0 - smoothstep(0.02, 0.08, shopLum));
           float uAlong = vShopPos.x + vShopPos.z;
           float mullionV = step(0.93, fract(uAlong * 0.68));
           float transomH = step(abs(vShopPos.y - 2.28), 0.045);
@@ -109,11 +113,11 @@ export function createStorefrontMaterials(): { storefront: THREE.Material } {
           // Subtle daytime showroom reflection & mullion depth
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.37, 0.44), isGlass * frameMask * 0.55);
           diffuseColor.rgb += isGlass * (1.0 - frameMask) * interiorTint * (0.045 + 0.06 * ceilBand);
-          totalEmissiveRadiance += vColor.rgb * uSignGlow * neonBoost + uInteriorLight * interiorTint * interiorPattern * isGlass;
+          totalEmissiveRadiance += signBase * uSignGlow * neonBoost + uInteriorLight * interiorTint * interiorPattern * isGlass;
         #endif`
       );
   };
-  mat.customProgramCacheKey = () => 'storefront-night-glow';
+  mat.customProgramCacheKey = () => 'storefront-night-glow-atlas';
   return { storefront: mat };
 }
 

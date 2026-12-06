@@ -40,6 +40,7 @@ export function updateWeatherVisuals(host: CityWorld, rainIntensity: number, ela
 /** Re-applies sky, fog, lights and night glow for the current weather and time of day */
 export function applySkyTheme(host: CityWorld): void {
   host.sky.apply(host.weatherMode, host.isNight);
+  host.storeSigns?.setNightness(host.sky.currentNightness);
 }
 
 /**
