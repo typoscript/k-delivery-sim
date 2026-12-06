@@ -25,6 +25,7 @@ describe('frame stage order', () => {
   it('each stage runs its parts in this order', () => {
     expect(stageCalls('src/game/frame/worldFrame.ts')).toEqual([
       'stepRoadConditions',
+      'stepStreetAmbiance',
       'stepRiderWatch',
       'stepCorridorFrame',
     ]);

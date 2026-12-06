@@ -6,18 +6,9 @@ import { BenchCustomers } from './benchCustomers';
 import { SIDEWALK_MIN_OFFSET_M } from '../game/trafficViolations';
 import { WALKWAY_M } from './streamPaths';
 import { EMBANKMENT_M } from './openworld/ChunkMeshBuilder';
-import { IceSheen } from './iceSheen';
+import { CityAmbiance } from './cityAmbiance';
 import { StreamWater } from './streamWater';
 import { StreamStrollers } from './pedestrians/streamStrollers';
-import { BusStopPassengers, DwellingBusSample } from './pedestrians/busStopPassengers';
-import { AmbulanceEvent, AmbulanceSystem } from './hazards/ambulance';
-import { StoreRiders } from './storeRiders';
-import { NightLandmarkLights } from './nightLighting';
-import { StreetFoodStalls } from './streetStalls';
-import { WetSprayParticles } from './wetSpray';
-import { GroundSignalLeds } from './traffic/groundSignalLeds';
-import { SkyDome } from './skyDome';
-import type { SignalStateSnapshot } from './TrafficSystem';
 import { isWadingAt } from './streamPaths';
 import type { WaterLineData } from './openworld/OpenWorldTypes';
 import * as THREE from 'three';
@@ -478,139 +469,17 @@ export class CityWorld {
   private streamLines: WaterLineData[] = [];
   private streamLinesVersion = -1;
 
-  /** Glassy sheen on frozen bridge decks (made the first time ice forms) */
-  private iceSheen: IceSheen | null = null;
+  /** Lazy outdoor ambiance, street-life NPCs, sky dome, ground LEDs, wet spray & 119 ambulance */
+  public readonly ambiance: CityAmbiance = new CityAmbiance(this);
 
   /** Keeps the bridge-deck sheen in step with today's ice (cheap when nothing changed) */
   public syncIceSheen(): void {
-    if (!this.iceSheen && !this.blackIce.isActive) return;
-    if (!this.iceSheen) this.iceSheen = new IceSheen(this.root);
-    this.iceSheen.sync(this.blackIce);
-  }
-
-  /** Waiting / boarding commuters at nearby bus stop shelters (created lazily on first update) */
-  private busStopPassengers: BusStopPassengers | null = null;
-
-  /** Updates commuters waiting at nearby bus stops (boards when a Suwon city bus stops) */
-  public updateBusStopPassengers(
-    dt: number,
-    playerX: number,
-    playerZ: number,
-    inCorridor: boolean,
-    dwellingBuses: readonly DwellingBusSample[],
-  ): void {
-    if (!this.busStopPassengers) {
-      this.busStopPassengers = new BusStopPassengers(this.root, this.busStops);
-      this.busStopPassengers.setWeather(this.weatherMode);
-    }
-    this.busStopPassengers.update(dt, playerX, playerZ, inCorridor, dwellingBuses);
+    this.ambiance.syncIceSheen();
   }
 
   /** Syncs weather onto outdoor NPCs (bus stop commuters & fellow store riders umbrellas) */
   public syncPassengerWeather(mode: WeatherMode): void {
-    this.busStopPassengers?.setWeather(mode);
-    this.storeRiders?.setWeather(mode);
-  }
-
-  /** Fellow delivery riders & parked scooters waiting outside busy pickup shops (lazy pool) */
-  private storeRiders: StoreRiders | null = null;
-
-  /** Warm golden night uplighting for Suwon Hwaseong 4 Gates & Haenggung Palace (lazy) */
-  private nightLandmarkLights: NightLandmarkLights | null = null;
-
-  /** Updates Hwaseong 4-gate architectural uplighting at dusk/night */
-  public updateNightLandmarkLights(playerX: number, playerZ: number, inCorridor: boolean): void {
-    if (!this.nightLandmarkLights) {
-      this.nightLandmarkLights = new NightLandmarkLights(this.root, this.landmarks);
-    }
-    this.nightLandmarkLights.update(this.sky.currentNightness, playerX, playerZ, inCorridor);
-  }
-
-  /** Korean evening/night street food stalls (포장마차 · 붕어빵 노점, lazy pool) */
-  private streetStalls: StreetFoodStalls | null = null;
-
-  /** Procedural atmospheric gradient sky dome with clouds, sun/moon glow & stars (lazy 1 draw call) */
-  private skyDome: SkyDome | null = null;
-
-  /** Updates the sky dome to match current time-of-day, weather, season, and player position */
-  public updateSkyDome(elapsed: number, playerX: number, playerZ: number, inCorridor: boolean): void {
-    if (!this.skyDome) this.skyDome = new SkyDome(this.root);
-    this.skyDome.update(elapsed, this.sky.currentNightness, this.weatherMode, this.sky.season, playerX, playerZ, inCorridor);
-  }
-
-  /** Updates evening/night pojangmacha & bungeoppang stalls along nearby commercial streets */
-  public updateStreetStalls(dt: number, playerX: number, playerZ: number, inCorridor: boolean): void {
-    if (!this.streetStalls) {
-      this.streetStalls = new StreetFoodStalls(
-        this.root,
-        this.locations.filter((l) => l.type === 'shop'),
-      );
-    }
-    this.streetStalls.update(dt, this.sky.currentNightness, playerX, playerZ, inCorridor);
-  }
-
-  /** Tire water-spray droplets kicked up when riding fast on wet asphalt (lazy 1 draw call) */
-  private wetSpray: WetSprayParticles | null = null;
-
-  /** Updates wet-road tire spray particles behind the scooter */
-  public updateWetSpray(
-    dt: number,
-    inCorridor: boolean,
-    isRiding: boolean,
-    rainIntensity: number,
-    scooter: { x: number; z: number; heading: number; speed: number; crashed: boolean },
-  ): void {
-    if (!this.wetSpray && (inCorridor || !isRiding || rainIntensity < 0.25)) return;
-    if (!this.wetSpray) this.wetSpray = new WetSprayParticles(this.root);
-    this.wetSpray.update(dt, inCorridor, isRiding, rainIntensity, scooter);
-  }
-
-  /** Korean crosswalk ground-embedded LED signal bars (바닥신호등, lazy 2 draw calls) */
-  private groundSignalLeds: GroundSignalLeds | null = null;
-
-  /** Updates crosswalk ground LED signal bars around the player */
-  public updateGroundSignalLeds(
-    signal: SignalStateSnapshot,
-    elapsed: number,
-    rainIntensity: number,
-    playerX: number,
-    playerZ: number,
-    inCorridor: boolean,
-  ): void {
-    if (!this.groundSignalLeds) this.groundSignalLeds = new GroundSignalLeds(this.root);
-    this.groundSignalLeds.update(signal, elapsed, this.sky.currentNightness, rainIntensity, playerX, playerZ, inCorridor);
-  }
-
-  /** Updates fellow delivery riders outside nearby pickup restaurants */
-  public updateStoreRiders(
-    dt: number,
-    playerX: number,
-    playerZ: number,
-    inCorridor: boolean,
-    priorityShopIds: ReadonlySet<string>,
-  ): void {
-    if (!this.storeRiders) {
-      this.storeRiders = new StoreRiders(
-        this.root,
-        this.locations.filter((l) => l.type === 'shop'),
-      );
-      this.storeRiders.setWeather(this.weatherMode);
-    }
-    this.storeRiders.update(dt, playerX, playerZ, inCorridor, priorityShopIds);
-  }
-
-  /** Korean 119 ambulance patrolling major Suwon roads (created lazily on first outdoor update) */
-  private ambulance: AmbulanceSystem | null = null;
-
-  /** Steps the 119 ambulance (siren audio + model-rider yield bonus) */
-  public updateAmbulance(
-    dt: number,
-    elapsed: number,
-    inCorridor: boolean,
-    rider: { x: number; z: number; heading: number; speedMps: number; isRiding: boolean },
-  ): AmbulanceEvent {
-    if (!this.ambulance) this.ambulance = new AmbulanceSystem(this.root);
-    return this.ambulance.step(dt, elapsed, inCorridor, rider);
+    this.ambiance.syncPassengerWeather(mode);
   }
 
   /** Real shop names on the storefronts around the player (open world only) */
