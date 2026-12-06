@@ -410,8 +410,13 @@ describe('lane markings and curbs', () => {
     expect(six.white).toHaveLength(0);
     expect(six.curb).toHaveLength(0);
     expect(six.yellow.length).toBeGreaterThan(0);
-    expect(paint(roadsOf(10, false, false)).mesh).toBeUndefined();
-    for (const x of [narrow, wide, six]) x.r.dispose();
+    const hood = paint(roadsOf(10, false, false));
+    expect(hood.curb.length).toBeGreaterThan(0);
+    // No centre line on non-major neighborhood streets (only edge gutter shadow & sidewalk tactile paving near |x| >= 4.5)
+    expect(hood.yellow.every((v) => Math.abs(v.x) > 4.5)).toBe(true);
+    expect(hood.white).toHaveLength(0);
+    expect(paint(roadsOf(5, false, false)).mesh).toBeUndefined();
+    for (const x of [narrow, wide, six, hood]) x.r.dispose();
   });
 
   it('white lines and curbs stop before a signal junction (crosswalk + stop line)', () => {

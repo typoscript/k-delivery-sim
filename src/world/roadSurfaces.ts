@@ -6,6 +6,12 @@ import { createAsphaltBumpTexture, createAsphaltTexture, createManholeTexture, c
 import { withPrivateRandom } from './PedestrianFactory';
 import { ACTIVE_MAP_DATA } from '../data/suwonDistricts';
 import type { CityWorld } from './CityWorld';
+import {
+  STOP_LINE_W,
+  STRIPE_L,
+  STRIPE_W,
+  planCrosswalkLayout,
+} from './crosswalkLayout';
 
 export interface SignalHazardZone {
   x: number;
@@ -13,13 +19,6 @@ export interface SignalHazardZone {
   manholes: Array<[number, number]>;
   crosswalkRadius: number;
 }
-
-/** Zebra stripe size (stop lines reuse the same instanced geometry, scaled) */
-const STRIPE_W = 0.65;
-const STRIPE_L = 2.3;
-/** Stop line: 0.45 m wide, ~2.4 m behind the crosswalk centre (crosswalk is 2.3 m deep) */
-const STOP_LINE_W = 0.45;
-const STOP_LINE_FROM_CROSSWALK_M = 2.4;
 
 /** Renders all 218 real Suwon Ingye-dong OSM roads, 나혜석거리 pedestrian plaza, crosswalks & manholes */
 export function buildSuwonOsmRoads(host: CityWorld): void {
@@ -149,16 +148,6 @@ export function buildSuwonOsmRoads(host: CityWorld): void {
   stripeGeo.rotateX(-Math.PI / 2);
 
   const signalNodes = nodes.filter((n) => n.isSignal);
-  // Incident edges per node (avoids scanning every edge for every signal on the 8,000-edge city graph)
-  const incident = new Map<number, typeof edges>();
-  for (const e of edges) {
-    for (const id of [e.a, e.b]) {
-      const list = incident.get(id);
-      if (list) list.push(e);
-      else incident.set(id, [e]);
-    }
-  }
-  const crosswalkMatrices: THREE.Matrix4[] = [];
   for (const sn of signalNodes) {
     const localManholes: Array<[number, number]> = [
       [sn.x + 2.8, sn.z + 2.8],
@@ -171,68 +160,32 @@ export function buildSuwonOsmRoads(host: CityWorld): void {
       manholes: localManholes,
       crosswalkRadius: 11.0,
     });
+  }
 
-    // Place crosswalk zebra bars on each incident road edge (~7.8m out from junction center)
-    for (const e of incident.get(sn.id) ?? []) {
-      if (e.dist < 16) continue;
-      const other = nodes[e.a === sn.id ? e.b : e.a];
-      const dx = other.x - sn.x;
-      const dz = other.z - sn.z;
-      const len = Math.hypot(dx, dz) || 1;
-      const ux = dx / len;
-      const uz = dz / len;
-      const rx = -uz;
-      const rz = ux;
-      const heading = Math.atan2(dx, dz);
-
-      const cwCenterX = sn.x + ux * 7.8;
-      const cwCenterZ = sn.z + uz * 7.8;
-      const halfW = e.width * 0.42;
-      for (let off = -halfW; off <= halfW; off += 1.65) {
-        crosswalkMatrices.push(placeMatrix(cwCenterX + rx * off, 0.054, cwCenterZ + rz * off, heading));
-      }
-      // Stop line behind the crosswalk across the lanes coming INTO the junction: traffic heading to the node
-      // drives on its right = -r side (forward x up, forward = -u). Same stripe geometry, scaled per instance.
-      if (e.width >= 6) {
-        const span = e.width / 2 - 0.5;
-        const mid = -(0.15 + span / 2);
-        const sx = cwCenterX + ux * STOP_LINE_FROM_CROSSWALK_M + rx * mid;
-        const sz = cwCenterZ + uz * STOP_LINE_FROM_CROSSWALK_M + rz * mid;
-        crosswalkMatrices.push(
-          placeMatrix(sx, 0.054, sz, heading, new THREE.Matrix4().makeScale(span / STRIPE_W, 1, STOP_LINE_W / STRIPE_L))
-        );
-      }
+  // Non-overlapping crosswalks & stop lines across both signalized junctions and OSM mid-block crossings
+  const { crosswalks, stopLines } = planCrosswalkLayout(nodes, edges, ACTIVE_MAP_DATA.crossings ?? []);
+  const crosswalkMatrices: THREE.Matrix4[] = [];
+  for (const cw of crosswalks) {
+    const rx = -cw.uz;
+    const rz = cw.ux;
+    const halfW = cw.width * 0.42;
+    for (let off = -halfW; off <= halfW; off += 1.65) {
+      crosswalkMatrices.push(placeMatrix(cw.x + rx * off, 0.054, cw.z + rz * off, cw.heading));
+    }
+    if (cw.source === 'osm') {
+      host.crossingPaintZones.push({ x: cw.x, z: cw.z, ux: cw.ux, uz: cw.uz, halfWidth: cw.width / 2 });
     }
   }
-  // Real crosswalks from OSM away from the signalized junctions (mid-block, school / alley crossings), with stop
-  // lines on both approaches where they have their own lights
-  for (const c of ACTIVE_MAP_DATA.crossings ?? []) {
-    const ux = Math.sin(c.h);
-    const uz = Math.cos(c.h);
-    const rx = -uz;
-    const rz = ux;
-    const halfW = c.w * 0.42;
-    for (let off = -halfW; off <= halfW; off += 1.65) {
-      crosswalkMatrices.push(placeMatrix(c.x + rx * off, 0.054, c.z + rz * off, c.h));
-    }
-    host.crossingPaintZones.push({ x: c.x, z: c.z, ux, uz, halfWidth: c.w / 2 });
-    if (c.sig && c.w >= 6) {
-      const span = c.w / 2 - 0.5;
-      for (const dir of [1, -1]) {
-        // traffic heading along dir * u drives on its right (forward x up = dir * r) and stops before the crosswalk
-        const mid = dir * (0.15 + span / 2);
-        const back = -dir * STOP_LINE_FROM_CROSSWALK_M;
-        crosswalkMatrices.push(
-          placeMatrix(
-            c.x + ux * back + rx * mid,
-            0.054,
-            c.z + uz * back + rz * mid,
-            c.h,
-            new THREE.Matrix4().makeScale(span / STRIPE_W, 1, STOP_LINE_W / STRIPE_L),
-          ),
-        );
-      }
-    }
+  for (const sl of stopLines) {
+    crosswalkMatrices.push(
+      placeMatrix(
+        sl.x,
+        0.054,
+        sl.z,
+        sl.heading,
+        new THREE.Matrix4().makeScale(sl.span / STRIPE_W, 1, STOP_LINE_W / STRIPE_L),
+      ),
+    );
   }
 
   // Every zebra stripe in the city is one instance of a single InstancedMesh (1 draw call)

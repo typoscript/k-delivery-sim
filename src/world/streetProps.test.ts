@@ -99,6 +99,21 @@ describe('street prop placement', () => {
     const props = planStreetProps(nodes, [edge(0, 1, 5, false, 150)], [5, 5], (x) => offRoad(5)(x));
     expect(props.some((p) => p.kind === 'lamp')).toBe(false);
   });
+
+  it('neighborhood commercial streets (non-major, width >= 6.5m) receive realistic Korean sidewalk props', () => {
+    const nodes = [node(0, 0, 0), node(1, 0, 120)];
+    const props = planStreetProps(nodes, [edge(0, 1, 9, false, 120)], [9, 9], (x) => offRoad(9)(x));
+    const kinds = new Set(props.map((p) => p.kind));
+    expect(props.length).toBeGreaterThan(6);
+    expect(
+      ['planter', 'aframe', 'kickboard', 'trash_can', 'sidewalk_bench', 'bin', 'hydrant', 'bike_rack'].some((k) =>
+        kinds.has(k as never),
+      ),
+    ).toBe(true);
+    const g = mergeColoredParts(streetPropParts(props));
+    expect(g.getAttribute('position').count).toBeGreaterThan(0);
+    g.dispose();
+  });
 });
 
 describe('street props per graphics map detail', () => {

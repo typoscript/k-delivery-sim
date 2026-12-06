@@ -18,7 +18,14 @@ export type StreetPropKind =
   | 'utility_box'
   | 'bin'
   | 'sign_post'
-  | 'mirror';
+  | 'mirror'
+  | 'planter'
+  | 'sidewalk_bench'
+  | 'trash_can'
+  | 'kickboard'
+  | 'aframe'
+  | 'bike_rack'
+  | 'postbox';
 
 export const STREET_PROP_KINDS: readonly StreetPropKind[] = [
   'tree',
@@ -31,6 +38,13 @@ export const STREET_PROP_KINDS: readonly StreetPropKind[] = [
   'bin',
   'sign_post',
   'mirror',
+  'planter',
+  'sidewalk_bench',
+  'trash_can',
+  'kickboard',
+  'aframe',
+  'bike_rack',
+  'postbox',
 ];
 
 export interface StreetPropPlacement {
@@ -86,6 +100,40 @@ const MIRROR_POLE = new THREE.BoxGeometry(0.08, 2.75, 0.08);
 const MIRROR_HOOD = new THREE.BoxGeometry(0.76, 0.76, 0.14);
 const MIRROR_GLASS = new THREE.BoxGeometry(0.6, 0.6, 0.06);
 
+// Rich Korean sidewalk streetscape props (ultra-lean low-poly merged into 1 draw call per chunk)
+const TREE_GRATE = new THREE.PlaneGeometry(1.18, 1.18).rotateX(-Math.PI / 2);
+const PLANTER_BOX = new THREE.BoxGeometry(1.22, 0.44, 0.6);
+const PLANTER_BUSH = new THREE.BoxGeometry(1.06, 0.38, 0.5);
+const BENCH_BASE = new THREE.BoxGeometry(1.32, 0.4, 0.38);
+const BENCH_SEAT = new THREE.BoxGeometry(1.48, 0.08, 0.46);
+const BENCH_BACK = new THREE.BoxGeometry(1.48, 0.3, 0.07);
+const TRASH_BODY = new THREE.BoxGeometry(0.72, 0.88, 0.42);
+const TRASH_HOOD = new THREE.BoxGeometry(0.76, 0.24, 0.46);
+const KICK_DECK = new THREE.BoxGeometry(0.18, 0.08, 0.92);
+const KICK_STEM = new THREE.BoxGeometry(0.06, 1.02, 0.06);
+const KICK_BAR = new THREE.BoxGeometry(0.46, 0.05, 0.06);
+const AFRAME_BOARD = new THREE.BoxGeometry(0.58, 0.94, 0.34);
+const AFRAME_FACE = new THREE.BoxGeometry(0.48, 0.74, 0.37);
+const RACK_BASE = new THREE.BoxGeometry(1.6, 0.06, 0.44);
+const RACK_LOOP = new THREE.BoxGeometry(1.4, 0.62, 0.1);
+const POSTBOX_BODY = new THREE.BoxGeometry(0.52, 1.24, 0.42);
+const POSTBOX_CAP = new THREE.BoxGeometry(0.58, 0.14, 0.48);
+
+const GRATE_DARK = new THREE.Color(0x374151);
+const PLANTER_WOOD = new THREE.Color(0x8d5b34);
+const PLANTER_STONE = new THREE.Color(0x9ca3af);
+const SHRUB_GREEN = new THREE.Color(0x3f8f42);
+const SHRUB_FLOWER = new THREE.Color(0x4d9c48);
+const BENCH_WOOD = new THREE.Color(0xa66a38);
+const TRASH_DARK = new THREE.Color(0x334155);
+const TRASH_BLUE = new THREE.Color(0x2563eb);
+const TRASH_GREEN = new THREE.Color(0x16a34a);
+const KICK_COLORS = [0x84cc16, 0xfacc15, 0x14b8a6, 0xf97316].map((c) => new THREE.Color(c));
+const AFRAME_DARK = new THREE.Color(0x1f2937);
+const AFRAME_CREAM = new THREE.Color(0xfef3c7);
+const RACK_STEEL = new THREE.Color(0x94a3b8);
+const POSTBOX_RED = new THREE.Color(0xdc2626);
+
 const FENCE_COLOR = new THREE.Color(0xe2e8f0);
 const BOLLARD_COLOR = new THREE.Color(0x94a3b8);
 const BOLLARD_DARK = new THREE.Color(0x334155);
@@ -116,10 +164,12 @@ export function streetPropParts(props: readonly StreetPropPlacement[]): ColoredP
   for (const p of props) {
     if (p.kind === 'tree') {
       const s = 0.85 + p.v * 0.4;
-      parts.push({ geometry: TREE_TRUNK, matrix: m4(p.x, 1.3 * s, p.z, 0, s, s, s), color: TRUNK_COLOR });
+      // Cast-iron street tree grate / border resting on the sidewalk deck
+      parts.push({ geometry: TREE_GRATE, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.025, p.z, p.heading), color: GRATE_DARK });
+      parts.push({ geometry: TREE_TRUNK, matrix: m4(p.x, SIDEWALK_PROP_Y + 1.25 * s, p.z, 0, s, s, s), color: TRUNK_COLOR });
       parts.push({
         geometry: TREE_CANOPY,
-        matrix: m4(p.x, 3.4 * s, p.z, p.v * 6.28, s, s * 0.9, s),
+        matrix: m4(p.x, SIDEWALK_PROP_Y + 3.3 * s, p.z, p.v * 6.28, s, s * 0.9, s),
         color: CANOPY_COLORS[Math.floor(p.v * CANOPY_COLORS.length) % CANOPY_COLORS.length],
       });
     } else if (p.kind === 'lamp') {
@@ -169,6 +219,66 @@ export function streetPropParts(props: readonly StreetPropPlacement[]): ColoredP
       const mfX = Math.sin(p.heading) * 0.06;
       const mfZ = Math.cos(p.heading) * 0.06;
       parts.push({ geometry: MIRROR_GLASS, matrix: m4(p.x + mfX, SIDEWALK_PROP_Y + 2.75, p.z + mfZ, p.heading), color: MIRROR_CHROME });
+    } else if (p.kind === 'planter') {
+      // Wooden or stone sidewalk street planter with green bush
+      const boxCol = p.v < 0.55 ? PLANTER_WOOD : PLANTER_STONE;
+      parts.push({ geometry: PLANTER_BOX, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.22, p.z, p.heading), color: boxCol });
+      parts.push({
+        geometry: PLANTER_BUSH,
+        matrix: m4(p.x, SIDEWALK_PROP_Y + 0.61, p.z, p.heading),
+        color: p.v < 0.5 ? SHRUB_GREEN : SHRUB_FLOWER,
+      });
+    } else if (p.kind === 'sidewalk_bench') {
+      // Korean cedar sidewalk bench with dark steel base
+      const fx = Math.sin(p.heading);
+      const fz = Math.cos(p.heading);
+      parts.push({ geometry: BENCH_BASE, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.2, p.z, p.heading), color: BOLLARD_DARK });
+      parts.push({ geometry: BENCH_SEAT, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.44, p.z, p.heading), color: BENCH_WOOD });
+      parts.push({
+        geometry: BENCH_BACK,
+        matrix: m4(p.x - fx * 0.2, SIDEWALK_PROP_Y + 0.68, p.z - fz * 0.2, p.heading),
+        color: BENCH_WOOD,
+      });
+    } else if (p.kind === 'trash_can') {
+      // Korean sidewalk recycling trash station (가로휴지통)
+      parts.push({ geometry: TRASH_BODY, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.44, p.z, p.heading), color: TRASH_DARK });
+      parts.push({
+        geometry: TRASH_HOOD,
+        matrix: m4(p.x, SIDEWALK_PROP_Y + 0.98, p.z, p.heading),
+        color: p.v < 0.5 ? TRASH_BLUE : TRASH_GREEN,
+      });
+    } else if (p.kind === 'kickboard') {
+      // Parked Korean shared electric kickboard (공유 킥보드)
+      const col = KICK_COLORS[Math.floor(p.v * KICK_COLORS.length) % KICK_COLORS.length];
+      const fx = Math.sin(p.heading);
+      const fz = Math.cos(p.heading);
+      parts.push({ geometry: KICK_DECK, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.1, p.z, p.heading), color: col });
+      parts.push({
+        geometry: KICK_STEM,
+        matrix: m4(p.x + fx * 0.36, SIDEWALK_PROP_Y + 0.61, p.z + fz * 0.36, p.heading),
+        color: BOLLARD_DARK,
+      });
+      parts.push({
+        geometry: KICK_BAR,
+        matrix: m4(p.x + fx * 0.36, SIDEWALK_PROP_Y + 1.12, p.z + fz * 0.36, p.heading),
+        color: col,
+      });
+    } else if (p.kind === 'aframe') {
+      // Shopfront standing A-frame menu signboard (상가 입간판)
+      parts.push({ geometry: AFRAME_BOARD, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.47, p.z, p.heading), color: AFRAME_DARK });
+      parts.push({
+        geometry: AFRAME_FACE,
+        matrix: m4(p.x, SIDEWALK_PROP_Y + 0.5, p.z, p.heading),
+        color: p.v < 0.5 ? AFRAME_CREAM : SIGN_WHITE,
+      });
+    } else if (p.kind === 'bike_rack') {
+      // Public steel bicycle parking rack (공공 자전거 거치대)
+      parts.push({ geometry: RACK_BASE, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.03, p.z, p.heading), color: RACK_STEEL });
+      parts.push({ geometry: RACK_LOOP, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.36, p.z, p.heading), color: RACK_STEEL });
+    } else if (p.kind === 'postbox') {
+      // Classic bright red Korean street postbox (빨간 우체통)
+      parts.push({ geometry: POSTBOX_BODY, matrix: m4(p.x, SIDEWALK_PROP_Y + 0.62, p.z, p.heading), color: POSTBOX_RED });
+      parts.push({ geometry: POSTBOX_CAP, matrix: m4(p.x, SIDEWALK_PROP_Y + 1.3, p.z, p.heading), color: BOLLARD_DARK });
     } else {
       parts.push({ geometry: POLE, matrix: m4(p.x, 4.5, p.z), color: POLE_COLOR });
       // cross arm across the alley
@@ -237,5 +347,14 @@ export function streetPropsForDetail(
 ): readonly StreetPropPlacement[] {
   if (detail === 'high') return props;
   if (detail === 'low') return [];
-  return props.filter((p) => p.kind !== 'pole' && p.kind !== 'bin' && p.kind !== 'utility_box' && p.kind !== 'hydrant');
+  return props.filter(
+    (p) =>
+      p.kind !== 'pole' &&
+      p.kind !== 'bin' &&
+      p.kind !== 'utility_box' &&
+      p.kind !== 'hydrant' &&
+      p.kind !== 'aframe' &&
+      p.kind !== 'bike_rack' &&
+      p.kind !== 'postbox',
+  );
 }

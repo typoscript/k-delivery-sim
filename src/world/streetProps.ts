@@ -161,7 +161,96 @@ export function planStreetProps(
           else if (r < 0.82) out.push({ kind: 'utility_box', x: hx, z: hz, heading, v: r });
         }
       }
-    } else if (!e.isMajor && e.width < 8 && len >= POLE_SPACING_M) {
+      // Rich Korean boulevard sidewalk streetscape between trees (planters, benches, trash cans, kickboards, A-frames, bike racks, postboxes)
+      if (usable >= 18) {
+        const lifeStep = 28;
+        const count = Math.min(5, Math.floor(usable / lifeStep) + 1);
+        for (let k = 0; k < count; k++) {
+          const t = trimA + Math.min(usable - 2, (k + 0.5) * (usable / count) + 2.5);
+          if (t >= len - trimB) continue;
+          const side = (k + (hash01(a.x, b.z, 41) < 0.5 ? 0 : 1)) % 2 === 0 ? 1 : -1;
+          const r = hash01(a.x + fx * t, a.z + fz * t, 43 + k);
+          // Outer edge (near shopfronts) for A-frames/benches, curb-side for planters/trash/kickboards/racks/postboxes
+          const lat = r < 0.2 ? hw + 2.15 : hw + 0.95;
+          const px = a.x + fx * t + rx * (side * lat);
+          const pz = a.z + fz * t + rz * (side * lat);
+          if (curbOffset(px, pz) < 0.45) continue;
+          const faceRoad = Math.atan2(-side * rx, -side * rz);
+          const alongHeading = side > 0 ? heading : heading + Math.PI;
+          if (r < 0.16) out.push({ kind: 'aframe', x: px, z: pz, heading: faceRoad, v: hash01(px, pz, 47) });
+          else if (r < 0.38) out.push({ kind: 'planter', x: px, z: pz, heading: alongHeading, v: hash01(px, pz, 53) });
+          else if (r < 0.54) out.push({ kind: 'sidewalk_bench', x: px, z: pz, heading: faceRoad, v: 0 });
+          else if (r < 0.68) out.push({ kind: 'trash_can', x: px, z: pz, heading: faceRoad, v: hash01(px, pz, 55) });
+          else if (r < 0.84) out.push({ kind: 'kickboard', x: px, z: pz, heading: alongHeading + 0.25, v: hash01(px, pz, 59) });
+          else if (r < 0.94) out.push({ kind: 'bike_rack', x: px, z: pz, heading: alongHeading, v: 0 });
+          else out.push({ kind: 'postbox', x: px, z: pz, heading: faceRoad, v: 0 });
+        }
+      }
+    } else if (!e.isMajor && e.width >= 6.5) {
+      // Neighborhood & commercial collector streets (~65% of Suwon roads): real Korean sidewalks with trees, lamps, planters, kickboards, benches, A-frames & corner bollards
+      const nTrimA = nodeMaxWidth[e.a] * 0.55 + (a.isSignal ? 10 : 2.5);
+      const nTrimB = nodeMaxWidth[e.b] * 0.55 + (b.isSignal ? 10 : 2.5);
+      const nUsable = len - nTrimA - nTrimB;
+      if (nUsable > 7) {
+        // Curbside corner bollard at one end of busy blocks
+        const tEnd = nTrimA + 0.9;
+        if (tEnd > 2 && tEnd < len - 2) {
+          const side = hash01(a.x + tEnd, a.z, 61) < 0.5 ? 1 : -1;
+          const bx = a.x + fx * tEnd + rx * (side * (hw + 0.55));
+          const bz = a.z + fz * tEnd + rz * (side * (hw + 0.55));
+          if (curbOffset(bx, bz) >= 0.35 && hash01(bx, bz, 67) < 0.35) {
+            out.push({ kind: 'bollard', x: bx, z: bz, heading, v: side > 0 ? 1 : 0 });
+          }
+        }
+        // Neighborhood sidewalk trees on wider local streets (every ~32m, alternating sides)
+        if (e.width >= 9 && nUsable >= 20) {
+          const tCount = Math.min(3, Math.floor(nUsable / 32) + 1);
+          for (let i = 0; i < tCount; i++) {
+            const t = nTrimA + ((i + 0.5) * nUsable) / tCount;
+            const side = i % 2 === 0 ? 1 : -1;
+            const tx = a.x + fx * t + rx * (side * (hw + 1.55));
+            const tz = a.z + fz * t + rz * (side * (hw + 1.55));
+            if (curbOffset(tx, tz) >= 0.45 && hash01(tx, tz, 71) < 0.48) {
+              out.push({ kind: 'tree', x: tx, z: tz, heading, v: hash01(tx, tz, 73) });
+            }
+          }
+        }
+        // Pedestrian streetlamps every ~45m on neighborhood streets
+        if (nUsable >= 30) {
+          const lCount = Math.min(2, Math.floor(nUsable / 45) + 1);
+          for (let j = 0; j < lCount; j++) {
+            const t = nTrimA + ((j + 0.4) * nUsable) / lCount;
+            const side = j % 2 === 0 ? -1 : 1;
+            const lx = a.x + fx * t + rx * (side * (hw + LAMP_CURB_OFFSET_M));
+            const lz = a.z + fz * t + rz * (side * (hw + LAMP_CURB_OFFSET_M));
+            if (curbOffset(lx, lz) >= 0.3 && hash01(lx, lz, 77) < 0.6) {
+              out.push({ kind: 'lamp', x: lx, z: lz, heading, v: 0, toRoad: { x: -side * rx, z: -side * rz } });
+            }
+          }
+        }
+        // Sidewalk street-life props along every neighborhood block (planters, A-frame signs, kickboards, trash cans, benches, bins, hydrants)
+        const lifeCount = Math.min(3, Math.max(1, Math.floor(nUsable / 26)));
+        for (let k = 0; k < lifeCount; k++) {
+          const t = nTrimA + ((k + 0.5) * nUsable) / lifeCount;
+          const side = (k + (hash01(a.x + b.x, a.z, 79) < 0.5 ? 0 : 1)) % 2 === 0 ? 1 : -1;
+          const r = hash01(a.x + fx * t, a.z + fz * t, 83 + k);
+          const lat = r < 0.26 ? hw + 1.95 : hw + 0.9;
+          const px = a.x + fx * t + rx * (side * lat);
+          const pz = a.z + fz * t + rz * (side * lat);
+          if (curbOffset(px, pz) < 0.4) continue;
+          const faceRoad = Math.atan2(-side * rx, -side * rz);
+          const alongHeading = side > 0 ? heading : heading + Math.PI;
+          if (r < 0.24) out.push({ kind: 'planter', x: px, z: pz, heading: alongHeading, v: hash01(px, pz, 89) });
+          else if (r < 0.44) out.push({ kind: 'aframe', x: px, z: pz, heading: faceRoad, v: hash01(px, pz, 97) });
+          else if (r < 0.6) out.push({ kind: 'kickboard', x: px, z: pz, heading: alongHeading + 0.2, v: hash01(px, pz, 101) });
+          else if (r < 0.72) out.push({ kind: 'trash_can', x: px, z: pz, heading: faceRoad, v: hash01(px, pz, 107) });
+          else if (r < 0.82) out.push({ kind: 'sidewalk_bench', x: px, z: pz, heading: faceRoad, v: 0 });
+          else if (r < 0.9) out.push({ kind: 'bin', x: px, z: pz, heading: faceRoad, v: hash01(px, pz, 103) });
+          else if (r < 0.96) out.push({ kind: 'hydrant', x: px, z: pz, heading, v: r });
+          else out.push({ kind: 'bike_rack', x: px, z: pz, heading: alongHeading, v: 0 });
+        }
+      }
+    } else if (!e.isMajor && e.width < 6.5 && len >= 16) {
       // one side per alley (stable), wires from pole to pole
       const side = hash01(a.x + b.x, a.z + b.z, 2) < 0.5 ? -1 : 1;
       const off = side * (hw + POLE_CURB_OFFSET_M);
@@ -178,12 +267,13 @@ export function planStreetProps(
         const pole: StreetPropPlacement = { kind: 'pole', x, z, heading, v: hash01(x, z, 3) };
         if (prev) prev.next = { x, z };
         out.push(pole);
-        // Alley clothing donation / recycling bin next to ~35% of utility poles
-        if (hash01(x, z, 29) < 0.35) {
+        // Alley clothing donation / recycling bin or potted planter next to ~45% of utility poles
+        const ar = hash01(x, z, 29);
+        if (ar < 0.45) {
           const bx = x + fx * 1.15;
           const bz = z + fz * 1.15;
           if (curbOffset(bx, bz) >= 0.35) {
-            out.push({ kind: 'bin', x: bx, z: bz, heading, v: hash01(bx, bz, 31) });
+            out.push({ kind: ar < 0.28 ? 'bin' : 'planter', x: bx, z: bz, heading, v: hash01(bx, bz, 31) });
           }
         }
         prev = pole;

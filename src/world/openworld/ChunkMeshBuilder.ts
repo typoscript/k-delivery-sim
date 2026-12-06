@@ -19,6 +19,7 @@ import {
   addRoadEdges,
   addRoadWords,
   addSchoolZonePaving,
+  addSecondarySidewalkCurb,
 } from './chunkRoads';
 import { addChunkStreamBanks } from './chunkStreams';
 
@@ -220,6 +221,8 @@ export function buildChunkMeshes(
     const marked = e.isMajor || (e.lanes ?? 0) >= 4;
     if (marked && e.width >= 8 && edges)
       addRoadEdges(edges, edges, a.x, a.z, b.x, b.z, e.width, y, trimAt(e.a), trimAt(e.b), e.lanes ?? 0, !!e.oneway);
+    else if (!lowDetail && e.width >= 6.5 && edges)
+      addSecondarySidewalkCurb(edges, a.x, a.z, b.x, b.z, e.width, y, trimAt(e.a), trimAt(e.b));
     if (sidewalkBuf && e.width >= 6.5) {
       const blockedByRoad = (x: number, z: number) =>
         roads.edges.some((o) => {

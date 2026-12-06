@@ -286,6 +286,75 @@ export function addRoadEdges(
 }
 
 /**
+ * Granite curbstone top cap, gutter shadow & yellow tactile paving strips for neighborhood streets (width >= 6.5m)
+ * that already have raised 3D sidewalks but aren't major arterials — merged into roadMarkings (0 extra draw calls).
+ */
+export function addSecondarySidewalkCurb(
+  curb: GeoBuffer,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  width: number,
+  y: number,
+  trimA: number,
+  trimB: number,
+): void {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len = Math.hypot(dx, dz);
+  const usable = len - trimA - trimB;
+  if (usable < 5 || width < 6.5) return;
+  const fx = dx / len;
+  const fz = dz / len;
+  const rx = -fz;
+  const rz = fx;
+  const sx = ax + fx * trimA;
+  const sz = az + fz * trimA;
+  const ex = bx - fx * trimB;
+  const ez = bz - fz * trimB;
+  const at = (off: number, x: number, z: number): [number, number] => [x + rx * off, z + rz * off];
+  const hw = width / 2;
+
+  for (const side of [-1, 1]) {
+    const inner = side * hw;
+    const outer = side * (hw + CURB_W);
+    const [p0x, p0z] = at(inner, sx, sz);
+    const [p1x, p1z] = at(inner, ex, ez);
+    const [q0x, q0z] = at(outer, sx, sz);
+    const [q1x, q1z] = at(outer, ex, ez);
+
+    if (curb.col) curb.color.copy(GUTTER_SHADOW_COLOR);
+    addRibbon(curb, [at(side * (hw - 0.12), sx, sz), at(side * (hw - 0.12), ex, ez)], 0.22, y + 0.008, 0);
+
+    if (curb.col) curb.color.copy(CURB_TOP_COLOR);
+    addFlatPolygon(
+      curb,
+      [
+        [p0x, p0z],
+        [p1x, p1z],
+        [q1x, q1z],
+        [q0x, q0z],
+      ],
+      CURB_TOP,
+    );
+  }
+
+  // Yellow tactile paving strips at ends of raised neighborhood sidewalks
+  if (usable >= 8) {
+    const stripLen = Math.min(3.4, usable * 0.35);
+    if (curb.col) curb.color.copy(TACTILE_STRIP_COLOR);
+    for (const side of [-1, 1]) {
+      const tOff = side * (hw + CURB_W + 0.34);
+      addRibbon(curb, [at(tOff, sx, sz), at(tOff, sx + fx * stripLen, sz + fz * stripLen)], 0.32, SIDEWALK_DECK_Y + 0.009, 0);
+      if (usable >= 14) {
+        addRibbon(curb, [at(tOff, ex - fx * stripLen, ez - fz * stripLen), at(tOff, ex, ez)], 0.32, SIDEWALK_DECK_Y + 0.009, 0);
+      }
+    }
+  }
+}
+
+/**
  * Words painted on one road segment: 버스전용 along both bus lanes of very wide major roads; on other roads,
  * 천천히 (or 어린이보호구역 near a school) in the lane approaching each junction, just before the junction area.
  */
