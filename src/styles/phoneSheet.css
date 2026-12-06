@@ -1,0 +1,649 @@
+/* Bundled delivery tabs, checklist, route guide, 1st-person touch hand & food chips */
+/* ======================== Phase 1: Bundled Delivery Tabs & Cargo 3-Slot Modal ======================== */
+.phone-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.07);
+  flex-shrink: 0;
+}
+
+.phone-device.night .phone-tabs {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.phone-tab-btn {
+  border: none;
+  border-radius: 8px;
+  padding: 5px 2px;
+  font-size: 9.8px;
+  font-weight: 800;
+  color: #475569;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+  white-space: nowrap;
+}
+
+.phone-device.night .phone-tab-btn {
+  color: #94a3b8;
+}
+
+.phone-tab-btn.active {
+  background: #0d9488;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.35);
+}
+
+.phone-tab-badge {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  background: rgba(15, 23, 42, 0.14);
+}
+
+.phone-tab-btn.active .phone-tab-badge {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.bundle-cap-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(13, 148, 136, 0.14);
+  color: #0f766e;
+}
+
+.phone-device.night .bundle-cap-pill {
+  background: rgba(45, 212, 191, 0.2);
+  color: #5eead4;
+}
+
+.bundle-cap-pill.full {
+  background: rgba(234, 88, 12, 0.18);
+  color: #ea580c;
+}
+
+.order-accept-btn:disabled {
+  background: #94a3b8;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* Accepted Mission Cards inside Phone */
+.accepted-card {
+  border-radius: 11px;
+  padding: 7px 8px;
+  background: #f1f5f9;
+  border: 1.5px solid rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.phone-device.night .accepted-card {
+  background: #1e293b;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.accepted-card.focused {
+  border-color: #10b981;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.3);
+}
+
+.accepted-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.slot-pill {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.18);
+  color: #059669;
+}
+
+.phone-device.night .slot-pill {
+  color: #34d399;
+}
+
+.slot-pill.hand {
+  background: rgba(245, 158, 11, 0.22);
+  color: #d97706;
+}
+
+.phone-device.night .slot-pill.hand {
+  color: #fbbf24;
+}
+
+.accepted-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.sheet-focus-btn {
+  border: none;
+  border-radius: 7px;
+  padding: 3px 8px;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  background: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
+}
+
+.phone-device.night .sheet-focus-btn {
+  background: rgba(59, 130, 246, 0.24);
+  color: #93c5fd;
+}
+
+.sheet-focus-btn.active {
+  background: #10b981;
+  color: #ffffff;
+}
+
+/* Checklist Tab */
+.check-summary {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+}
+
+.phone-device.night .check-summary {
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+}
+
+.check-card {
+  border-radius: 10px;
+  padding: 6px 8px;
+  background: #f1f5f9;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.phone-device.night .check-card {
+  background: #1e293b;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.check-card.done {
+  opacity: 0.78;
+}
+
+.check-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chk-chip {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.16);
+  color: #64748b;
+}
+
+.phone-device.night .chk-chip {
+  color: #94a3b8;
+}
+
+.chk-chip.checked {
+  background: rgba(16, 185, 129, 0.2);
+  color: #059669;
+}
+
+.phone-device.night .chk-chip.checked {
+  color: #34d399;
+}
+
+/* Recommended Route Guide Tab */
+.route-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.12);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #059669;
+}
+
+.phone-device.night .route-summary-bar {
+  background: rgba(16, 185, 129, 0.18);
+  color: #4ade80;
+}
+
+.route-auto-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 9.5px;
+  font-weight: 800;
+  cursor: pointer;
+  background: #0d9488;
+  color: #ffffff;
+}
+
+.route-auto-btn.inactive {
+  background: rgba(100, 116, 139, 0.25);
+  color: #475569;
+}
+
+.phone-device.night .route-auto-btn.inactive {
+  color: #cbd5e1;
+}
+
+.route-stop-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  color: inherit;
+}
+
+.phone-device.night .route-stop-card {
+  background: #1e293b;
+}
+
+.route-stop-card.current {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.12);
+}
+
+.route-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.route-step-num.pickup {
+  background: #ea580c;
+}
+
+.route-step-num.load_box {
+  background: #0284c7;
+}
+
+.route-step-num.dropoff {
+  background: #059669;
+}
+
+.route-stop-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.route-stop-title {
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.route-stop-sub {
+  font-size: 9.5px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phone-device.night .route-stop-sub {
+  color: #94a3b8;
+}
+
+.route-stop-dist {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #2563eb;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.phone-device.night .route-stop-dist {
+  color: #60a5fa;
+}
+
+.empty-tab-msg {
+  text-align: center;
+  font-size: 11px;
+  color: #64748b;
+  padding: 16px 8px;
+}
+
+.phone-device.night .empty-tab-msg {
+  color: #94a3b8;
+}
+
+/* ======================== 1st-Person Smartphone Screen Touch Hand & Ripple ======================== */
+.phone-device.zoomed-center .phone-screen,
+.phone-device.zoomed-center .phone-screen button {
+  cursor: none;
+}
+
+.phone-touch-ripple-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.phone-touch-ripple {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+  margin-top: -17px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(45, 212, 191, 0.92);
+  background: radial-gradient(circle, rgba(45, 212, 191, 0.38) 0%, rgba(45, 212, 191, 0) 70%);
+  transform: scale(0.25);
+  opacity: 0.95;
+  pointer-events: none;
+  animation: phoneTouchRipple 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes phoneTouchRipple {
+  0% {
+    transform: scale(0.25);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+.phone-touch-hand {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 38;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: opacity 0.14s ease;
+}
+
+.phone-touch-hand.active {
+  opacity: 1;
+}
+
+.touch-hand-pose {
+  position: relative;
+  /* Align index fingertip (x=24, y=20 in SVG) directly onto exact cursor/click coordinate (0,0)! */
+  margin-left: -24px;
+  margin-top: -20px;
+  transform-origin: 24px 20px;
+  transform: translate(10px, 14px) scale(1.04) rotate(5deg);
+  filter: drop-shadow(12px 22px 16px rgba(0, 0, 0, 0.48));
+  transition:
+    transform 0.085s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.085s ease;
+}
+
+.phone-touch-hand.tapping .touch-hand-pose {
+  transform: translate(0px, 0px) scale(0.95) rotate(-2deg);
+  filter: drop-shadow(3px 6px 5px rgba(0, 0, 0, 0.58));
+}
+
+.touch-tip-dot {
+  position: absolute;
+  left: 20px;
+  top: 16px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(45, 212, 191, 0.85);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+  opacity: 0.72;
+  transition: transform 0.08s ease, opacity 0.08s ease;
+}
+
+.phone-touch-hand.tapping .touch-tip-dot {
+  transform: scale(1.45);
+  opacity: 1;
+}
+
+body.phone-3d-hover canvas {
+  cursor: none;
+}
+
+/* Food Physics / Temperature / Villa / Chat Chips inside Phone & Cargo UI */
+.food-meta-chip {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  margin-left: 3px;
+  background: rgba(249, 115, 22, 0.16);
+  color: #ea580c;
+}
+
+.food-meta-chip.cold {
+  background: rgba(14, 165, 233, 0.16);
+  color: #0284c7;
+}
+
+.food-meta-chip.spill {
+  background: rgba(239, 68, 68, 0.15);
+  color: #dc2626;
+}
+
+.phone-device.night .food-meta-chip {
+  background: rgba(251, 146, 60, 0.22);
+  color: #fdba74;
+}
+
+.phone-device.night .food-meta-chip.cold {
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+}
+
+.phone-device.night .food-meta-chip.spill {
+  background: rgba(248, 113, 113, 0.22);
+  color: #fca5a5;
+}
+
+.villa-tag {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 800;
+  background: rgba(16, 185, 129, 0.16);
+  color: #047857;
+  margin-left: 3px;
+}
+
+.phone-device.night .villa-tag {
+  background: rgba(52, 211, 153, 0.2);
+  color: #6ee7b7;
+}
+
+.villa-tag.no-ground-tag {
+  background: rgba(239, 68, 68, 0.14);
+  color: #b91c1c;
+}
+
+.phone-device.night .villa-tag.no-ground-tag {
+  background: rgba(248, 113, 113, 0.2);
+  color: #fca5a5;
+}
+
+.chat-note-tag {
+  margin-top: 3px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(250, 204, 21, 0.2);
+  border: 1px solid rgba(234, 179, 8, 0.45);
+  color: #b45309;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.phone-device.night .chat-note-tag {
+  color: #fde047;
+}
+
+.temp-pill {
+  font-weight: 800;
+  font-size: 10.5px;
+}
+
+.temp-pill.good {
+  color: #10b981;
+}
+
+.temp-pill.warn {
+  color: #f59e0b;
+}
+
+.temp-pill.bad {
+  color: #ef4444;
+}
+
+/* Free Touch/Mouse Map Pan-Drag on Zoomed Smartphone Canvas */
+#phone-map-canvas {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+#phone-map-canvas.dragging {
+  cursor: grabbing;
+}
+
+
+.order-event-row {
+  margin-top: 3px;
+}
+
+.order-event-row .event-order-tag {
+  margin-left: 0;
+}
+
+.event-order-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(251, 146, 60, 0.18);
+  color: #ea580c;
+  border: 1px solid rgba(251, 146, 60, 0.45);
+}
+
+.event-order-tag.late_snack {
+  background: rgba(168, 85, 247, 0.16);
+  color: #7c3aed;
+  border-color: rgba(168, 85, 247, 0.4);
+}
+
+.event-order-tag.lunch_meal {
+  background: rgba(34, 197, 94, 0.15);
+  color: #15803d;
+  border-color: rgba(34, 197, 94, 0.4);
+}
+
+.event-order-tag.cafe_time {
+  background: rgba(180, 83, 9, 0.13);
+  color: #92400e;
+  border-color: rgba(180, 83, 9, 0.35);
+}
+
+.special-order-tag,
+.regular-customer-tag {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-left: 4px;
+}
+
+.special-order-tag.urgent {
+  background: rgba(16, 185, 129, 0.22);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.6);
+}
+
+.special-order-tag.group {
+  background: rgba(245, 158, 11, 0.22);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.6);
+}
+
+.regular-customer-tag {
+  background: rgba(234, 179, 8, 0.2);
+  color: #eab308;
+  border: 1px solid rgba(234, 179, 8, 0.55);
+}
+
+.peak-bonus-tag {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.24);
+  color: #fecaca;
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  margin-left: 4px;
+}
+
+.night-bonus-tag {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.24);
+  color: #c7d2fe;
+  border: 1px solid rgba(129, 140, 248, 0.45);
+  margin-left: 4px;
+}

@@ -1,9 +1,13 @@
 /* Stylesheet entry: domain-grouped partials under src/styles/ (order preserves original cascade) */
 @import "./styles/base.css";
-@import "./styles/phone.css";
-@import "./styles/phoneFeed.css";
-@import "./styles/hud.css";
-@import "./styles/modals.css";
+@import "./styles/phoneShell.css";
+@import "./styles/phoneSheet.css";
+@import "./styles/phoneDispatch.css";
+@import "./styles/phoneReviews.css";
+@import "./styles/hudStatus.css";
+@import "./styles/hudPopups.css";
+@import "./styles/modalsAction.css";
+@import "./styles/modalsReport.css";
 @import "./styles/garage.css";
 @import "./styles/settings.css";
 @import "./styles/phoneApps.css";
