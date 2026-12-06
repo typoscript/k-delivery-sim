@@ -183,9 +183,45 @@ export function setupMapPanAndZoom(
   );
 }
 
-/** Per-frame camera follow / flick-inertia step for the GPS map */
-export function stepMapCamera(view: MapViewState, player: PlayerState, isZoomed: boolean): void {
-  if (view.followPlayer || !isZoomed) {
+/**
+ * Converts a finger/mouse drag (dxPx, dyPx) on a phone map canvas of size (canvasW, canvasH) into a world
+ * camera pan delta. When `rotateHeadingUp` is true (mounted riding nav map rotated by `headingRad`),
+ * rotates the screen delta by -headingRad so the map tracks 1:1 under the finger!
+ */
+export function panMapByScreenDelta(
+  view: MapViewState,
+  dxPx: number,
+  dyPx: number,
+  canvasW: number,
+  canvasH: number,
+  rotateHeadingUp: boolean,
+  headingRad: number,
+): { worldDx: number; worldDz: number } {
+  const zoom = rotateHeadingUp ? view.navZoomLevel : view.zoomLevel;
+  const baseScale = Math.min(canvasW, canvasH) / 285;
+  const scale = Math.max(0.01, baseScale * zoom);
+  let worldDx: number;
+  let worldDz: number;
+  if (rotateHeadingUp) {
+    const cos = Math.cos(headingRad);
+    const sin = Math.sin(headingRad);
+    worldDx = (dxPx * cos + dyPx * sin) / scale;
+    worldDz = (-dxPx * sin + dyPx * cos) / scale;
+  } else {
+    worldDx = dxPx / scale;
+    worldDz = dyPx / scale;
+  }
+  const lim = ACTIVE_MAP_DATA.meta.worldLimit;
+  view.camX = clamp(view.camX + worldDx, -lim, lim);
+  view.camZ = clamp(view.camZ + worldDz, -lim, lim);
+  view.panVelX = worldDx * 0.72;
+  view.panVelZ = worldDz * 0.72;
+  return { worldDx, worldDz };
+}
+
+/** Per-frame camera follow / flick-inertia step for the GPS map (both zoomed & 3D handlebar/handheld!) */
+export function stepMapCamera(view: MapViewState, player: PlayerState, _isZoomed = true): void {
+  if (view.followPlayer) {
     view.camX += (player.x - view.camX) * 0.16;
     view.camZ += (player.z - view.camZ) * 0.16;
     view.panVelX = 0;

@@ -5,6 +5,7 @@ import { hitCallBanner } from './callBanner3D';
 import { hitDock3D } from './weatherApp';
 import { hitMessengerReply3D } from './messengerApp';
 import { hitNotification3D } from './notifications';
+import { hitRecenter3D } from './screen3D';
 
 /**
  * Drives the 1st-person touching hand when hovering over the in-world 3D phone
@@ -35,9 +36,25 @@ export function triggerExternal3DHandTap(host: PhoneMap, clientX: number, client
   }, 170);
 }
 
+/** Keeps the 1st-person touching finger pressed onto the 3D glass while dragging the map */
+export function setExternal3DHandDragging(host: PhoneMap, dragging: boolean, clientX: number, clientY: number): void {
+  if (host.isZoomed) return;
+  if (dragging) {
+    if (host.touchState.tapTimer !== null) {
+      window.clearTimeout(host.touchState.tapTimer);
+      host.touchState.tapTimer = null;
+    }
+    host.touchHandEl.style.transform = `translate3d(${clientX}px, ${clientY}px, 0)`;
+    host.touchHandEl.classList.add('active', 'tapping');
+    document.body.classList.add('phone-3d-hover');
+  } else {
+    host.touchHandEl.classList.remove('tapping');
+  }
+}
+
 /**
  * Direct in-world UV touch hit-testing on the 360x680 3D phone screen canvas!
- * Allows riders to tap [👆 콜 수락] / [거절] right on the 3D handlebar or handheld phone
+ * Allows riders to tap [👆 콜 수락] / [거절] / [🎯 내 위치] right on the 3D handlebar or handheld phone
  * without opening the full-screen zoom modal.
  */
 export function handle3DScreenTouch(
@@ -45,7 +62,7 @@ export function handle3DScreenTouch(
   u: number,
   v: number,
   activeOfferId: string | null,
-): 'accept_offer' | 'reject_offer' | 'expand_offer' | 'switch_app' | 'zoom' {
+): 'accept_offer' | 'reject_offer' | 'expand_offer' | 'switch_app' | 'recenter' | 'zoom' {
   const hasActiveOffer = activeOfferId !== null;
   const cx = clamp(u, 0, 1) * host.texCanvas.width;
   const cy = clamp(1 - v, 0, 1) * host.texCanvas.height;
@@ -83,6 +100,15 @@ export function handle3DScreenTouch(
       host.callbacks.onChatReply?.(reply.threadId, reply.replyId);
       host.last3DRenderTime = -1;
       return 'switch_app';
+    }
+  }
+
+  // Recenter button ("🎯 내 위치") when the rider panned the 3D map away from themselves
+  const expandedOffer = hasActiveOffer && host.dispatchState.expandedOfferId === activeOfferId;
+  if (!expandedOffer && host.app === 'delivery' && !host.view.followPlayer) {
+    if (hitRecenter3D(cx, cy, host.texCanvas.width, host.texCanvas.height)) {
+      host.setMapFollowPlayer(true);
+      return 'recenter';
     }
   }
 

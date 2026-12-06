@@ -71,8 +71,8 @@ export function renderMapToContext(
   const centerX = w * 0.5;
   const centerY = rotateHeadingUp ? h * 0.57 : h * 0.36;
 
-  const viewCamX = rotateHeadingUp ? player.x : view.camX;
-  const viewCamZ = rotateHeadingUp ? player.z : view.camZ;
+  const viewCamX = rotateHeadingUp && view.followPlayer ? player.x : view.camX;
+  const viewCamZ = rotateHeadingUp && view.followPlayer ? player.z : view.camZ;
 
   // Apply Heading-Up map rotation while riding in 3D Navigation Mode!
   ctx.save();

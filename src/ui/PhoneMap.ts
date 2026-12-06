@@ -21,6 +21,7 @@ export type { PhoneCallbacks, PhonePlacement, PhoneTab, PhoneTopNav } from './ph
 
 import {
   setExternal3DHandHover as setExternal3DHandHoverFn,
+  setExternal3DHandDragging as setExternal3DHandDraggingFn,
   triggerExternal3DHandTap as triggerExternal3DHandTapFn,
   handle3DScreenTouch as handle3DScreenTouchFn,
 } from './phone/phoneTouch3D';
@@ -216,6 +217,8 @@ export class PhoneMap {
   /** @internal phone/* */
   last3DRenderTime = -1;
   /** @internal phone/* */
+  last3DZoomLevel = -1;
+  /** @internal phone/* */
   lastZoomMapRenderTime = -1;
   /** @internal phone/* */
   lastZoomMapLevel = -1;
@@ -259,9 +262,38 @@ export class PhoneMap {
     setExternal3DHandHoverFn(this, active, clientX, clientY);
   }
 
+  /** Keeps the 1st-person touching finger pressed onto the 3D glass while dragging the map */
+  public setExternal3DHandDragging(dragging: boolean, clientX: number, clientY: number): void {
+    setExternal3DHandDraggingFn(this, dragging, clientX, clientY);
+  }
+
   /** Triggers a brief tap-down press on the 1st-person touching hand over the 3D phone */
   public triggerExternal3DHandTap(clientX: number, clientY: number): void {
     triggerExternal3DHandTapFn(this, clientX, clientY);
+  }
+
+  /** True when the in-world 3D screen is currently showing the interactive GPS map (can be panned by dragging) */
+  public canDrag3DMap(activeOfferId: string | null): boolean {
+    if (this.app !== 'delivery' || this.isNotificationsOpen || this.battery <= 0.05) return false;
+    if (activeOfferId !== null && this.dispatchState.expandedOfferId === activeOfferId) return false;
+    return true;
+  }
+
+  /** Syncs GPS player-follow lock across both the 3D screen and the zoomed follow button */
+  public setMapFollowPlayer(follow: boolean): void {
+    this.view.followPlayer = follow;
+    if (follow) {
+      this.view.panVelX = 0;
+      this.view.panVelZ = 0;
+    }
+    this.followBtn.classList.toggle('active', follow);
+    this.last3DRenderTime = -1;
+    this.lastZoomMapRenderTime = -1;
+  }
+
+  /** Forces the 3D screen texture to redraw on the next frame (used while dragging / wheel-zooming) */
+  public request3DRedraw(): void {
+    this.last3DRenderTime = -1;
   }
 
   /** Direct in-world UV touch hit-testing on the 360x680 3D phone screen canvas */
@@ -269,7 +301,7 @@ export class PhoneMap {
     u: number,
     v: number,
     activeOfferId: string | null,
-  ): 'accept_offer' | 'reject_offer' | 'expand_offer' | 'switch_app' | 'zoom' {
+  ): 'accept_offer' | 'reject_offer' | 'expand_offer' | 'switch_app' | 'recenter' | 'zoom' {
     return handle3DScreenTouchFn(this, u, v, activeOfferId);
   }
 

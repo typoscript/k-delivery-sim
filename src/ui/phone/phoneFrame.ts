@@ -157,12 +157,17 @@ export function update(
       false,
     );
   } else {
-    // Throttle 3D CanvasTexture redraw + GPU upload to 10Hz
+    // Throttle 3D CanvasTexture redraw + GPU upload to 10Hz, but redraw immediately while panning/flicking/zooming!
+    const v = host.view;
+    const cur3DZoom = isRiding && host.placement === 'mounted' ? v.navZoomLevel : v.zoomLevel;
+    const interacting3D =
+      v.isMapDragging || Math.abs(v.panVelX) + Math.abs(v.panVelZ) > 0.01 || cur3DZoom !== host.last3DZoomLevel;
     const refresh = host.powerSave ? POWER_SAVE_REFRESH_SEC : PHONE_MAP_REFRESH_SEC;
-    if (elapsedTime - host.last3DRenderTime < refresh && host.last3DRenderTime >= 0) {
+    if (!interacting3D && elapsedTime - host.last3DRenderTime < refresh && host.last3DRenderTime >= 0) {
       return;
     }
     host.last3DRenderTime = elapsedTime;
+    host.last3DZoomLevel = cur3DZoom;
 
     render3DPhoneScreen(
       host.texCanvas,

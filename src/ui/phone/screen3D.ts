@@ -46,6 +46,34 @@ export interface Ripple3DState {
   current: { x: number; y: number; bornAt: number } | null;
 }
 
+/** Hit-test rectangle for the 3D phone's floating "🎯 내 위치" recenter pill (shown while panned away) */
+export function recenter3DRect(w: number, h: number): { x0: number; y0: number; x1: number; y1: number } {
+  return { x0: w - 122, y0: h - 172, x1: w - 14, y1: h - 134 };
+}
+
+export function hitRecenter3D(cx: number, cy: number, w: number, h: number): boolean {
+  const r = recenter3DRect(w, h);
+  return cx >= r.x0 && cx <= r.x1 && cy >= r.y0 && cy <= r.y1;
+}
+
+function renderRecenterButton3D(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const r = recenter3DRect(w, h);
+  ctx.save();
+  ctx.fillStyle = 'rgba(13, 148, 136, 0.96)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, 18);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 13.5px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🎯 내 위치', (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2 + 0.5);
+  ctx.restore();
+}
+
 /**
  * Renders the 3D Smartphone CanvasTexture:
  * - While Riding + Mounted: Live Turn-by-Turn Navigation Mode (heading-up rotating minimap + turn arrow + remaining m!)
@@ -166,6 +194,11 @@ export function render3DPhoneScreen(
     renderRidingNavOverlay(ctx, w, h, scooter, delivery, navPlan, isNight, areaName, mapInfo, elapsedTime);
   } else {
     renderOnFootPhoneOverlay(ctx, w, h, player, delivery, navPlan, isNight, areaName);
+  }
+
+  // When the rider dragged the 3D map away from themselves, show a quick "🎯 내 위치" recenter button!
+  if (!view.followPlayer && !(activeOffer && phone.offerExpanded)) {
+    renderRecenterButton3D(ctx, w, h);
   }
 
   // App dock at the bottom (drawn after the overlays so it stays on top)
