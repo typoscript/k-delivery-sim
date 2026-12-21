@@ -2,6 +2,7 @@ import { FramePacer, InputActivity, targetFps } from './PowerSaver';
 import { BusLaneWatch, SchoolZoneWatch } from './specialLanes';
 import { ParkingWatch, type ParkSpot } from './parkingEnforcement';
 import { GraphicsRuntime } from './GraphicsRuntime';
+import { LowFpsWatch } from './graphicsGuard';
 import { makeStaticContainer, skipHiddenChildrenInMatrixUpdates } from '../world/renderLayers';
 import { PerfMonitor } from './PerfMonitor';
 import { applyGameClock } from './clockSync';
@@ -35,6 +36,10 @@ export interface GameLoopHooks {
   isNpcHoldingFoodBag: () => boolean;
   /** Dynamic resolution + shadow scheduling */
   graphics: GraphicsRuntime;
+  /** True when software WebGL rendering (e.g. Chrome acceleration disabled) was detected at startup */
+  softwareWebGl?: boolean;
+  /** Fired at most once when sustained low FPS is measured during active play */
+  onLowFps?: (avgFps: number) => void;
 }
 
 /** Long-lived helpers the per-frame stages share (created once in startGameLoop) */
@@ -133,6 +138,7 @@ export function startGameLoop(ctx: GameContext, hooks: GameLoopHooks): void {
       해상도: `${renderW}×${renderH} (${g.pixelRatio.toFixed(2)}x${g.autoResolution ? ' 자동' : ''})`,
       목표fps: currentTargetFps < MAX_FPS ? `${currentTargetFps} (절전)` : `${currentTargetFps}`,
       그림자: g.profile.shadows ? `${g.profile.shadowMapSize}px/${g.profile.shadowInterval}f` : '끔',
+      ...(hooks.softwareWebGl ? { 렌더러: '소프트웨어(가속 꺼짐)' } : {}),
     };
     return st
       ? { ...gfx, 청크: st.built, 건물: st.buildings, 위치: `${Math.round(p.x)},${Math.round(p.z)}` }
@@ -147,6 +153,9 @@ export function startGameLoop(ctx: GameContext, hooks: GameLoopHooks): void {
   // Idle / menu power saving: 30fps while nothing needs 60 (decided at the end of each frame)
   const activity = new InputActivity();
   let currentTargetFps = MAX_FPS;
+  let prevTargetFps = MAX_FPS;
+  const lowFpsWatch = new LowFpsWatch();
+  if (hooks.softwareWebGl) lowFpsWatch.dismiss();
   (window as unknown as { __power: () => number }).__power = () => currentTargetFps;
   // debug handle (automated checks): the loop's monitors, e.g. parking enforcement
   (window as unknown as { __kdsLoop: LoopState }).__kdsLoop = loop;
@@ -192,7 +201,9 @@ export function startGameLoop(ctx: GameContext, hooks: GameLoopHooks): void {
     // Fallback (no GPU timer) uses the frame interval: discount the deliberate 30fps power-save gap
     const pacedInterval = currentTargetFps < MAX_FPS ? frameIntervalMs - (1000 / currentTargetFps - 1000 / MAX_FPS) : frameIntervalMs;
     hooks.graphics.frame(dt, perf.gpuFrameMs, pacedInterval, perf.isBenchmarking);
-    if (!inCorridor && isRiding && !perf.flags.skipMirrors) {
+    const skipMirrorsForSoftwareLow =
+      Boolean(hooks.softwareWebGl) && onboardingSettings.settings.graphicsQuality === 'low';
+    if (!inCorridor && isRiding && !perf.flags.skipMirrors && !skipMirrorsForSoftwareLow) {
       perf.gpuBegin('mirrors');
       scooterMesh.renderMirrors(renderer, scene, scooterPhysics.state);
       perf.gpuEnd();
@@ -208,6 +219,19 @@ export function startGameLoop(ctx: GameContext, hooks: GameLoopHooks): void {
     perf.lap('render');
     perf.endFrame();
 
+    const lowFpsHit = lowFpsWatch.step({
+      dtSec: dt,
+      frameIntervalMs,
+      active:
+        prevTargetFps >= MAX_FPS &&
+        currentTargetFps >= MAX_FPS &&
+        !perf.isMeasuring &&
+        !document.hidden &&
+        onboardingSettings.settings.graphicsQuality !== 'low',
+    });
+    if (lowFpsHit) hooks.onLowFps?.(lowFpsHit.avgFps);
+
+    prevTargetFps = currentTargetFps;
     currentTargetFps = targetFps({
       enabled: onboardingSettings.settings.powerSaving && !perf.isMeasuring,
       photoMode: modalUi.activeModal === 'camera',

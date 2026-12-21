@@ -56,23 +56,36 @@ import { dispatchCallbacks } from './game/app/dispatchCallbacks';
 import { modalCallbacks } from './game/app/modalCallbacks';
 import { phoneCallbacks } from './game/app/phoneCallbacks';
 import { GraphicsRuntime, qualityProfile } from './game/GraphicsRuntime';
+import {
+  isPerfWarningDismissed,
+  mergeWebGlDiagnostics,
+  probeWebGlEnvironment,
+  savePerfWarningDismissed,
+} from './game/graphicsGuard';
+import { PerfWarningBanner } from './ui/perfWarningBanner';
 import { installBenchmarkHarness } from './game/app/appBenchmarks';
 
 const app = document.getElementById('app')!;
 
+// Probe WebGL acceleration before creating the main context so software renderers (e.g. Chrome with
+// hardware acceleration disabled / SwiftShader) can skip MSAA right from context creation.
+const probedWebGl = probeWebGlEnvironment();
+
 /**
- * MSAA (hardware anti-aliasing): on by default, `?aa=off` disables it (WebGL context attribute, fixed
- * at startup). Measured with the benchmark suite on an Apple-GPU retina laptop: MSAA off saved only
- * ~1% GPU time across all 8 worst-case scenarios (4.91 vs 4.98ms), so quality wins by default; the
- * switch stays for weaker GPUs where multisampling at 2x pixel density costs more.
+ * MSAA (hardware anti-aliasing): on by default on hardware GPUs, off automatically on software WebGL;
+ * `?aa=off` / `?aa=on` overrides explicitly (WebGL context attribute, fixed at startup).
  */
-function resolveAntialias(): boolean {
-  return new URLSearchParams(window.location.search).get('aa') !== 'off';
+function resolveAntialias(softwareWebGl: boolean): boolean {
+  const param = new URLSearchParams(window.location.search).get('aa');
+  if (param === 'off') return false;
+  if (param === 'on') return true;
+  return !softwareWebGl;
 }
-const ANTIALIAS = resolveAntialias();
+const ANTIALIAS = resolveAntialias(probedWebGl.isSoftware);
 
 // Renderer (request discrete GPU on dual-GPU PCs; cap initial pixel ratio to 1080p)
 const renderer = new THREE.WebGLRenderer({ antialias: ANTIALIAS, powerPreference: 'high-performance' });
+const webglDiag = mergeWebGlDiagnostics(probedWebGl, renderer.getContext());
 renderer.setPixelRatio(qualityProfile('high', window.devicePixelRatio, window.innerHeight).maxPixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -408,12 +421,39 @@ if (IS_UNIFIED_MAP) {
   }, 1000);
 }
 
+const perfWarnStorage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})();
+const perfWarning = new PerfWarningBanner({
+  onApplyLowQuality: () => {
+    onboardingSettings.setGraphicsQuality('low');
+    hud.showToast("⚡ 그래픽 품질을 '낮음'으로 전환했습니다 (설정 [O]에서 언제든 변경 가능)", 3600);
+  },
+  onDismissForever: () => {
+    savePerfWarningDismissed(perfWarnStorage);
+  },
+});
+const isBenchSuite = new URLSearchParams(window.location.search).get('bench') === 'suite';
+if (webglDiag.isSoftware && !isBenchSuite && !isPerfWarningDismissed(perfWarnStorage)) {
+  perfWarning.showSoftwareWebGl(webglDiag, onboardingSettings.settings.graphicsQuality);
+}
+
 startGameLoop(gameCtx, {
   pressed,
   exitCorridorToStreet: flow.exitCorridorToStreet,
   isPlayerNearCargoBox: flow.isPlayerNearCargoBox,
   isNpcHoldingFoodBag: () => flow.state.npcTookFoodBag,
   graphics,
+  softwareWebGl: webglDiag.isSoftware,
+  onLowFps: (avgFps) => {
+    if (!isPerfWarningDismissed(perfWarnStorage)) {
+      perfWarning.showLowFps(avgFps, onboardingSettings.settings.graphicsQuality);
+    }
+  },
 });
 
 installBenchmarkHarness({

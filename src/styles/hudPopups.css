@@ -589,3 +589,121 @@
   from { opacity: 1; }
   to { opacity: 0.52; }
 }
+
+/* Software WebGL / Sustained Low-FPS Startup & Runtime Warning Banner (no backdrop-filter for low-spec safety) */
+.perf-warning-banner {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(468px, calc(100vw - 24px));
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1.5px solid rgba(250, 204, 21, 0.65);
+  color: #f8fafc;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  z-index: 66;
+  pointer-events: auto;
+  animation: chatPopSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.perf-warning-banner.hidden {
+  display: none;
+}
+.perf-warning-banner .pwb-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.perf-warning-banner .pwb-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fde047;
+}
+.perf-warning-banner .pwb-close {
+  background: none;
+  border: none;
+  color: #cbd5e1;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+.perf-warning-banner .pwb-close:hover {
+  color: #ffffff;
+}
+.perf-warning-banner .pwb-title {
+  margin-top: 5px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.35;
+}
+.perf-warning-banner .pwb-desc {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+.perf-warning-banner code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: #7dd3fc;
+}
+.perf-warning-banner .pwb-meta {
+  margin-top: 7px;
+  font-size: 11.5px;
+  color: #94a3b8;
+  word-break: break-all;
+}
+.perf-warning-banner .pwb-actions {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.perf-warning-banner .pwb-btn {
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 6px 11px;
+  cursor: pointer;
+}
+.perf-warning-banner .pwb-btn:hover {
+  background: rgba(51, 65, 85, 0.95);
+}
+.perf-warning-banner .pwb-btn.primary {
+  background: #f59e0b;
+  border-color: #fbbf24;
+  color: #0f172a;
+}
+.perf-warning-banner .pwb-btn.primary:hover {
+  background: #fbbf24;
+}
+.perf-warning-banner .pwb-low-tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: #86efac;
+}
+.perf-warning-banner .pwb-link {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 11.5px;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px;
+}
+.perf-warning-banner .pwb-link:hover {
+  color: #e2e8f0;
+}
+

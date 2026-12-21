@@ -324,6 +324,13 @@ export class OnboardingAndSettings {
     this.callbacks.onApplySettings(this.settings);
   }
 
+  public setGraphicsQuality(quality: GraphicsQuality): void {
+    if (this.settings.graphicsQuality === quality) return;
+    this.settings.graphicsQuality = quality;
+    this.syncControlsFromState();
+    this.persistAndApply();
+  }
+
   public openSettingsModal(): void {
     this.isSettingsOpen = true;
     this.syncControlsFromState();
