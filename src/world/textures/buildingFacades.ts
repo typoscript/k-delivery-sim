@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { seededRandom } from '../../seededRandom';
+import { SURFACE_ANISOTROPY } from './roadTextures';
 
 /**
  * Procedural Korean building facade textures (apartment, villa brick, commercial curtain-wall,
@@ -29,6 +30,7 @@ export function createFacadeTexture(baseHex: string, winHex: string, cols = 4, r
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(0.08, 0.08);
+  tex.anisotropy = SURFACE_ANISOTROPY;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -40,6 +42,7 @@ function wrapFacade(c: HTMLCanvasElement, srgb: boolean): THREE.CanvasTexture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(0.08, 0.08);
+  tex.anisotropy = SURFACE_ANISOTROPY;
   if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -441,6 +444,7 @@ export function createRoofTexture(): THREE.CanvasTexture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(0.12, 0.12);
+  tex.anisotropy = SURFACE_ANISOTROPY;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -500,6 +504,7 @@ export function createNightWindowEmissiveTexture(
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(0.08, 0.08);
+  tex.anisotropy = SURFACE_ANISOTROPY;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }

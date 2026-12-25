@@ -9,6 +9,7 @@ import type { StreamWater } from './streamWater';
 import type { StreamStrollers } from './pedestrians/streamStrollers';
 import type { WaterLineData } from './openworld/OpenWorldTypes';
 import * as THREE from 'three';
+import type { SkyEnvironment } from './skyEnvironment';
 import { planStreetProps, registerStreetProps } from './streetProps';
 import { GuideTarget, planRoadGuideSigns, registerRoadGuideSigns } from './openworld/roadGuideSigns';
 import { activeRoadProximity } from './roadProximity';
@@ -236,6 +237,9 @@ export class CityWorld {
   };
   /** @internal world builders */
   readonly signalHazardZones: SignalHazardZone[] = [];
+
+  /** Sky reflections (needs the renderer, so app.ts creates it) */
+  public skyEnvironment: SkyEnvironment | null = null;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;

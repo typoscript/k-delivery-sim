@@ -3,14 +3,17 @@ import { seededRandom } from '../../seededRandom';
 
 /** Procedural Korean road asphalt, interlocking sidewalk brick, bump & wet-puddle roughness textures */
 
+/** Anisotropic filtering of large surfaces seen at a shallow angle (three caps it to what the GPU supports) */
+export const SURFACE_ANISOTROPY = 8;
+
 export function createAsphaltTexture(): THREE.CanvasTexture {
   const S = 512;
   const c = document.createElement('canvas');
   c.width = S;
   c.height = S;
   const ctx = c.getContext('2d')!;
-  // Deep realistic charcoal-slate Korean asphalt base
-  ctx.fillStyle = '#292f38';
+  // Worn charcoal-slate Korean asphalt base (sRGB; about 12% linear reflectance like real aged asphalt)
+  ctx.fillStyle = '#5d636c';
   ctx.fillRect(0, 0, S, S);
 
   const rand = seededRandom(0xa5f1);
@@ -18,9 +21,9 @@ export function createAsphaltTexture(): THREE.CanvasTexture {
   // Subtle longitudinal tire-wear polish tracks along lane travel direction (V axis)
   for (const cx of [S * 0.24, S * 0.44, S * 0.66, S * 0.84]) {
     const g = ctx.createLinearGradient(cx - 28, 0, cx + 28, 0);
-    g.addColorStop(0, 'rgba(68, 76, 88, 0)');
-    g.addColorStop(0.5, 'rgba(68, 76, 88, 0.22)');
-    g.addColorStop(1, 'rgba(68, 76, 88, 0)');
+    g.addColorStop(0, 'rgba(118, 124, 133, 0)');
+    g.addColorStop(0.5, 'rgba(118, 124, 133, 0.22)');
+    g.addColorStop(1, 'rgba(118, 124, 133, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(cx - 28, 0, 56, S);
   }
@@ -31,16 +34,16 @@ export function createAsphaltTexture(): THREE.CanvasTexture {
     const py = rand() * (S - 110);
     const pw = 42 + rand() * 58;
     const ph = 52 + rand() * 72;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(28, 33, 40, 0.42)' : 'rgba(56, 63, 74, 0.26)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(78, 84, 92, 0.42)' : 'rgba(108, 114, 123, 0.26)';
     ctx.fillRect(px, py, pw, ph);
-    ctx.strokeStyle = 'rgba(18, 22, 28, 0.48)';
+    ctx.strokeStyle = 'rgba(62, 69, 78, 0.48)';
     ctx.lineWidth = 2;
     ctx.strokeRect(px, py, pw, ph);
   }
 
   // Fine + medium mineral aggregate stone speckles (salt-and-pepper texture)
   for (let i = 0; i < 9500; i++) {
-    const v = 30 + Math.floor(rand() * 38);
+    const v = 79 + Math.floor(rand() * 40);
     const tint = Math.floor(rand() * 5);
     ctx.fillStyle = `rgb(${v},${v + 2 + (tint >> 1)},${v + 4 + tint})`;
     const sz = rand() < 0.78 ? 2 : 3;
@@ -48,13 +51,13 @@ export function createAsphaltTexture(): THREE.CanvasTexture {
   }
   // Occasional bright quartz aggregate flecks
   for (let i = 0; i < 700; i++) {
-    const v = 78 + Math.floor(rand() * 34);
+    const v = 126 + Math.floor(rand() * 24);
     ctx.fillStyle = `rgba(${v},${v + 3},${v + 6},0.55)`;
     ctx.fillRect(rand() * S, rand() * S, 1.5, 1.5);
   }
 
   // Subtle dark tar-sealed hairline cracks
-  ctx.strokeStyle = 'rgba(15, 19, 25, 0.55)';
+  ctx.strokeStyle = 'rgba(56, 64, 73, 0.55)';
   ctx.lineWidth = 1.6;
   for (let i = 0; i < 5; i++) {
     let x = rand() * S;
@@ -73,7 +76,8 @@ export function createAsphaltTexture(): THREE.CanvasTexture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(2, 2);
-  tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = SURFACE_ANISOTROPY;
   return tex;
 }
 
@@ -112,7 +116,7 @@ export function createAsphaltBumpTexture(): THREE.CanvasTexture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(2, 2);
-  tex.anisotropy = 4;
+  tex.anisotropy = SURFACE_ANISOTROPY;
   return tex;
 }
 
@@ -183,7 +187,7 @@ export function createSidewalkTexture(): THREE.CanvasTexture {
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(110, 110);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = SURFACE_ANISOTROPY;
   return tex;
 }
 
@@ -228,7 +232,7 @@ export function createSidewalkBumpTexture(): THREE.CanvasTexture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(110, 110);
-  tex.anisotropy = 4;
+  tex.anisotropy = SURFACE_ANISOTROPY;
   return tex;
 }
 

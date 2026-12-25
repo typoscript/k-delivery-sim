@@ -239,6 +239,9 @@ export function enhanceWetAsphaltMaterial(host: CityWorld, mat: THREE.MeshStanda
           #endif
           float fresnelSheen = (0.055 + 0.14 * pMask) * uRainWetness;
           vec3 skyReflect = vec3(0.56, 0.72, 0.88) * fresnelSheen * (0.85 + 0.15 * ripple);
+          #ifdef USE_ENVMAP
+          skyReflect *= 0.25; // the environment map already mirrors the real sky
+          #endif
           gl_FragColor.rgb += skyReflect;
         }
         #include <dithering_fragment>`

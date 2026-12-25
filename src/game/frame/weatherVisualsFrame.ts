@@ -25,6 +25,7 @@ export function stepWeatherVisuals(ctx: GameContext, f: FrameState): void {
     audio.setWater(0);
     audio.setWind(0);
   }
+  world.skyEnvironment?.update(dt, inCorridor);
   // snow keeps settling (and melting) while the rider is indoors too
   world.updateSnowCover(dt, weather.isSnowing);
   audio.setRideWind(ridingWindLevel(scooterPhysics.state.speed, isRiding && !scooterPhysics.state.crashed, inCorridor));

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WeatherMode } from '../types';
 import type { SeasonId } from '../game/seasons';
+import type { SkyState } from './skyEnvironment';
 import { setStorefrontNightGlow } from './openworld/openWorldMaterials';
 
 /** Day or night look for one weather */
@@ -98,6 +99,9 @@ export class WorldSky {
   private readonly tmpColor = new THREE.Color();
   private readonly skyFog = new THREE.FogExp2(0xa5d4fb, 0.00145);
 
+  /** Live sky the environment map reflects (updated in place by `apply`) */
+  public readonly reflected: SkyState = { sky: this.skyColor, horizon: this.skyFog.color, nightness: 0 };
+
   constructor(private readonly t: SkyTargets) {}
 
   /** Current sky darkness 0 = day .. 1 = night */
@@ -117,6 +121,7 @@ export class WorldSky {
 
   public apply(weather: WeatherMode, isNight: boolean): void {
     const k = Math.max(0, this.nightness);
+    this.reflected.nightness = k;
     const day = skyLookFor(weather, false, this.season);
     const night = skyLookFor(weather, true, this.season);
     const mix = (a: number, b: number) => a + (b - a) * k;

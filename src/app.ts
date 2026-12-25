@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { NO_MIRROR_LAYER } from './world/renderLayers';
 import './style.css';
 import { CityWorld } from './world/CityWorld';
+import { SkyEnvironment } from './world/skyEnvironment';
 import { TrafficSystem } from './world/TrafficSystem';
 import { CorridorRoom } from './world/CorridorRoom';
 import { RoadNavigator } from './world/RoadNavigator';
@@ -103,6 +104,7 @@ scene.add(camera);
 
 // Core modules
 const world = new CityWorld(scene);
+world.skyEnvironment = new SkyEnvironment(renderer, scene, world.sky.reflected);
 const traffic = new TrafficSystem(scene, world.busStops);
 const corridorRoom = new CorridorRoom(scene);
 const roadNavigator = new RoadNavigator();
@@ -228,6 +230,7 @@ const applyGameSettings = (s: GameSettings) => {
 
   // Resolution range, shadow map size / refresh rate and dynamic resolution per quality level
   graphics.apply(s);
+  world.skyEnvironment?.setEnabled(s.graphicsQuality !== 'low');
   // Map detail follows the quality too ("보통": no rooftop structures / alley poles, "낮음": bare streets)
   world.setMapDetail(s.graphicsQuality);
   graphics.invalidateShadows();
