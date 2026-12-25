@@ -12,7 +12,7 @@ import type { CityWorld } from './CityWorld';
 import { createRoadEdgeMaterials, createRoadTextMaterial, createStorefrontMaterials } from './openworld/openWorldMaterials';
 import * as THREE from 'three';
 import { createAsphaltTexture, createBuildingMaterials } from './cityTextures';
-import { ASPHALT_TILE_M, PAVER_TILE_M, SurfacePhotos } from './surfacePhotos';
+import { ASPHALT_TILE_M, PAVER_TILE_M, SurfacePhotos, facadeTargets } from './surfacePhotos';
 import { ROAD_UV_SCALE } from './openworld/chunkRoads';
 import { CITY_WORLD_LIMIT, ObstacleBox } from '../types';
 import { ACTIVE_MAP_DATA } from '../data/suwonDistricts';
@@ -72,6 +72,7 @@ export function initOpenWorldStreaming(host: CityWorld): void {
       macro: { texture: wear, repeat: 1 },
     },
     { kind: 'paver', material: host.sidewalkMat, repeat: (CITY_WORLD_LIMIT * 2) / PAVER_TILE_M, normalScale: 1 },
+    ...facadeTargets(b),
   ]);
   host.nightGlowMats.push(shopfront.storefront);
   host.streamer = new ChunkStreamer(

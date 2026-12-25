@@ -47,8 +47,37 @@ describe('ground surface photos', () => {
     warn.mockRestore();
   });
 
+  it('keeps the facade drawing and adds the wall / glass mask; curtain walls need no photo', async () => {
+    const mask = new THREE.Texture() as THREE.CanvasTexture;
+    const facade = { mask, cells: [3, 4] as [number, number] };
+    const brick: SurfaceTarget = { ...target(), kind: 'brick', facade };
+    const glass: SurfaceTarget = { ...target(), kind: 'glass', facade };
+    brick.material.roughness = 0.84;
+    const drawing = brick.material.map;
+    const load = vi.fn(async () => new THREE.Texture());
+    const photos = new SurfacePhotos([brick, glass], load);
+    await photos.setEnabled(true);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(brick.material.map).toBe(drawing);
+    expect(brick.material.roughnessMap).toBe(mask);
+    expect(brick.material.normalMap).not.toBeNull();
+    expect(glass.material.roughnessMap).toBe(mask);
+    expect(glass.material.normalMap).toBeNull();
+    await photos.setEnabled(false);
+    expect(brick.material.roughnessMap).toBeNull();
+    expect(brick.material.roughness).toBe(0.84);
+  });
+
+  it('patches shader chunks that exist in this three.js version', () => {
+    const src = THREE.ShaderLib.standard.fragmentShader;
+    for (const chunk of ['map_fragment', 'normal_fragment_maps', 'lights_physical_fragment'])
+      expect(src).toContain(`#include <${chunk}>`);
+    expect(THREE.ShaderChunk.lights_physical_fragment).toContain('material.specularColor');
+  });
+
   it('ships every photo', () => {
-    for (const f of ['asphalt_color', 'asphalt_normal', 'paver_color', 'paver_normal'])
-      expect(existsSync(`public/textures/surfaces/${f}.webp`)).toBe(true);
+    for (const kind of ['asphalt', 'paver', 'brick', 'plaster', 'stone'])
+      for (const map of ['color', 'normal'])
+        expect(existsSync(`public/textures/surfaces/${kind}_${map}.webp`)).toBe(true);
   });
 });

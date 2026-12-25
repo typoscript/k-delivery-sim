@@ -1,6 +1,9 @@
-Ground surface photos from Poly Haven (https://polyhaven.com), released under CC0 1.0 (public domain).
+Ground and wall photos from Poly Haven (https://polyhaven.com), released under CC0 1.0 (public domain).
 
 asphalt_color.webp, asphalt_normal.webp : https://polyhaven.com/a/clean_asphalt (1K, 2.1 m tile)
 paver_color.webp, paver_normal.webp     : https://polyhaven.com/a/brick_pavement_03 (1K, 2.5 m tile)
+brick_color.webp, brick_normal.webp     : https://polyhaven.com/a/brick_wall_09 (1K, 2.0 m tile)
+plaster_color.webp, plaster_normal.webp : https://polyhaven.com/a/painted_plaster_wall (1K, used at 3.0 m)
+stone_color.webp, stone_normal.webp     : https://polyhaven.com/a/marble_01 (1K, used at 2.4 m)
 
 Changes: colour maps brightened and tint reduced to fit the game's lighting, all converted to WebP.

@@ -35,7 +35,28 @@ export function createFacadeTexture(baseHex: string, winHex: string, cols = 4, r
   return tex;
 }
 
-type FacadePair = { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture };
+interface Facade {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  /** What each texel is: red = plain wall (takes the photo), blue = glass, green = roughness */
+  mask: THREE.CanvasTexture;
+  /** Window columns / rows per tile */
+  cells: [number, number];
+}
+
+const MASK_WALL = 'rgb(255, 224, 0)';
+/** Frames, sills, slab bands, pipes: painted as drawn */
+const MASK_TRIM = 'rgb(0, 150, 0)';
+const MASK_GLASS = 'rgb(0, 22, 255)';
+
+/** Facades are laid out in 512 units; `scale` 2 draws them at 1024 px (1.2 cm per pixel) */
+function facadeCanvas(scale = 2): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512 * scale;
+  const ctx = c.getContext('2d')!;
+  ctx.scale(scale, scale);
+  return [c, ctx];
+}
 
 function wrapFacade(c: HTMLCanvasElement, srgb: boolean): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(c);
@@ -51,26 +72,23 @@ function wrapFacade(c: HTMLCanvasElement, srgb: boolean): THREE.CanvasTexture {
  * Korean apartment facade (5 cols x 8 rows): floor slab bands, balcony sliding sashes, safety railings,
  * subtle per-unit curtain/blind variation and side AC louver grilles + matching bump map.
  */
-function createAptFacade(): FacadePair {
+function createAptFacade(): Facade {
   const S = 512;
   const cols = 5;
   const rows = 8;
   const cw = S / cols;
   const rh = S / rows;
-  const c = document.createElement('canvas');
-  c.width = S;
-  c.height = S;
-  const ctx = c.getContext('2d')!;
-  const b = document.createElement('canvas');
-  b.width = S;
-  b.height = S;
-  const bctx = b.getContext('2d')!;
+  const [c, ctx] = facadeCanvas();
+  const [b, bctx] = facadeCanvas(1);
+  const [m, mctx] = facadeCanvas();
   const rand = seededRandom(0xa971);
 
   ctx.fillStyle = '#e7e3da';
   ctx.fillRect(0, 0, S, S);
   bctx.fillStyle = '#c8c8c8';
   bctx.fillRect(0, 0, S, S);
+  mctx.fillStyle = MASK_WALL;
+  mctx.fillRect(0, 0, S, S);
 
   // Subtle vertical concrete panel seams
   ctx.strokeStyle = 'rgba(100, 116, 139, 0.16)';
@@ -94,6 +112,8 @@ function createAptFacade(): FacadePair {
     ctx.fillRect(0, y0 + 7, S, 3);
     bctx.fillStyle = '#ffffff';
     bctx.fillRect(0, y0, S, 7);
+    mctx.fillStyle = MASK_TRIM;
+    mctx.fillRect(0, y0, S, 10);
 
     for (let col = 0; col < cols; col++) {
       const x0 = col * cw;
@@ -113,6 +133,12 @@ function createAptFacade(): FacadePair {
       ctx.fillRect(wx, wy, ww, wh);
       bctx.fillStyle = '#404040';
       bctx.fillRect(wx, wy, ww, wh);
+      mctx.fillStyle = MASK_TRIM;
+      mctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
+      mctx.fillStyle = MASK_GLASS;
+      mctx.fillRect(wx, wy, ww, wh);
+      mctx.fillStyle = MASK_TRIM;
+      mctx.fillRect(wx, wy + wh * 0.62, ww, 4);
 
       // Subtle interior blind / curtain tint on upper portion of glass
       if (rand() < 0.55) {
@@ -129,6 +155,7 @@ function createAptFacade(): FacadePair {
       for (const f of [0.33, 0.67]) {
         ctx.fillRect(wx + ww * f - 1, wy, 2, wh);
         bctx.fillRect(wx + ww * f - 1, wy, 2, wh);
+        mctx.fillRect(wx + ww * f - 1, wy, 2, wh);
       }
 
       // Balcony lower railing bar
@@ -146,30 +173,26 @@ function createAptFacade(): FacadePair {
         for (let ly = wy + 9; ly < wy + wh - 6; ly += 4) ctx.fillRect(lx + 1, ly, 7, 2);
         bctx.fillStyle = '#707070';
         bctx.fillRect(lx, wy + 6, 9, wh - 10);
+        mctx.fillRect(lx, wy + 6, 9, wh - 10);
       }
     }
   }
-  return { map: wrapFacade(c, true), bumpMap: wrapFacade(b, false) };
+  return { map: wrapFacade(c, true), bumpMap: wrapFacade(b, false), mask: wrapFacade(m, false), cells: [cols, rows] };
 }
 
 /**
  * Korean low-rise villa / multi-family brick facade (3 cols x 4 rows): running-bond brick mortar courses,
  * PVC window frames with stone sills, security bars and a vertical utility pipe + matching bump map.
  */
-function createVillaFacade(): FacadePair {
+function createVillaFacade(): Facade {
   const S = 512;
   const cols = 3;
   const rows = 4;
   const cw = S / cols;
   const rh = S / rows;
-  const c = document.createElement('canvas');
-  c.width = S;
-  c.height = S;
-  const ctx = c.getContext('2d')!;
-  const b = document.createElement('canvas');
-  b.width = S;
-  b.height = S;
-  const bctx = b.getContext('2d')!;
+  const [c, ctx] = facadeCanvas();
+  const [b, bctx] = facadeCanvas(1);
+  const [m, mctx] = facadeCanvas();
   const rand = seededRandom(0xb11a);
 
   // Mortar background
@@ -177,6 +200,8 @@ function createVillaFacade(): FacadePair {
   ctx.fillRect(0, 0, S, S);
   bctx.fillStyle = '#787878';
   bctx.fillRect(0, 0, S, S);
+  mctx.fillStyle = MASK_WALL;
+  mctx.fillRect(0, 0, S, S);
 
   // Running-bond brick courses
   const brickH = 16;
@@ -201,6 +226,8 @@ function createVillaFacade(): FacadePair {
     ctx.fillRect(0, y0 + 8, S, 3);
     bctx.fillStyle = '#f5f5f5';
     bctx.fillRect(0, y0, S, 8);
+    mctx.fillStyle = MASK_TRIM;
+    mctx.fillRect(0, y0, S, 11);
 
     for (let col = 0; col < cols; col++) {
       const wx = col * cw + 24;
@@ -222,6 +249,12 @@ function createVillaFacade(): FacadePair {
       ctx.fillRect(wx, wy, ww, wh);
       bctx.fillStyle = '#383838';
       bctx.fillRect(wx, wy, ww, wh);
+      mctx.fillStyle = MASK_TRIM;
+      mctx.fillRect(wx - 4, wy - 4, ww + 8, wh + 8);
+      mctx.fillStyle = MASK_GLASS;
+      mctx.fillRect(wx, wy, ww, wh);
+      mctx.fillStyle = MASK_TRIM;
+      mctx.fillRect(wx, wy + wh * 0.72, ww, 2);
 
       // Subtle reflection & curtain
       ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
@@ -237,6 +270,7 @@ function createVillaFacade(): FacadePair {
       ctx.fillRect(wx, wy + wh * 0.72, ww, 2);
       bctx.fillStyle = '#c0c0c0';
       bctx.fillRect(wx + ww / 2 - 2, wy, 4, wh);
+      mctx.fillRect(wx + ww / 2 - 2, wy, 4, wh);
 
       // Stone windowsill ledge
       ctx.fillStyle = '#d4d0c8';
@@ -245,6 +279,7 @@ function createVillaFacade(): FacadePair {
       ctx.fillRect(wx - 6, wy + wh + 9, ww + 12, 3);
       bctx.fillStyle = '#ffffff';
       bctx.fillRect(wx - 6, wy + wh + 2, ww + 12, 7);
+      mctx.fillRect(wx - 6, wy + wh + 2, ww + 12, 10);
     }
   }
 
@@ -255,34 +290,33 @@ function createVillaFacade(): FacadePair {
   ctx.fillRect(11, 0, 3, S);
   bctx.fillStyle = '#ffffff';
   bctx.fillRect(6, 0, 5, S);
+  mctx.fillStyle = MASK_TRIM;
+  mctx.fillRect(6, 0, 8, S);
 
-  return { map: wrapFacade(c, true), bumpMap: wrapFacade(b, false) };
+  return { map: wrapFacade(c, true), bumpMap: wrapFacade(b, false), mask: wrapFacade(m, false), cells: [cols, rows] };
 }
 
 /**
  * Korean commercial / office curtain-wall facade (4 cols x 5 rows): anodized aluminum mullions,
  * darker spandrel floor bands and sky-tinted reflective glass panels + matching bump map.
  */
-function createShopFacade(): FacadePair {
+function createShopFacade(): Facade {
   const S = 512;
   const cols = 4;
   const rows = 5;
   const cw = S / cols;
   const rh = S / rows;
-  const c = document.createElement('canvas');
-  c.width = S;
-  c.height = S;
-  const ctx = c.getContext('2d')!;
-  const b = document.createElement('canvas');
-  b.width = S;
-  b.height = S;
-  const bctx = b.getContext('2d')!;
+  const [c, ctx] = facadeCanvas();
+  const [b, bctx] = facadeCanvas(1);
+  const [m, mctx] = facadeCanvas();
   const rand = seededRandom(0x5090);
 
   ctx.fillStyle = '#cfd9e5';
   ctx.fillRect(0, 0, S, S);
   bctx.fillStyle = '#d8d8d8';
   bctx.fillRect(0, 0, S, S);
+  mctx.fillStyle = MASK_TRIM; // aluminium cladding, no plain wall
+  mctx.fillRect(0, 0, S, S);
 
   for (let r = 0; r < rows; r++) {
     const y0 = r * rh;
@@ -309,6 +343,8 @@ function createShopFacade(): FacadePair {
       ctx.fillRect(wx, wy, ww, wh);
       bctx.fillStyle = '#484848';
       bctx.fillRect(wx, wy, ww, wh);
+      mctx.fillStyle = MASK_GLASS;
+      mctx.fillRect(wx, wy, ww, wh);
 
       // Diagonal glass specular sheen
       ctx.fillStyle = 'rgba(224, 242, 254, 0.18)';
@@ -331,6 +367,8 @@ function createShopFacade(): FacadePair {
       ctx.fillRect(wx + ww / 2 - 1.5, wy, 3, wh);
       bctx.fillStyle = '#d0d0d0';
       bctx.fillRect(wx + ww / 2 - 1.5, wy, 3, wh);
+      mctx.fillStyle = MASK_TRIM;
+      mctx.fillRect(wx + ww / 2 - 1.5, wy, 3, wh);
     }
   }
   // Strong vertical structural mullions
@@ -340,33 +378,30 @@ function createShopFacade(): FacadePair {
     ctx.fillRect(col * cw - 3, 0, 6, S);
     bctx.fillRect(col * cw - 3, 0, 6, S);
   }
-  return { map: wrapFacade(c, true), bumpMap: wrapFacade(b, false) };
+  return { map: wrapFacade(c, true), bumpMap: wrapFacade(b, false), mask: wrapFacade(m, false), cells: [cols, rows] };
 }
 
 /**
  * Korean public / school / civic stone-panel facade (4 cols x 6 rows): granite cladding seams
  * and wide institutional ribbon windows + matching bump map.
  */
-function createPublicFacade(): FacadePair {
+function createPublicFacade(): Facade {
   const S = 512;
   const cols = 4;
   const rows = 6;
   const cw = S / cols;
   const rh = S / rows;
-  const c = document.createElement('canvas');
-  c.width = S;
-  c.height = S;
-  const ctx = c.getContext('2d')!;
-  const b = document.createElement('canvas');
-  b.width = S;
-  b.height = S;
-  const bctx = b.getContext('2d')!;
+  const [c, ctx] = facadeCanvas();
+  const [b, bctx] = facadeCanvas(1);
+  const [m, mctx] = facadeCanvas();
   const rand = seededRandom(0xc1c0);
 
   ctx.fillStyle = '#cfd7e2';
   ctx.fillRect(0, 0, S, S);
   bctx.fillStyle = '#d4d4d4';
   bctx.fillRect(0, 0, S, S);
+  mctx.fillStyle = MASK_WALL;
+  mctx.fillRect(0, 0, S, S);
 
   // Subtle stone cladding block tone variation
   const stoneW = 64;
@@ -410,9 +445,15 @@ function createPublicFacade(): FacadePair {
       ctx.fillRect(wx + ww / 2 - 1, wy, 2, wh);
       bctx.fillStyle = '#404040';
       bctx.fillRect(wx, wy, ww, wh);
+      mctx.fillStyle = MASK_TRIM;
+      mctx.fillRect(wx - 2, wy - 3, ww + 4, wh + 6);
+      mctx.fillStyle = MASK_GLASS;
+      mctx.fillRect(wx, wy, ww, wh);
+      mctx.fillStyle = MASK_TRIM;
+      mctx.fillRect(wx + ww / 2 - 1, wy, 2, wh);
     }
   }
-  return { map: wrapFacade(c, true), bumpMap: wrapFacade(b, false) };
+  return { map: wrapFacade(c, true), bumpMap: wrapFacade(b, false), mask: wrapFacade(m, false), cells: [cols, rows] };
 }
 
 /** Subtle weathered concrete / Korean greenish-grey waterproof urethane rooftop texture */
@@ -515,7 +556,11 @@ export interface BuildingMaterialSet {
   villaWallMat: THREE.MeshStandardMaterial;
   publicWallMat: THREE.MeshStandardMaterial;
   roofMat: THREE.MeshStandardMaterial;
+  /** Wall / glass mask and window grid of each facade (see surfacePhotos) */
+  facades: Record<BuildingWallCategory, FacadeLayout>;
 }
+
+export type FacadeLayout = Pick<Facade, 'mask' | 'cells'>;
 
 /** Facade wall materials per building category + shared flat roof material */
 export function createBuildingMaterials(): BuildingMaterialSet {
@@ -564,7 +609,7 @@ export function createBuildingMaterials(): BuildingMaterialSet {
     metalness: 0.22,
   });
   const roofMat = new THREE.MeshStandardMaterial({ map: createRoofTexture(), roughness: 0.88 });
-  return { shopWallMat, aptWallMat, villaWallMat, publicWallMat, roofMat };
+  return { shopWallMat, aptWallMat, villaWallMat, publicWallMat, roofMat, facades: { shop, apt, villa, public: pub } };
 }
 
 export type BuildingWallCategory = 'shop' | 'apt' | 'villa' | 'public';

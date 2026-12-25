@@ -14,7 +14,8 @@ export function buildBaseGround(host: CityWorld): void {
     snowy(new THREE.MeshStandardMaterial({ color: 0x527358, roughness: 0.95 })),
   );
   outerGround.rotation.x = -Math.PI / 2;
-  outerGround.position.y = -0.02;
+  // well below the sidewalk plane: at 2 cm the two huge quads fought over depth and green showed through
+  outerGround.position.y = -0.6;
   host.root.add(outerGround);
 
   // Korean urban sidewalk interlocking brick base across playable Suwon district (with mortar bump depth)
