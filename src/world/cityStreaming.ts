@@ -11,8 +11,10 @@ import { StreamWater } from './streamWater';
 import type { CityWorld } from './CityWorld';
 import { createRoadEdgeMaterials, createRoadTextMaterial, createStorefrontMaterials } from './openworld/openWorldMaterials';
 import * as THREE from 'three';
-import { createBuildingMaterials } from './cityTextures';
-import { ObstacleBox } from '../types';
+import { createAsphaltTexture, createBuildingMaterials } from './cityTextures';
+import { ASPHALT_TILE_M, PAVER_TILE_M, SurfacePhotos } from './surfacePhotos';
+import { ROAD_UV_SCALE } from './openworld/chunkRoads';
+import { CITY_WORLD_LIMIT, ObstacleBox } from '../types';
 import { ACTIVE_MAP_DATA } from '../data/suwonDistricts';
 import { SUWON_OPEN_WORLD } from '../data/suwonUnified';
 import { OsmParkData, OsmPlazaData } from '../data/suwonTypes';
@@ -59,6 +61,18 @@ export function initOpenWorldStreaming(host: CityWorld): void {
   const farBuildings = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
   for (const m of [b.roofMat, park, plaza, farBuildings]) applySnowCover(m);
   applySnowCover(host.asphaltMat, 0.3);
+  const wear = createAsphaltTexture();
+  wear.repeat.set(1, 1);
+  host.surfacePhotos = new SurfacePhotos([
+    {
+      kind: 'asphalt',
+      material: host.asphaltMat,
+      repeat: 1 / (ROAD_UV_SCALE * ASPHALT_TILE_M),
+      normalScale: 1.2,
+      macro: { texture: wear, repeat: 1 },
+    },
+    { kind: 'paver', material: host.sidewalkMat, repeat: (CITY_WORLD_LIMIT * 2) / PAVER_TILE_M, normalScale: 1 },
+  ]);
   host.nightGlowMats.push(shopfront.storefront);
   host.streamer = new ChunkStreamer(
     host.root,

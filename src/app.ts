@@ -231,6 +231,7 @@ const applyGameSettings = (s: GameSettings) => {
   // Resolution range, shadow map size / refresh rate and dynamic resolution per quality level
   graphics.apply(s);
   world.skyEnvironment?.setEnabled(s.graphicsQuality !== 'low');
+  void world.surfacePhotos?.setEnabled(s.graphicsQuality !== 'low');
   // Map detail follows the quality too ("보통": no rooftop structures / alley poles, "낮음": bare streets)
   world.setMapDetail(s.graphicsQuality);
   graphics.invalidateShadows();

@@ -10,6 +10,7 @@ import type { StreamStrollers } from './pedestrians/streamStrollers';
 import type { WaterLineData } from './openworld/OpenWorldTypes';
 import * as THREE from 'three';
 import type { SkyEnvironment } from './skyEnvironment';
+import type { SurfacePhotos } from './surfacePhotos';
 import { planStreetProps, registerStreetProps } from './streetProps';
 import { GuideTarget, planRoadGuideSigns, registerRoadGuideSigns } from './openworld/roadGuideSigns';
 import { activeRoadProximity } from './roadProximity';
@@ -224,6 +225,8 @@ export class CityWorld {
   // Wet-road shader & slip-surface materials
   /** @internal world builders */
   asphaltMat!: THREE.MeshStandardMaterial;
+  /** @internal split modules */
+  sidewalkMat!: THREE.MeshStandardMaterial;
   /** @internal world builders */
   crosswalkPaintMat!: THREE.MeshStandardMaterial;
   /** Mid-block crosswalks (OSM): their paint is slippery in the rain like the junction ones */
@@ -238,6 +241,8 @@ export class CityWorld {
   /** @internal world builders */
   readonly signalHazardZones: SignalHazardZone[] = [];
 
+  /** Photographic asphalt / sidewalk pavers (unified open world only) */
+  public surfacePhotos: SurfacePhotos | null = null;
   /** Sky reflections (needs the renderer, so app.ts creates it) */
   public skyEnvironment: SkyEnvironment | null = null;
 
